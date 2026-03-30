@@ -45,7 +45,8 @@ export default function UsersPage() {
   const { users, currentUser, hasAccess, deleteUser } = useAuthStore();
   if (!mounted) return null;
 
-  const isAdmin = hasAccess("users","admin");
+  // Allow if role is admin OR has explicit users:admin access
+  const isAdmin = hasAccess("users","admin") || currentUser?.role === "admin";
   if (!isAdmin) return (
     <div className="min-h-screen bg-[#f7f7f5]"><Navbar/>
       <div className="flex items-center justify-center h-64 text-gray-400">🔒 Дастрасӣ маҳдуд</div>

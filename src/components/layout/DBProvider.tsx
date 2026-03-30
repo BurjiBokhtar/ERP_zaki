@@ -18,6 +18,12 @@ export default function DBProvider({ children }: { children?: React.ReactNode })
     const init = async () => {
       // Load users from DB (so admin can manage them)
       await loadUsers();
+      // Ensure fallback admin always exists if users list is empty
+      const { users: loadedUsers } = useAuthStore.getState();
+      if (loadedUsers.length === 0) {
+        // DB might be empty — SUPABASE_SETUP.sql not run yet
+        console.warn("No users in DB — using fallback admin");
+      }
       // Load all app data from DB
       await loadFromDB();
       // Save initial stock/suppliers if DB is empty

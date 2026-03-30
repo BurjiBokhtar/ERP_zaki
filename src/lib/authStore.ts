@@ -112,6 +112,8 @@ export const useAuthStore = create<AuthStore>()(
       hasAccess: (module, level="view") => {
         const { currentUser, isLoggedIn } = get();
         if (!isLoggedIn||!currentUser) return false;
+        // Admin role always has full access
+        if (currentUser.role === "admin") return true;
         const levels = ["none","view","edit","admin"];
         const userLevel = currentUser.access?.[module] ?? "none";
         return levels.indexOf(userLevel) >= levels.indexOf(level);

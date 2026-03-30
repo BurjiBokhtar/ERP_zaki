@@ -89,6 +89,8 @@ export default function Navbar() {
     { href:"/tasks",      label:"Вазифаҳо",         mod:"tasks",   badge: urgentTasks || undefined },
     { href:"/sms",        label:"SMS",              mod:"sms" },
     { href:"/log",        label:"Журнал",           mod:"log" },
+    { href:"/users",      label:"👥 Корбарон",      mod:"users" },
+    { href:"/settings",   label:"⚙️ Танзимот",      mod:"settings" },
   ];
 
   const visibleLinks = links.filter(l => l.href === "/" || hasAccess(l.mod));
