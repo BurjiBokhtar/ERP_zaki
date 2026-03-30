@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #f7f7f5;
+  color: #1a1a1a;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #e0e0dd; border-radius: 4px; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* Status badges */
+.badge-free  { background: #dcfce7; color: #15803d; }
+.badge-res   { background: #fef9c3; color: #a16207; }
+.badge-sold  { background: #fee2e2; color: #dc2626; }
+
+/* Apt chess cells */
+.apt-free { background: #dcfce7; color: #15803d; }
+.apt-res  { background: #fef9c3; color: #a16207; }
+.apt-sold { background: #fee2e2; color: #dc2626; }
+
+/* Progress */
+.prog-track { background: #f0f0ee; border-radius: 4px; overflow: hidden; }
+.prog-fill  { height: 100%; border-radius: 4px; background: #1a1a1a; transition: width .4s; }
+
+/* Card hover lift */
+.card-hover { transition: transform .2s, box-shadow .2s, border-color .2s; }
+.card-hover:hover { transform: translateY(-3px); box-shadow: 0 10px 32px rgba(0,0,0,.08); border-color: #e0e0dd !important; }
+
+/* Module card scale */
+.mod-hover { transition: transform .22s, box-shadow .22s, border-color .22s; }
+.mod-hover:hover { transform: scale(1.025); box-shadow: 0 12px 36px rgba(0,0,0,.09); border-color: #e0e0dd !important; }
+.mod-hover:hover .mod-arrow-inner { opacity: 1; transform: translateX(0); }
+.mod-arrow-inner { opacity: 0; transform: translateX(-5px); transition: all .2s; }
+
+/* Stock */
+.stock-ok   { background: #22c55e; }
+.stock-warn { background: #eab308; }
+.stock-low  { background: #ef4444; }
+
+/* Tags */
+.tag-ok   { background: #f0fdf4; color: #16a34a; }
+.tag-warn { background: #fefce8; color: #ca8a04; }
+.tag-low  { background: #fef2f2; color: #dc2626; }
+.tag-blue { background: #eff6ff; color: #2563eb; }
+
+/* ── MOBILE RESPONSIVE ── */
+@media (max-width: 768px) {
+  .max-w-7xl { padding-left: 12px !important; padding-right: 12px !important; }
+  .max-w-5xl { padding-left: 12px !important; padding-right: 12px !important; }
+  .max-w-4xl { padding-left: 12px !important; padding-right: 12px !important; }
+  nav { padding-left: 10px !important; padding-right: 10px !important; }
+  h1 { font-size: 16px !important; }
+  .max-w-sm { max-width: 100% !important; }
+}
+
+/* Chess board horizontal scroll on mobile */
+@media (max-width: 640px) {
+  .chess-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .apt { width: 36px !important; height: 30px !important; }
+}
+
+/* Side panel stacks below chess on mobile */
+@media (max-width: 1024px) {
+  .chess-side-grid { 
+    grid-template-columns: 1fr !important; 
+  }
+}
+
+/* ── PRINT STYLES ── */
+@media print {
+  /* Hide everything by default */
+  body { background: white !important; }
+  nav, .no-print, [class*="Navbar"],
+  button:not(.print-btn), .tabs,
+  .sidebar { display: none !important; }
+
+  /* Receipt */
+  #receipt-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    background: white !important;
+    padding: 10mm !important;
+    display: block !important;
+  }
+
+  /* Contract */
+  #contract-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    background: white !important;
+    padding: 12mm !important;
+    display: block !important;
+    font-size: 11px !important;
+    line-height: 1.7 !important;
+  }
+
+  /* Borhat */
+  #borhat-area {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    background: white !important;
+    padding: 10mm !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}

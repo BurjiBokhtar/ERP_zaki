@@ -1,0 +1,1856 @@
+"use client";
+import React from "react";
+import { useState, useEffect } from "react";
+import Navbar from "@/components/layout/Navbar";
+import { useStore } from "@/lib/store";
+import { useSearchParams } from "next/navigation";
+import type { Apartment, Currency, Project } from "@/types";
+import { aptTotalPrice, numToWords, today } from "@/lib/utils";
+import { useAuthStore } from "@/lib/authStore";
+import { COMPANY } from "@/lib/company";
+import { generateContractHTML } from "@/lib/contractTemplate";
+
+const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
+const STATUS_CLS: Record<string, string> = { free: "apt-free", res: "apt-res", sold: "apt-sold" };
+const STATUS_TJ:  Record<string, string> = { free: "Холӣ", res: "Брон", sold: "Фурӯхта" };
+const ROOMS_LABEL = (area: number) => area < 45 ? "1" : area < 65 ? "2" : area < 85 ? "3" : "4";
+
+function printReceiptDual(apt:any, pay:any, store:any, single=false) {
+  const {payments, projects} = store;
+  const proj = projects.find((p:any)=>p.id===apt.projectId);
+  const total = apt.area * apt.pricePerSqm;
+  const allPays = payments[apt.id]??[];
+  const paid = allPays.reduce((s:number,p:any)=>s+p.sumTJS,0);
+  const balance = total - paid;
+  const dateStr = new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"});
+
+  function numW(n:number):string {
+    n=Math.round(n);
+    const ones=["","як","ду","се","чор","панҷ","шаш","ҳафт","ҳашт","нӯҳ","даҳ","ёздаҳ","дувоздаҳ","сездаҳ","чордаҳ","понздаҳ","шонздаҳ","ҳабдаҳ","ҳаждаҳ","нӯздаҳ"];
+    const tens=["","","бист","си","чил","панҷоҳ","шаст","ҳафтод","ҳаштод","навад"];
+    const huns=["","сад","дусад","сесад","чорсад","панҷсад","шашсад","ҳафтсад","ҳаштсад","нӯҳсад"];
+    function b(x:number):string{let r="";const h=Math.floor(x/100),rem=x%100;if(h)r+=huns[h]+" ";if(rem<20)r+=ones[rem];else{r+=tens[Math.floor(rem/10)];if(rem%10)r+=" у "+ones[rem%10];}return r.trim();}
+    let res="";const M=Math.floor(n/1e6),K=Math.floor((n%1e6)/1000),R=n%1000;
+    if(M)res+=b(M)+" миллион ";if(K)res+=b(K)+" ҳазор ";if(R)res+=b(R);
+    return res.trim()+" сомонӣ";
+  }
+
+  const logoSrc = "/logo.png";
+
+  const receiptHTML = (copy:string) => `
+    <div style="width:100%;font-family:'Times New Roman',serif;font-size:10pt;color:#000;padding:8mm 10mm;box-sizing:border-box;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;padding-bottom:6px;border-bottom:2px solid #000;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="${logoSrc}" style="width:40px;height:40px;object-fit:contain;" onerror="this.style.display='none'"/>
+          <div>
+            <div style="font-size:12pt;font-weight:700;">ҶДММ «БУРҶИ БОХТАР»</div>
+            <div style="font-size:8pt;color:#555;">ЖК «${proj?.name??''}» · ИНН 280018205</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11pt;font-weight:700;">КВИТАНСИЯ</div>
+          <div style="font-size:9pt;">№ ${pay.receiptNumber??pay.id}</div>
+          <div style="font-size:8pt;color:#555;">${dateStr}</div>
+          <div style="font-size:8pt;color:#888;border:1px solid #ccc;border-radius:4px;padding:1px 5px;margin-top:2px;">${copy}</div>
+        </div>
+      </div>
+      <div style="background:#f8f8f8;border-radius:4px;padding:5px 8px;margin-bottom:6px;">
+        <div style="font-size:9pt;color:#666;">Пардозанда</div>
+        <div style="font-size:11pt;font-weight:700;">${apt.client??'—'}</div>
+        <div style="font-size:9pt;color:#555;">Кв. №${apt.number} · ${apt.area} м² · ${apt.floor}-ошёна</div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:6px;">
+        <tr><td style="padding:2px 0;color:#666;width:45%;">Нархи умумӣ</td><td style="text-align:right;font-weight:600;">${total.toLocaleString('ru')} TJS</td></tr>
+        <tr><td style="padding:2px 0;color:#666;">Мақсади пардохт</td><td style="text-align:right;">${pay.label}</td></tr>
+        <tr><td style="padding:2px 0;color:#666;">Санаи пардохт</td><td style="text-align:right;">${pay.date}</td></tr>
+        <tr><td style="padding:2px 0;color:#666;">Усули пардохт</td><td style="text-align:right;">${pay.method}</td></tr>
+        ${pay.currency!=="TJS"?`<tr><td style="padding:2px 0;color:#666;">Асъор</td><td style="text-align:right;">${pay.sumOrig?.toLocaleString('ru')} ${pay.currency} × ${pay.rate}</td></tr>`:""}
+      </table>
+      <div style="border-top:1px solid #000;padding-top:4px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:baseline;">
+        <span style="font-size:10pt;font-weight:700;">Маблағи пардохт</span>
+        <span style="font-size:14pt;font-weight:700;">${pay.sumTJS.toLocaleString('ru')} TJS</span>
+      </div>
+      <div style="font-style:italic;font-size:8.5pt;color:#555;margin-bottom:5px;">${numW(pay.sumTJS)}</div>
+      ${balance>0
+        ?`<div style="background:#fff0f0;border-radius:4px;padding:3px 8px;font-size:9pt;display:flex;justify-content:space-between;margin-bottom:5px;"><span style="color:#c00;">Боқимонда қисмпардохт</span><span style="font-weight:700;color:#c00;">${balance.toLocaleString('ru')} TJS</span></div>`
+        :`<div style="background:#f0fff0;border-radius:4px;padding:3px 8px;font-size:9pt;text-align:center;margin-bottom:5px;color:#060;font-weight:600;">✓ Пурра пардохт шуд</div>`
+      }
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px;">
+        <div><div style="font-size:8pt;color:#666;margin-bottom:10px;">Намояндаи Фурӯшанда</div>
+          <div style="border-bottom:1px solid #000;margin-bottom:2px;"></div>
+          <div style="font-size:7.5pt;color:#888;">имзо / М.П.</div></div>
+        <div><div style="font-size:8pt;color:#666;margin-bottom:10px;">Харидор</div>
+          <div style="border-bottom:1px solid #000;margin-bottom:2px;"></div>
+          <div style="font-size:7.5pt;color:#888;">имзо</div></div>
+      </div>
+    </div>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow?.document;
+  if(!doc) return;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    @page{size:A4;margin:8mm}
+    body{margin:0;padding:0;background:#fff;}
+    .copy{width:100%;min-height:128mm;border-bottom:1px dashed #aaa;}
+    .copy:last-child{border-bottom:none;}
+    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+  </style></head><body>
+    <div class="copy">${receiptHTML("Нусхаи ширкат")}</div>
+    ${!single?`<div class="copy">${receiptHTML("Нусхаи харидор")}</div>`:""}
+  </body></html>`;
+  doc.open(); doc.write(html); doc.close();
+  // Wait for logo to load
+  setTimeout(()=>{
+    iframe.contentWindow?.print();
+    setTimeout(()=>document.body.removeChild(iframe),2000);
+  },600);
+}
+
+function printElement(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  // Use hidden iframe - no page reload needed
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow?.document;
+  if (!doc) return;
+  doc.open();
+  doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    @page{size:A4;margin:12mm}
+    body{font-family:'Arial',sans-serif;font-size:11px;color:#000;background:#fff;}
+    *{box-sizing:border-box;}
+    table{width:100%;border-collapse:collapse;}
+    th,td{border:1px solid #aaa;padding:4px 6px;}
+    th{background:#f0f0f0;}
+    img{max-width:100%;}
+    .no-print{display:none!important;}
+  </style></head><body>${el.outerHTML}</body></html>`);
+  doc.close();
+  setTimeout(() => {
+    iframe.contentWindow?.print();
+    setTimeout(() => document.body.removeChild(iframe), 1000);
+  }, 300);
+}
+
+export default function CrmPage() {
+  const sp = useSearchParams();
+  const [tab, setTab]         = useState(sp.get("tab") ?? "chess");
+  const [selProj, setSelProj] = useState(1);
+  const [selApt, setSelApt]   = useState<Apartment | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); useAuthStore.persist.rehydrate(); }, []);
+
+  const store = useStore();
+  const { projects, getApts, payments } = store;
+  const { currentUser: authUser, hasAccess } = useAuthStore();
+  const canEdit = hasAccess("crm", "edit");
+
+  const proj = projects.find(p => p.id === selProj);
+  const apts = getApts(selProj);
+  if (!mounted) return null;
+
+  const sold  = apts.filter(a => a.status === "sold").length;
+  const res   = apts.filter(a => a.status === "res").length;
+  const free  = apts.filter(a => a.status === "free").length;
+  const totalRevenue = apts.filter(a => a.status === "sold")
+    .reduce((s, a) => s + (payments[a.id] ?? []).reduce((x, p) => x + p.sumTJS, 0), 0);
+  const totalDebt = apts.filter(a => a.status === "sold")
+    .reduce((s, a) => {
+      const t = aptTotalPrice(a.area, a.pricePerSqm);
+      const p = (payments[a.id] ?? []).reduce((x, py) => x + py.sumTJS, 0);
+      return s + Math.max(0, t - p);
+    }, 0);
+
+  return (
+    <div className="min-h-screen bg-[#f7f7f5]">
+      <Navbar />
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 className="text-[18px] font-semibold">Фурӯши хонаҳо</h1>
+            <p className="text-[12px] text-gray-400 mt-0.5">
+              {projects.filter(p => p.status === "active").length} лоиҳа ·{" "}
+              {projects.filter(p => p.status === "active").reduce((a, p) => a + getApts(p.id).length, 0)} хона
+            </p>
+          </div>
+        </div>
+
+        {/* Summary strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+          {[
+            { lbl:"Умумии пардохта",    val:fmt(totalRevenue), sub:`${sold} хона фурӯхта`,   c:"text-green-600" },
+            { lbl:"Қисмпардохти мизоҷон", val:fmt(totalDebt),   sub:"пардохт нашудааст",      c:"text-red-500" },
+            { lbl:"Дар брон",           val:fmt(apts.filter(a=>a.status==="res").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0)), sub:`${res} хона`, c:"text-amber-600" },
+            { lbl:"Потенсиал (холӣ)",   val:fmt(apts.filter(a=>a.status==="free").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0)), sub:`${free} мавҷуд`, c:"text-blue-600" },
+          ].map(k => (
+            <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+              <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
+              <div className={`text-[15px] font-semibold ${k.c}`}>{k.val}</div>
+              <div className="text-[11px] text-gray-400 mt-1">{k.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Project tabs */}
+        <div className="flex gap-2 mb-4 flex-wrap">
+          {projects.filter(p => p.status === "active").map(p => {
+            const pa = getApts(p.id);
+            const pct = pa.length > 0 ? Math.round(pa.filter(a=>a.status==="sold").length / pa.length * 100) : 0;
+            return (
+              <button key={p.id} onClick={() => { setSelProj(p.id); setSelApt(null); setTab("chess"); }}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] border transition-all ${selProj===p.id?"bg-[#1a1a1a] text-white border-transparent":"bg-white border-gray-100 text-gray-600 hover:border-gray-200"}`}>
+                <span>{p.icon}</span><span>{p.name}</span>
+                {selProj!==p.id&&<span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${pct>=70?"bg-green-50 text-green-700":pct>=40?"bg-amber-50 text-amber-700":"bg-gray-100 text-gray-500"}`}>{pct}%</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Inner tabs */}
+        <div className="flex gap-1 border-b border-gray-200 mb-5">
+          {[["chess","Шахматка"],["clients","Мизоҷон"],["setup","Созиши лоиҳа"]].map(([k,l]) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={`text-[12px] px-4 py-2 border-b-2 transition-colors ${tab===k?"border-[#1a1a1a] text-[#1a1a1a] font-medium":"border-transparent text-gray-400 hover:text-gray-600"}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+
+        {tab==="chess"   && proj && <ChessPanel proj={proj} apts={apts} selApt={selApt} onSelect={(a: any)=>{setSelApt(a);setTimeout(()=>document.getElementById("apt-panel")?.scrollIntoView({behavior:"smooth",block:"nearest"}),100);}} store={store} canEdit={canEdit} userName={authUser?.name??""} />}
+        {tab==="clients" && <ClientsPanel apts={apts} payments={payments} store={store} />}
+        {tab==="setup"   && <SetupPanel store={store} />}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   CHESS PANEL
+══════════════════════════════════════════ */
+function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: any) {
+  const [filters, setFilters] = useState({ free:true, res:true, sold:true });
+  const [tooltip,  setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
+  const { payments } = store;
+
+  const sold = apts.filter((a:any)=>a.status==="sold").length;
+  const res  = apts.filter((a:any)=>a.status==="res").length;
+  const free = apts.filter((a:any)=>a.status==="free").length;
+  const totalArea = apts.reduce((s:number,a:any)=>s+a.area,0);
+  const soldArea  = apts.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>s+a.area,0);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
+    <div>
+      {/* Project info */}
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden mb-4">
+        {/* Photo banner if exists */}
+        {proj.photoFacade && (
+          <div className="relative h-36 sm:h-48 overflow-hidden">
+            <img src={proj.photoFacade} className="w-full h-full object-cover" alt={proj.name}/>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"/>
+            <div className="absolute bottom-0 left-0 px-4 pb-3">
+              <div className="text-white text-[16px] font-bold">{proj.name}</div>
+              <div className="text-white/70 text-[12px]">{proj.location}</div>
+            </div>
+            {proj.photoFloorPlan && (
+              <div className="absolute top-2 right-2">
+                <img src={proj.photoFloorPlan} className="w-16 h-16 object-cover rounded-lg border-2 border-white shadow-md" alt="Нақша"/>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="p-4 flex flex-wrap items-center gap-4">
+          {!proj.photoFacade && <div className="text-3xl">{proj.icon}</div>}
+          <div className="flex-1 min-w-0">
+            {!proj.photoFacade && <div className="text-[15px] font-semibold">{proj.name}</div>}
+            <div className="text-[12px] text-gray-400 mt-0.5">{proj.location} · {proj.floors} ошёна · {proj.sections} бахш{proj.completionDate?` · таҳвил: ${proj.completionDate}`:""}</div>
+            {proj.description && <div className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{proj.description}</div>}
+            <div className="flex items-center gap-2 mt-2">
+              <div className="prog-track flex-1 h-2 max-w-xs"><div className="prog-fill" style={{width:`${Math.round(sold/apts.length*100)}%`,height:"100%"}}/></div>
+              <span className="text-[11px] text-gray-500">{Math.round(sold/apts.length*100)}%</span>
+            </div>
+          </div>
+          <div className="flex gap-4 sm:gap-6 text-center">
+            <div><div className="text-[16px] sm:text-[18px] font-bold text-red-600">{sold}</div><div className="text-[10px] text-gray-400">Фурӯхта</div></div>
+            <div><div className="text-[16px] sm:text-[18px] font-bold text-amber-600">{res}</div><div className="text-[10px] text-gray-400">Брон</div></div>
+            <div><div className="text-[16px] sm:text-[18px] font-bold text-green-600">{free}</div><div className="text-[10px] text-gray-400">Холӣ</div></div>
+          </div>
+          <div className="text-right text-[11px] text-gray-500 hidden sm:block">
+            <div>Умумӣ: <b>{totalArea.toLocaleString()} м²</b></div>
+            <div className="mt-1">Фурӯхта: <b className="text-red-600">{soldArea.toLocaleString()} м²</b></div>
+            <div className="mt-1">Мавҷуд: <b className="text-green-600">{(totalArea-soldArea).toLocaleString()} м²</b></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-2 mb-3 items-center flex-wrap">
+        {(["free","res","sold"] as const).map(s => (
+          <button key={s} onClick={()=>setFilters(f=>({...f,[s]:!f[s]}))}
+            className={`text-[11px] px-3 py-1 rounded-full border transition-all ${filters[s]?s==="free"?"bg-green-50 text-green-800 border-transparent":s==="res"?"bg-amber-50 text-amber-800 border-transparent":"bg-red-50 text-red-700 border-transparent":"border-gray-200 text-gray-400"}`}>
+            {STATUS_TJ[s]}
+          </button>
+        ))}
+      </div>
+
+      {/* Chess grid */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-4 overflow-x-auto">
+        <div className="flex gap-[3px] ml-6 mb-1">
+          {Array.from({length:proj.sections},(_,i)=><div key={i} className="w-[46px] text-[9px] text-gray-400 text-center">Б{i+1}</div>)}
+        </div>
+        <div className="flex flex-col gap-[3px]">
+          {Array.from({length:proj.floors},(_,fi)=>{
+            const f=proj.floors-fi;
+            return (
+              <div key={f} className="flex gap-[3px] items-center">
+                <div className="text-[10px] text-gray-400 w-5 text-right flex-shrink-0">{f}</div>
+                {Array.from({length:proj.sections},(_,si)=>{
+                  const apt=apts.find((a:any)=>a.floor===f&&a.section===si+1);
+                  if(!apt) return <div key={si} className="w-[46px] h-10"/>;
+                  const dim=!filters[apt.status as keyof typeof filters]?"opacity-10 pointer-events-none":"";
+                  const sel=selApt?.id===apt.id?"ring-2 ring-[#1a1a1a] ring-offset-1 z-10":"";
+                  const pays=(payments[apt.id]??[]);
+                  const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
+                  const total=aptTotalPrice(apt.area,apt.pricePerSqm);
+                  const hasDebt=apt.status==="sold"&&paid<total;
+                  return (
+                    <div key={si}
+                      className={`w-[52px] h-[44px] rounded-[5px] cursor-pointer flex flex-col items-center justify-center transition-all hover:scale-110 hover:z-10 relative ${STATUS_CLS[apt.status]} ${dim} ${sel}`}
+                      onClick={()=>onSelect(apt)}
+                      onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
+                      onMouseMove={e=>setTooltip(t=>t?{...t,x:e.clientX,y:e.clientY}:null)}
+                      onMouseLeave={()=>setTooltip(null)}>
+                      <span className="text-[11px] font-bold leading-none">{apt.number}</span>
+                      <span className="text-[9px] opacity-75 leading-none">{apt.area}м²</span>
+                      {hasDebt&&<div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-red-500"/>}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tooltip */}
+      {tooltip&&<AptTooltip apt={tooltip.apt} x={tooltip.x} y={tooltip.y} payments={payments}/>}
+    </div>
+
+    {/* RIGHT SIDE PANEL - always visible, shows placeholder or apt data */}
+    <div id="apt-panel" className="bg-white border border-gray-100 rounded-2xl overflow-hidden sticky top-20 self-start">
+      {!selApt ? (
+        <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3 p-6">
+          <div className="text-4xl opacity-20">←</div>
+          <div className="text-[13px] text-center">Хонаро интихоб кунед</div>
+          <div className="text-[11px] text-center opacity-60">Рӯи шахматка клик кунед</div>
+        </div>
+      ) : (
+        <AptSidePanel apt={selApt} store={store} canEdit={canEdit} userName={userName} onClose={()=>onSelect(null)}/>
+      )}
+    </div>
+    </div>
+  );
+}
+
+/* ── Tooltip ── */
+function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments:any}) {
+  const total=aptTotalPrice(apt.area,apt.pricePerSqm);
+  const paid=(payments[apt.id]??[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
+  const debt=Math.max(0,total-paid);
+  const stColor={free:"#16a34a",res:"#ca8a04",sold:"#dc2626"}[apt.status]??"#666";
+  const rooms=ROOMS_LABEL(apt.area);
+  const style:React.CSSProperties={
+    position:"fixed",zIndex:200,left:x+14,top:y-10,
+    background:"#fff",border:"1px solid #e5e5e3",borderRadius:16,
+    boxShadow:"0 8px 32px rgba(0,0,0,.12)",minWidth:220,pointerEvents:"none",
+  };
+  return (
+    <div style={style}>
+      <div style={{padding:"12px 16px 10px",borderBottom:"1px solid #f5f5f3"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontSize:16,fontWeight:700}}>Кв. {apt.number}</span>
+          <span style={{fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:600,background:stColor+"18",color:stColor}}>{STATUS_TJ[apt.status]}</span>
+        </div>
+        <div style={{fontSize:11,color:"#888",marginTop:2}}>{apt.floor}-ошёна · бахш {apt.section}</div>
+      </div>
+      <div style={{padding:"10px 16px",display:"flex",flexDirection:"column",gap:6}}>
+        {[
+          ["Майдон",     `${apt.area} м²`],
+          ["Хонаҳо",     `${rooms}-хона`],
+          ["Нарх",       `${total.toLocaleString()} TJS`],
+          apt.status!=="free"&&["Пардохта", `${paid.toLocaleString()} TJS`],
+          apt.status==="sold"&&debt>0&&["Қисмпардохт",`${debt.toLocaleString()} TJS`],
+          apt.client&&["Мизоҷ",apt.client],
+          apt.client&&apt.clientPhone&&["Телефон",apt.clientPhone],
+        ].filter(Boolean).map(([k,v]:any)=>(
+          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:16}}>
+            <span style={{fontSize:11,color:"#888"}}>{k}</span>
+            <span style={{fontSize:11,fontWeight:600,color:k==="Қисмпардохт"?"#dc2626":"#1a1a1a"}}>{v}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{padding:"6px 16px 10px",fontSize:10,color:"#bbb",textAlign:"center"}}>
+        {apt.status==="free"?"Клик → шартнома / брон":"Клик → пардохт / маълумот"}
+      </div>
+    </div>
+  );
+}
+
+/* ── Apt Side Panel ── */
+function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:any;canEdit:boolean;userName:string;onClose:()=>void}) {
+  const initTab = apt.status==="free"?"contract":"payment";
+  const [tab,setTab]=useState(initTab);
+  const [showReceipt,setShowReceipt]=useState<number|null>(null);
+  const {payments,contracts,addPayment,editPayment,deletePayment,saveContract,usdRate,updateApt,reassignOwner}=store;
+  const pays=payments[apt.id]??[];
+  // Allow custom price override (discount/surcharge)
+  const [customPricePerSqm,setCustomPricePerSqm]=useState(apt.pricePerSqm);
+  const [showPriceEdit,setShowPriceEdit]=useState(false);
+  const effectivePps = customPricePerSqm||apt.pricePerSqm;
+  const total=apt.area*effectivePps;
+  const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
+  const pct=Math.min(100,Math.round(paid/total*100));
+  const contract=contracts[apt.id];
+
+  const tabs=apt.status==="free"
+    ?[["contract","Шартнома"]]
+    :[["payment","Пардохтҳо"],["info","Маълумот"],["history","Таърих"],["contract","Шартнома"]];
+
+  if(showReceipt!==null){
+    const pay=pays.find((p:any)=>p.id===showReceipt);
+    if(pay) return <div className="p-5"><ReceiptView apt={apt} pay={pay} store={store} onBack={()=>setShowReceipt(null)}/></div>;
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[15px] font-bold">Кв. {apt.number}</span>
+          <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||ROOMS_LABEL(apt.area)}-хона · {apt.floor}-ошёна</span>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold badge-${apt.status}`}>{STATUS_TJ[apt.status]}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {canEdit&&apt.status!=="sold"&&(
+            <button onClick={()=>setShowPriceEdit(p=>!p)} title="Нархро тағйир додан"
+              className="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
+              💰 Нарх
+            </button>
+          )}
+          <button onClick={onClose} className="text-gray-300 hover:text-gray-500 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-50 text-lg">✕</button>
+        </div>
+      </div>
+      {showPriceEdit&&canEdit&&apt.status!=="sold"&&(
+        <div className="mx-5 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-3">
+          <div className="text-[11px] text-amber-800 font-semibold mb-2">✏️ Тағйири нарх (скидка/зам)</div>
+          <div className="flex gap-2 items-center mb-2">
+            <div className="text-[11px] text-gray-500 flex-shrink-0">Нарх/м²:</div>
+            <input type="number" className="flex-1 px-2.5 py-1.5 border border-amber-200 rounded-lg text-[12px] bg-white font-medium"
+              value={customPricePerSqm} onChange={e=>setCustomPricePerSqm(+e.target.value)}/>
+            <span className="text-[11px] text-gray-400 flex-shrink-0">TJS</span>
+          </div>
+          <div className="text-[10px] text-gray-500 mb-2">
+            Стандарт: {apt.pricePerSqm.toLocaleString()} · Нав: {customPricePerSqm.toLocaleString()} · 
+            Умумӣ: <strong>{(apt.area*customPricePerSqm).toLocaleString()} TJS</strong>
+            {customPricePerSqm<apt.pricePerSqm&&<span className="text-green-700 ml-1">(скидка {Math.round((1-customPricePerSqm/apt.pricePerSqm)*100)}%)</span>}
+            {customPricePerSqm>apt.pricePerSqm&&<span className="text-red-600 ml-1">(+{Math.round((customPricePerSqm/apt.pricePerSqm-1)*100)}%)</span>}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={()=>{store.updateApt(apt.id,{pricePerSqm:customPricePerSqm});setShowPriceEdit(false);}}
+              className="flex-1 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-semibold hover:bg-amber-700">✓ Сабт кардан</button>
+            <button onClick={()=>{setCustomPricePerSqm(apt.pricePerSqm);setShowPriceEdit(false);}}
+              className="px-4 py-1.5 border border-amber-200 text-amber-700 rounded-lg text-[11px]">Бекор</button>
+          </div>
+        </div>
+      )}
+      {apt.status==="sold"&&(
+        <div className="px-5 py-2 border-b border-gray-50 flex items-center gap-3">
+          <div className="prog-track flex-1 h-1.5"><div className="prog-fill" style={{width:`${pct}%`,height:"100%"}}/></div>
+          <span className="text-[11px] text-gray-500 whitespace-nowrap">{fmt(paid)} / {fmt(total)} · {pct}%</span>
+        </div>
+      )}
+      {canEdit&&(
+        <div className="px-5 py-2 border-b border-gray-50">
+          {showPriceEdit?(
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-gray-400">Нарх/м²:</span>
+              <input type="number" className="w-28 px-2 py-1 border border-blue-200 rounded-lg text-[12px]"
+                value={customPricePerSqm} onChange={e=>setCustomPricePerSqm(+e.target.value)}/>
+              <button onClick={()=>{updateApt(apt.id,{pricePerSqm:customPricePerSqm});setShowPriceEdit(false);}}
+                className="px-3 py-1 bg-blue-600 text-white rounded-lg text-[11px] font-medium">✓ Сабт</button>
+              <button onClick={()=>{setCustomPricePerSqm(apt.pricePerSqm);setShowPriceEdit(false);}}
+                className="px-2 py-1 border border-gray-200 rounded-lg text-[11px]">Бекор</button>
+            </div>
+          ):(
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-gray-400">Нарх: {effectivePps.toLocaleString()} TJS/м² · Ҷамъ:</span>
+              <span className="text-[11px] font-semibold">{fmt(total)}</span>
+              <button onClick={()=>setShowPriceEdit(true)}
+                className="ml-auto text-[10px] px-2 py-0.5 border border-gray-200 rounded-lg text-gray-500 hover:border-amber-300 hover:text-amber-600">
+                ✏️ Тағйири нарх
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="flex gap-1 px-5 py-2 border-b border-gray-50 flex-wrap">
+        {tabs.map(([k,l]:any)=>(
+          <button key={k} onClick={()=>setTab(k)}
+            className={`text-[12px] px-3 py-1.5 rounded-lg transition-all ${tab===k?"bg-[#1a1a1a] text-white":"text-gray-500 hover:bg-gray-50"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="p-5">
+        {tab==="payment"&&<PaymentTab apt={apt} pays={pays} total={total} paid={paid} canEdit={canEdit} usdRate={usdRate} addPayment={addPayment} userName={userName} onShowReceipt={setShowReceipt} onReceiptReady={setShowReceipt} editPayment={editPayment} deletePayment={deletePayment}/>}
+        {tab==="info"&&<ClientInfoTab apt={apt} contract={contract} updateApt={updateApt} canEdit={canEdit} reassignOwner={reassignOwner}/>}
+        {tab==="history"&&<HistoryTab apt={apt}/>}
+        {tab==="contract"&&<ContractTab apt={apt} contract={contract} store={store} canEdit={canEdit} onSaved={()=>setTab("payment")}/>}
+      </div>
+    </div>
+  );
+}
+
+/* ── Payment Tab ── */
+function PaymentTab({apt,pays,total,paid,canEdit,usdRate,addPayment,editPayment,deletePayment,userName,onShowReceipt}:any) {
+  const [editPay,setEditPay]=useState<any>(null);
+  const [editForm,setEditForm]=useState<any>(null);
+
+  const startEdit=(p:any)=>{ setEditPay(p); setEditForm({label:p.label,date:p.date,sumTJS:p.sumTJS,method:p.method}); };
+  const saveEdit=()=>{
+    if(editPay&&editForm&&editPayment){ editPayment(apt.id,editPay.id,editForm); setEditPay(null); setEditForm(null); }
+  };
+  return (
+    <div>
+      {pays.length===0&&<div className="text-[12px] text-gray-400 mb-4">Пардоштҳо вуҷуд надоранд</div>}
+      <div className="flex flex-col gap-2 mb-4">
+        {pays.map((p:any)=>(
+          <div key={p.id} className={`rounded-xl border transition-colors ${editPay?.id===p.id?"border-blue-200 bg-blue-50":"border-transparent bg-gray-50"}`}>
+            {editPay?.id===p.id&&editForm?(
+              <div className="p-3">
+                <div className="text-[11px] font-medium text-blue-700 mb-2">Таҳрири пардохт #{p.id}</div>
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  <div><label className="text-[10px] text-gray-400 block mb-0.5">Сарлавҳа</label>
+                    <input className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.label} onChange={e=>setEditForm((f:any)=>({...f,label:e.target.value}))}/></div>
+                  <div><label className="text-[10px] text-gray-400 block mb-0.5">Сана</label>
+                    <input type="date" className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.date} onChange={e=>setEditForm((f:any)=>({...f,date:e.target.value}))}/></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  <div><label className="text-[10px] text-gray-400 block mb-0.5">Маблағ (TJS)</label>
+                    <input type="number" className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.sumTJS} onChange={e=>setEditForm((f:any)=>({...f,sumTJS:+e.target.value}))}/></div>
+                  <div><label className="text-[10px] text-gray-400 block mb-0.5">Усул</label>
+                    <select className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.method} onChange={e=>setEditForm((f:any)=>({...f,method:e.target.value}))}>
+                      <option>Ғайринақдӣ</option><option>Нақдӣ</option>
+                    </select></div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={saveEdit} className="flex-1 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-medium">✓ Сабт</button>
+                  <button onClick={()=>{setEditPay(null);setEditForm(null);}} className="px-3 py-1.5 border border-blue-200 text-blue-600 rounded-lg text-[11px]">Бекор</button>
+                </div>
+              </div>
+            ):(
+              <div className="flex items-center gap-2 px-3 py-2.5">
+                <div className="w-6 h-6 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">{p.id}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[12px] font-medium">{p.label}</div>
+                  <div className="text-[11px] text-gray-400 truncate">{p.date} · {p.method}{p.currency!=="TJS"?` · ${p.currency} ${p.sumOrig?.toLocaleString()}`:""}</div>
+                </div>
+                <div className="text-[13px] font-semibold whitespace-nowrap">{p.sumTJS.toLocaleString()} TJS</div>
+                <button onClick={()=>onShowReceipt(p.id)} className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-[11px] hover:bg-blue-100 flex-shrink-0" title="Квитансия">▤</button>
+            {canEdit&&<EditPaymentInline pay={p} apt={apt} editPayment={editPayment}/>}
+            {canEdit&&deletePayment&&<button onClick={()=>{if(window.confirm("Ин пардохт ҳазф карда мешавад?"))deletePayment(apt.id,p.id);}} className="w-7 h-7 rounded-lg bg-red-50 text-red-400 flex items-center justify-center text-[10px] hover:bg-red-100 flex-shrink-0" title="Ҳазф">✕</button>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {canEdit&&<NewPaymentForm apt={apt} pays={pays} total={total} usdRate={usdRate} addPayment={addPayment} userName={userName} onReceiptReady={onShowReceipt}/>}
+      {total-paid>0?(
+        <div className="flex justify-between text-[12px] mt-3 bg-red-50 rounded-xl px-4 py-2.5">
+          <span className="text-red-600">Боқимонда қисмпардохт</span>
+          <span className="font-semibold text-red-700">{fmt(total-paid)}</span>
+        </div>
+      ):pays.length>0?(
+        <div className="text-center text-[12px] text-green-700 font-semibold bg-green-50 rounded-xl px-4 py-2.5 mt-3">✓ Пурра пардохт шуд</div>
+      ):null}
+    </div>
+  );
+}
+
+/* ── Contract Tab ── */
+function ContractTab({apt,contract,store,canEdit,onSaved}:any) {
+  if(contract) return <ContractView contract={contract} apt={apt} store={store}/>;
+  if(!canEdit) return <div className="text-[12px] text-gray-400 py-6 text-center">Шартнома вуҷуд надорад</div>;
+  return <ContractForm apt={apt} store={store} onSaved={onSaved}/>;
+}
+
+/* ── Contract Form ── */
+function ContractForm({apt,store,onSaved}:any) {
+  const {saveContract,usdRate,rubRate}=store;
+  const {projects}=useStore();
+  const proj=projects.find((p:any)=>p.id===apt.projectId);
+  const total=aptTotalPrice(apt.area,apt.pricePerSqm);
+  const [form,setForm]=useState({
+    name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
+    currency:"TJS" as Currency,payType:"install" as any,
+    down:30,months:24,contractDate:today(),delivery:"2027-12-31",
+    usd:usdRate,rub:rubRate,
+  });
+  const [done,setDone]=useState(false);
+  const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
+  const totalDisp=form.currency==="TJS"?total:form.currency==="USD"?Math.round(total/form.usd):Math.round(total/form.rub);
+  const downSum=Math.round(totalDisp*form.down/100);
+  const monthly=Math.round((totalDisp-downSum)/form.months);
+  const cnum=`ШХФМ-${form.contractDate.replace(/-/g,"").slice(2)}-${apt.number}`;
+
+  const generate=()=>{
+    if(!form.name.trim()){alert("Номи харидорро ворид кунед");return;}
+    saveContract({
+      id:cnum,aptId:apt.id,projectId:apt.projectId,
+      clientName:form.name,clientDob:form.dob,clientPassport:form.pass,
+      clientPassportOrg:form.passOrg,clientPassportDate:form.passDate,
+      clientPhone:form.phone,clientAddress:form.addr,
+      currency:form.currency,usdRate:form.usd,rubRate:form.rub,
+      paymentType:form.payType,downPaymentPct:form.down,installmentMonths:form.months,
+      contractDate:form.contractDate,deliveryDate:form.delivery,
+      totalTJS:total,totalDisplay:totalDisp,
+      currencyLabel:form.currency==="TJS"?"сомонӣ":form.currency==="USD"?"доллар":"рубл",
+      currencyCode:form.currency,status:"active",
+    });
+    setDone(true);
+  };
+
+  if(done) return (
+    <div className="text-center py-6">
+      <div className="text-[40px] mb-3">✅</div>
+      <div className="text-[15px] font-semibold mb-1">Шартнома тайёр!</div>
+      <div className="text-[12px] text-gray-400 mb-4">№ {cnum} · {form.name}</div>
+      <div className="flex gap-2 justify-center">
+        <button onClick={()=>{
+          const c={id:cnum,aptId:apt.id,projectId:apt.projectId,clientName:form.name,clientDob:form.dob,clientPassport:form.pass,clientPassportOrg:form.passOrg,clientPassportDate:form.passDate,clientPhone:form.phone,clientAddress:form.addr,currency:form.currency,usdRate:form.usd,rubRate:form.rub,paymentType:form.payType,downPaymentPct:form.down,installmentMonths:form.months,contractDate:form.contractDate,deliveryDate:form.delivery,totalTJS:total,totalDisplay:totalDisp,currencyCode:form.currency};
+          renderAndPrintContract(c,apt,proj);
+        }} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50">Чоп кардан</button>
+        <button onClick={onSaved} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">Ба пардохт →</button>
+      </div>
+    </div>
+  );
+
+  const inp="w-full px-2.5 py-2 border border-gray-100 rounded-xl text-[12px]";
+  const lbl="text-[11px] text-gray-400 block mb-1";
+  return (
+    <div>
+      <div className="bg-gray-50 rounded-xl p-3 mb-4 flex items-center justify-between">
+        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {ROOMS_LABEL(apt.area)}-хона</div></div>
+        <div className="text-right"><div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div></div>
+      </div>
+      <div className="space-y-2.5">
+        <div className="text-[11px] font-semibold text-gray-500 border-b border-gray-100 pb-1.5">1. Маълумоти харидор</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className={lbl}>Насаб ва ном*</label><input className={inp} value={form.name} onChange={e=>ff("name")(e.target.value)} placeholder="Исмоилов Баҳодур"/></div>
+          <div><label className={lbl}>Телефон</label><input className={inp} value={form.phone} onChange={e=>ff("phone")(e.target.value)} placeholder="+992 900 00-00-00"/></div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className={lbl}>Шиноснома</label><input className={inp} value={form.pass} onChange={e=>ff("pass")(e.target.value)} placeholder="A 1234567"/></div>
+          <div><label className={lbl}>Санаи таваллуд</label><input type="date" className={inp} value={form.dob} onChange={e=>ff("dob")(e.target.value)}/></div>
+        </div>
+        <div><label className={lbl}>Суроға</label><input className={inp} value={form.addr} onChange={e=>ff("addr")(e.target.value)} placeholder="Душанбе, кӯч. Рӯдакӣ, 33"/></div>
+        <div className="text-[11px] font-semibold text-gray-500 border-b border-gray-100 pb-1.5">2. Шартҳои пардохт</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className={lbl}>Асъор</label>
+            <select className={inp} value={form.currency} onChange={e=>ff("currency")(e.target.value as Currency)}>
+              <option value="TJS">TJS (сомонӣ)</option><option value="USD">USD (доллар)</option><option value="RUB">RUB (рубл)</option>
+            </select></div>
+          <div><label className={lbl}>Намуди пардохт</label>
+            <select className={inp} value={form.payType} onChange={e=>ff("payType")(e.target.value)}>
+              <option value="full">Пурра</option><option value="install">Қисм-қисм</option><option value="mortgage">Ипотека</option>
+            </select></div>
+        </div>
+        {form.payType!=="full"&&(
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className={lbl}>Аввалин (%)</label><input type="number" className={inp} value={form.down} onChange={e=>ff("down")(+e.target.value)}/></div>
+            <div><label className={lbl}>Мӯҳлат (моҳ)</label><input type="number" className={inp} value={form.months} onChange={e=>ff("months")(+e.target.value)}/></div>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className={lbl}>Санаи шартнома</label><input type="date" className={inp} value={form.contractDate} onChange={e=>ff("contractDate")(e.target.value)}/></div>
+          <div><label className={lbl}>Санаи таҳвил</label><input type="date" className={inp} value={form.delivery} onChange={e=>ff("delivery")(e.target.value)}/></div>
+        </div>
+        {form.currency!=="TJS"&&(
+          <div className="bg-blue-50 rounded-xl px-3 py-2.5 text-[11px] text-blue-700">
+            {total.toLocaleString()} TJS = <strong>{totalDisp.toLocaleString()} {form.currency}</strong>
+            {form.payType!=="full"&&` · аввал ${downSum.toLocaleString()} + ${monthly.toLocaleString()} ${form.currency}/моҳ`}
+          </div>
+        )}
+        <button onClick={generate} className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[13px] font-semibold hover:bg-gray-800">
+          Тартиб додани шартнома →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Contract View (beautiful print) ── */
+function ContractView({contract,apt,store}:any) {
+  const {projects}=useStore();
+  const proj=projects.find((p:any)=>p.id===apt.projectId);
+  const payTypeLabel:Record<string,string>={full:"Пурра",install:"Қисм-қисм",mortgage:"Ипотека"};
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-[13px] font-semibold">Шартнома № {contract.id}</div>
+        <button onClick={()=>renderAndPrintContract(contract,apt,proj)}
+          className="px-3 py-1.5 bg-[#1a1a1a] text-white rounded-lg text-[11px] font-medium hover:bg-gray-800">
+          🖨 Чоп кардан
+        </button>
+      </div>
+      <div className="flex flex-col gap-2">
+        {[
+          ["Харидор",     contract.clientName],
+          ["Телефон",     contract.clientPhone||"—"],
+          ["Шиноснома",   contract.clientPassport||"—"],
+          ["Санаи шарт.", contract.contractDate],
+          ["Санаи таҳвил",contract.deliveryDate],
+          ["Асъор",       contract.currencyCode],
+          ["Нарх умумӣ",  `${contract.totalDisplay.toLocaleString()} ${contract.currencyCode}`],
+          ["Пардохт",     payTypeLabel[contract.paymentType]??contract.paymentType],
+          contract.paymentType==="install"&&["Аввалин (%)",`${contract.downPaymentPct}%`],
+          contract.paymentType==="install"&&["Мӯҳлат",`${contract.installmentMonths} моҳ`],
+        ].filter(Boolean).map(([k,v]:any)=>(
+          <div key={k} className="flex justify-between gap-4 py-1.5 border-b border-gray-50 last:border-0">
+            <span className="text-[12px] text-gray-400">{k}</span>
+            <span className="text-[12px] font-medium">{v}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── Print contract as beautiful A4 page ── */
+function renderAndPrintContract(contract:any, apt:any, proj:any) {
+  const rooms = ROOMS_LABEL(apt.area);
+  const totalDisp = contract.totalDisplay ?? aptTotalPrice(apt.area, apt.pricePerSqm);
+  const downSum = Math.round(totalDisp * (contract.downPaymentPct||30) / 100);
+  const monthly = contract.installmentMonths > 0 ? Math.round((totalDisp - downSum) / contract.installmentMonths) : 0;
+
+  const html = generateContractHTML({
+    clientName:         contract.clientName,
+    clientPassport:     contract.clientPassport,
+    clientPassportOrg:  contract.clientPassportOrg,
+    clientPassportDate: contract.clientPassportDate,
+    clientDob:          contract.clientDob,
+    clientAddress:      contract.clientAddress,
+    clientPhone:        contract.clientPhone,
+    aptNumber:          apt.number,
+    floor:              apt.floor,
+    section:            apt.section,
+    area:               apt.area,
+    rooms,
+    totalPrice:         totalDisp,
+    currency:           contract.currencyCode ?? "TJS",
+    pricePerSqm:        Math.round(totalDisp / apt.area),
+    paymentType:        contract.paymentType,
+    downPct:            contract.downPaymentPct,
+    months:             contract.installmentMonths,
+    downSum,
+    monthly,
+    contractDate:       contract.contractDate,
+    deliveryDate:       contract.deliveryDate,
+    contractId:         contract.id,
+    projectName:        proj?.name ?? "ЖК «Бурҷи Бохтар»",
+    projectLocation:    proj?.location ?? COMPANY.city,
+  });
+
+  // Use hidden iframe to avoid popup blocker
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow?.document;
+  if (!doc) { alert("Браузер блокировал печать. Разрешите всплывающие окна."); return; }
+  doc.open(); doc.write(html); doc.close();
+  setTimeout(() => {
+    iframe.contentWindow?.print();
+    setTimeout(() => document.body.removeChild(iframe), 2000);
+  }, 500);
+}
+
+/* ── Client Info Tab ── */
+function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
+  const [editing,setEditing]=useState(false);
+  const [form,setForm]=useState({client:apt.client??"",clientPhone:apt.clientPhone??"",clientAddress:apt.clientAddress??"",clientPassport:apt.clientPassport??""});
+  const [showResale,setShowResale]=useState(false);
+  const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+
+  const save=()=>{updateApt(apt.id,form);setEditing(false);};
+
+  if(showResale) return(
+    <div>
+      <button onClick={()=>setShowResale(false)} className="flex items-center gap-1.5 text-[12px] text-gray-400 mb-4 hover:text-gray-600">← Орқа</button>
+      <ResaleForm apt={apt} reassignOwner={reassignOwner} onDone={()=>setShowResale(false)}/>
+    </div>
+  );
+
+  return(
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-[13px] font-semibold">Маълумоти мизоҷ</div>
+        {canEdit&&(
+          <div className="flex gap-2">
+            {apt.status==="sold"&&(
+              <button onClick={()=>setShowResale(true)} className="text-[11px] px-3 py-1.5 border border-amber-200 text-amber-700 rounded-lg hover:bg-amber-50">Иваз соҳиб</button>
+            )}
+            <button onClick={()=>editing?save():setEditing(true)}
+              className={`text-[11px] px-3 py-1.5 rounded-lg border transition-colors ${editing?"bg-[#1a1a1a] text-white border-transparent":"border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+              {editing?"Сабт ✓":"Таҳрир"}
+            </button>
+          </div>
+        )}
+      </div>
+      {editing?(
+        <div className="flex flex-col gap-2.5">
+          {[["Насаб ва ном","client"],["Телефон","clientPhone"],["Суроға","clientAddress"],["Шиноснома","clientPassport"]].map(([l,k])=>(
+            <div key={k}><label className="text-[11px] text-gray-400 block mb-1">{l}</label>
+              <input className={inp} value={(form as any)[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))}/></div>
+          ))}
+        </div>
+      ):(
+        <div className="flex flex-col gap-1">
+          {[
+            ["Ном",apt.client??"—"],["Телефон",apt.clientPhone??"—"],
+            ["Суроға",apt.clientAddress??"—"],["Шиноснома",apt.clientPassport??"—"],
+            ["Шартнома №",contract?.id??"—"],["Санаи шарт.",contract?.contractDate??"—"],
+          ].map(([k,v])=>(
+            <div key={k} className="flex justify-between gap-4 py-1.5 border-b border-gray-50 last:border-0">
+              <span className="text-[12px] text-gray-400">{k}</span>
+              <span className="text-[12px] font-medium">{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Resale Form ── */
+function ResaleForm({apt,reassignOwner,onDone}:any) {
+  const [form,setForm]=useState({newName:"",newPhone:"",reason:"Фурӯши дубора",salePrice:"",currency:"TJS" as Currency});
+  const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+  const submit=()=>{
+    if(!form.newName.trim())return;
+    reassignOwner(apt.id,form.newName,form.newPhone,form.reason,+form.salePrice||0,form.currency);
+    onDone();
+  };
+  return(
+    <div>
+      <div className="text-[13px] font-semibold mb-4">Иваз кардани соҳиб</div>
+      <div className="bg-amber-50 rounded-xl px-4 py-3 mb-4 text-[12px] text-amber-700">
+        Соҳиби кунунӣ: <strong>{apt.client}</strong> ба таърих сабт мешавад
+      </div>
+      <div className="space-y-2.5">
+        <div><label className="text-[11px] text-gray-400 block mb-1">Соҳиби нав — Ном*</label><input className={inp} value={form.newName} onChange={e=>setForm(f=>({...f,newName:e.target.value}))} placeholder="Раҳимов Далер"/></div>
+        <div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label><input className={inp} value={form.newPhone} onChange={e=>setForm(f=>({...f,newPhone:e.target.value}))}/></div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><label className="text-[11px] text-gray-400 block mb-1">Нархи фурӯш</label><input type="number" className={inp} value={form.salePrice} onChange={e=>setForm(f=>({...f,salePrice:e.target.value}))}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Асъор</label>
+            <select className={inp} value={form.currency} onChange={e=>setForm(f=>({...f,currency:e.target.value as Currency}))}>
+              <option value="TJS">TJS</option><option value="USD">USD</option>
+            </select></div>
+        </div>
+        <div><label className="text-[11px] text-gray-400 block mb-1">Сабаб</label>
+          <select className={inp} value={form.reason} onChange={e=>setForm(f=>({...f,reason:e.target.value}))}>
+            <option>Фурӯши дубора</option><option>Мерос</option><option>Ҳадя</option><option>Ҳалли суд</option>
+          </select></div>
+        <button onClick={submit} className="w-full py-2.5 bg-amber-500 text-white rounded-xl text-[13px] font-semibold hover:bg-amber-600">Тасдиқ кардан</button>
+      </div>
+    </div>
+  );
+}
+
+/* ── History Tab ── */
+function HistoryTab({apt}:{apt:Apartment}) {
+  return(
+    <div>
+      <div className="text-[13px] font-semibold mb-3">Таърихи соҳибон</div>
+      {(!apt.previousOwners||apt.previousOwners.length===0)&&(
+        <div className="text-[12px] text-gray-400">Иваз кардани соҳиб набудааст</div>
+      )}
+      {(apt.previousOwners??[]).map((o:any,i:number)=>(
+        <div key={i} className="bg-gray-50 rounded-xl p-3 mb-2">
+          <div className="flex justify-between text-[12px]">
+            <span className="font-medium">{o.name}</span>
+            <span className="text-gray-400">{o.fromDate} → {o.toDate}</span>
+          </div>
+          <div className="text-[11px] text-gray-500 mt-1">{o.reason} · {o.salePrice.toLocaleString()} {o.currency}</div>
+        </div>
+      ))}
+      {apt.client&&(
+        <div className="bg-blue-50 rounded-xl p-3 mt-2">
+          <div className="text-[12px] font-semibold text-blue-800">Соҳиби кунунӣ</div>
+          <div className="text-[12px] mt-1">{apt.client}</div>
+          <div className="text-[11px] text-gray-500">{apt.clientPhone??""}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── New Payment Form ── */
+function NewPaymentForm({apt,pays,total,usdRate,addPayment,userName,onReceiptReady}:any) {
+  const [form,setForm]=useState({label:`Пардохти ${pays.length+1}`,date:today(),sum:String(Math.floor(total*.1)),currency:"TJS" as Currency,method:"Ғайринақдӣ" as any,rate:String(usdRate)});
+  const sumOrig=parseFloat(form.sum)||0;
+  const rate=parseFloat(form.rate)||1;
+  const sumTJS=form.currency==="TJS"?sumOrig:Math.round(sumOrig*rate);
+  const submit=()=>{
+    if(!sumOrig)return;
+    const ds=new Date(form.date).toLocaleDateString("ru",{day:"numeric",month:"short",year:"numeric"});
+    const pay=addPayment({aptId:apt.id,label:form.label,date:ds,sumTJS,sumOrig,currency:form.currency,rate:form.currency==="TJS"?1:rate,method:form.method,createdBy:userName});
+    onReceiptReady(pay.id);
+  };
+  const inp="flex-1 px-2.5 py-2 border border-gray-100 rounded-xl text-[12px] bg-white";
+  return(
+    <div className="bg-gray-50 rounded-xl p-3 mt-3">
+      <div className="text-[12px] font-semibold mb-2.5">Пардохти нав</div>
+      <div className="flex gap-2 mb-2">
+        <input className={inp} value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))}/>
+        <input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/>
+      </div>
+      <div className="flex gap-2 mb-2">
+        <input type="number" className={inp} placeholder="Маблағ" value={form.sum} onChange={e=>setForm(f=>({...f,sum:e.target.value}))}/>
+        <select className={inp} value={form.currency} onChange={e=>setForm(f=>({...f,currency:e.target.value as Currency}))}>
+          <option value="TJS">TJS</option><option value="USD">USD</option><option value="RUB">RUB</option>
+        </select>
+      </div>
+      <div className="flex gap-2 mb-2">
+        <select className={inp} value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
+          <option>Ғайринақдӣ</option><option>Нақдӣ</option>
+        </select>
+        {form.currency!=="TJS"&&<input type="number" step="0.01" className={inp} placeholder="Курс" value={form.rate} onChange={e=>setForm(f=>({...f,rate:e.target.value}))}/>}
+      </div>
+      {form.currency!=="TJS"&&sumOrig>0&&(
+        <div className="bg-blue-50 text-blue-700 text-[11px] rounded-lg px-3 py-2 mb-2">
+          {sumOrig.toLocaleString()} {form.currency} × {rate} = {sumTJS.toLocaleString()} TJS
+        </div>
+      )}
+      <button onClick={submit} className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+        Гузаронидан → квитансия
+      </button>
+    </div>
+  );
+}
+
+/* ── Receipt ── */
+function ReceiptView({apt,pay,store,onBack}:any) {
+  const {payments,projects}=store;
+  const proj=projects.find((p:any)=>p.id===apt.projectId);
+  const total=aptTotalPrice(apt.area,apt.pricePerSqm);
+  const allPays=payments[apt.id]??[];
+  const paidBefore=allPays.slice(0,pay.id-1).reduce((s:number,p:any)=>s+p.sumTJS,0);
+  const balance=total-allPays.slice(0,pay.id).reduce((s:number,p:any)=>s+p.sumTJS,0);
+  return(
+    <div>
+      <button onClick={onBack} className="flex items-center gap-1.5 text-[12px] text-gray-400 mb-4 hover:text-gray-600">← Пардохт</button>
+      <div id="receipt-print-area" className="max-w-[500px] bg-white border border-gray-200 rounded-2xl p-6">
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <img src="/logo.png" className="w-12 h-12 object-contain rounded-lg flex-shrink-0" alt="Бурҷи Бохтар"/>
+              <div>
+                <div className="text-[13px] font-semibold">{COMPANY.name}</div>
+                <div className="text-[10px] text-gray-400">ЖК «{proj?.name}» · {COMPANY.city}</div>
+                <div className="text-[10px] text-gray-400">ИНН {COMPANY.inn}</div>
+              </div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[12px] font-medium">№ {pay.receiptNumber}</div>
+            <div className="text-[11px] text-gray-400">{new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}</div>
+          </div>
+        </div>
+        <div className="text-center text-[14px] font-bold tracking-wide mb-4">КВИТАНСИЯ</div>
+        <div className="bg-gray-50 rounded-xl p-3 mb-4">
+          <div className="text-[10px] text-gray-400 uppercase tracking-wider mb-1">Пардозанда</div>
+          <div className="text-[14px] font-semibold">{apt.client??"—"}</div>
+          <div className="text-[11px] text-gray-400 mt-0.5">Кв. №{apt.number} · {apt.area} м² · {apt.floor}-ошёна</div>
+        </div>
+        <table className="w-full text-[12px] mb-2">
+          <tbody>
+            {[
+              ["Нархи умумӣ",`${total.toLocaleString()} TJS`],
+              ["Пардохта пеш",`${paidBefore.toLocaleString()} TJS`],
+              ["Мақсад",pay.label],["Сана",pay.date],["Усул",pay.method],
+              pay.currency!=="TJS"&&[`Асъор (${pay.currency})`,`${pay.sumOrig.toLocaleString()} × ${pay.rate}`],
+            ].filter(Boolean).map(([k,v]:any)=>(
+              <tr key={k}><td className="text-gray-400 py-1 w-[55%]">{k}</td><td className="font-medium text-right py-1">{v}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="h-px bg-gray-200 my-2"/>
+        <div className="flex justify-between items-baseline mb-1">
+          <span className="text-[13px] font-bold">Маблағи пардохт</span>
+          <span className="text-[18px] font-bold">{pay.sumTJS.toLocaleString()} TJS</span>
+        </div>
+        <div className="text-[11px] text-gray-400 italic mb-3">{numToWords(pay.sumTJS)}</div>
+        {balance>0?(
+          <div className="flex justify-between text-[12px] bg-red-50 rounded-xl px-3 py-2 mb-4">
+            <span className="text-red-600">Боқимонда</span>
+            <span className="font-semibold text-red-700">{balance.toLocaleString()} TJS</span>
+          </div>
+        ):(
+          <div className="text-center text-[12px] text-green-700 bg-green-50 rounded-xl px-3 py-2 mb-4 font-semibold">✓ Пурра пардохт шуд</div>
+        )}
+        <div className="grid grid-cols-2 gap-4 mt-4">
+          {[["Намояндаи Фурӯшанда"],["Харидор"]].map(([l])=>(
+            <div key={l}>
+              <div className="text-[10px] text-gray-400 mb-4">{l}</div>
+              <div className="border-b border-gray-300"/><div className="text-[9px] text-gray-300 mt-1">имзо</div>
+              <div className="w-24 border-b border-gray-300 mt-3"/><div className="text-[9px] text-gray-300 mt-1">сана</div>
+            </div>
+          ))}
+        </div>
+        <div className="border border-dashed border-gray-200 rounded-lg h-12 flex items-center justify-center mt-4">
+          <span className="text-[10px] text-gray-300">М.П.</span>
+        </div>
+      </div>
+      <div className="flex gap-2 max-w-[500px] mt-3">
+        <button onClick={()=>printReceiptDual(apt,pay,store)} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">🖨 Чоп — 2 нусха (А4)</button>
+        <button onClick={()=>printReceiptDual(apt,pay,store,true)} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50">Танҳо 1 нусха</button>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   CLIENTS PANEL
+══════════════════════════════════════════ */
+function ClientsPanel({apts,payments,store}:any) {
+  const [search,setSearch]=useState("");
+  const clients=apts.filter((a:any)=>a.client&&a.client.toLowerCase().includes(search.toLowerCase()));
+
+  const exportCSV=()=>{
+    const rows=[["Ном","Телефон","Кв №","Майдон","Ошёна","Ҳолат","Умумии нарх TJS","Пардохта TJS","Қисмпардохт TJS"]];
+    clients.forEach((a:any)=>{
+      const t=aptTotalPrice(a.area,a.pricePerSqm);
+      const p=(payments[a.id]??[]).reduce((s:number,py:any)=>s+py.sumTJS,0);
+      rows.push([a.client,a.clientPhone??"",a.number,a.area+"м²",a.floor+"-ошёна",STATUS_TJ[a.status],t,p,Math.max(0,t-p)].map(String));
+    });
+    const tsv = "\uFEFF" + rows.map(r => r.map((v:any) => String(v??'').replace(/\t/g,' ')).join("\t")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([tsv], {type:"application/vnd.ms-excel;charset=utf-8"}));
+    const el = document.createElement("a"); el.href=url; el.download="mijozbon.xlsx"; el.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const totalPaid=clients.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>s+(payments[a.id]??[]).reduce((x:number,p:any)=>x+p.sumTJS,0),0);
+  const totalDebt=clients.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>{
+    const t=aptTotalPrice(a.area,a.pricePerSqm);
+    const p=(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0);
+    return s+Math.max(0,t-p);
+  },0);
+
+  return(
+    <div>
+      <div className="flex gap-3 mb-4">
+        <input className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white"
+          placeholder="Ҷустуҷӯи мизоҷ..." value={search} onChange={e=>setSearch(e.target.value)}/>
+        <button onClick={exportCSV} className="px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 flex items-center gap-2">
+          📊 CSV / Excel
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        {[
+          {lbl:"Ҳамаи мизоҷон",val:`${clients.length} нафар`,c:""},
+          {lbl:"Пардохта",val:`${(totalPaid/1e6).toFixed(1)} М TJS`,c:"text-green-600"},
+          {lbl:"Қисмпардохт",val:`${(totalDebt/1e6).toFixed(1)} М TJS`,c:"text-red-600"},
+        ].map(k=>(
+          <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+            <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
+            <div className={`text-[16px] font-semibold ${k.c}`}>{k.val}</div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-2">
+        {clients.map((a:any)=>{
+          const t=aptTotalPrice(a.area,a.pricePerSqm);
+          const p=(payments[a.id]??[]).reduce((s:number,py:any)=>s+py.sumTJS,0);
+          const debt=Math.max(0,t-p);
+          const pct=t>0?Math.round(p/t*100):0;
+          const ini=a.client!.split(" ").map((w:string)=>w[0]??"").join("").slice(0,2);
+          return(
+            <div key={a.id} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="w-9 h-9 rounded-full bg-[#1a1a1a] text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">{ini}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-semibold">{a.client}</div>
+                  <div className="text-[11px] text-gray-400">{a.clientPhone??"—"} · кв.{a.number} · {a.area}м²</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12px] font-semibold">{p.toLocaleString()} TJS</div>
+                  {debt>0&&<div className="text-[10px] text-red-500">бадеҳ: {debt.toLocaleString()} TJS</div>}
+                </div>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium badge-${a.status}`}>{STATUS_TJ[a.status]}</span>
+              </div>
+              {a.status==="sold"&&(
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="prog-track flex-1 h-1"><div className="prog-fill" style={{width:`${pct}%`,height:"100%"}}/></div>
+                  <span className="text-[10px] text-gray-400">{pct}%</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {clients.length===0&&<div className="text-center text-gray-400 text-[13px] py-12">Мизоҷ ёфт нашуд</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   SETUP PANEL — Advanced visual constructor
+══════════════════════════════════════════ */
+function SetupPanel({store}:any) {
+  const {projects,addProject,archiveProject,restoreProject,getApts,updateProject,saveAptLayout,deleteProject,removeApt,addApt}=store;
+  const [step, setStep] = useState<"form"|"grid">("form");
+  const [form,setForm]=useState<any>({
+    name:"",location:"Душанбе",floors:9,sections:4,blocks:1,
+    blockNames:["Блок А"],icon:"🏢",pricePerSqm:110000,
+    description:"",completionDate:"",photoFacade:null,photoFloorPlan:null,
+  });
+  const [layout,setLayout]=useState<any[]>([]);
+  const [selCells,setSelCells]=useState<Set<string>>(new Set());
+  const [bulkForm,setBulkForm]=useState({rooms:2,area:60,pricePerSqm:0});
+  const [editProject,setEditProject]=useState<any>(null);
+  const [manageProject,setManageProject]=useState<any>(null);
+  const [newProjectId,setNewProjectId]=useState<number|null>(null);
+  const icons=["🏢","🏗","🏠","🏙","🌆","🏛","🏬","🏨","🏰","🌇","🏯","🗼"];
+  const ff=(k:string)=>(v:any)=>setForm((p:any)=>({...p,[k]:v}));
+
+  // Build empty layout grid from form
+  const buildEmptyLayout = (f:any) => {
+    const cells: any[] = [];
+    for (let b=1;b<=f.blocks;b++)
+      for (let fl=f.floors;fl>=1;fl--)
+        for (let s=1;s<=f.sections;s++)
+          cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
+    return cells;
+  };
+
+  const getCell = (b:number,fl:number,s:number) =>
+    layout.find(c=>c.block===b&&c.floor===fl&&c.section===s);
+
+  const updateCell = (b:number,fl:number,s:number,fields:any) =>
+    setLayout(l=>l.map(c=>c.block===b&&c.floor===fl&&c.section===s?{...c,...fields}:c));
+
+  const toggleSel = (key:string) => {
+    setSelCells(s=>{ const n=new Set(s); n.has(key)?n.delete(key):n.add(key); return n; });
+  };
+
+  const applyBulk = () => {
+    setLayout(l=>l.map(c=>selCells.has(c._key)?{...c,...bulkForm}:c));
+    setSelCells(new Set());
+  };
+
+  const selectAll = (b:number) => {
+    const keys = layout.filter(c=>c.block===b).map(c=>c._key);
+    setSelCells(new Set(keys));
+  };
+
+  const copyFloor = (fromFloor:number, toFloor:number, b:number) => {
+    const src = layout.filter(c=>c.block===b&&c.floor===fromFloor);
+    setLayout(l=>l.map(c=>{
+      if(c.block!==b||c.floor!==toFloor) return c;
+      const match=src.find(s=>s.section===c.section);
+      return match?{...c,rooms:match.rooms,area:match.area,pricePerSqm:match.pricePerSqm}:c;
+    }));
+  };
+
+  const handleCreate = () => {
+    if(!form.name.trim()){alert("Номи лоиҳаро ворид кунед");return;}
+    const newLayout = buildEmptyLayout(form);
+    setLayout(newLayout);
+    setStep("grid");
+  };
+
+  const handleSave = () => {
+    const id = newProjectId ?? (Math.max(0,...projects.map((p:any)=>p.id))+1);
+    if(!newProjectId) {
+      addProject({...form, aptLayout:layout});
+      // Get the new project id
+      setTimeout(()=>{
+        const np=projects[projects.length-1]; // last added
+        if(np) setNewProjectId(np.id);
+      },100);
+    } else {
+      saveAptLayout(newProjectId, layout);
+    }
+    setStep("form");
+    setForm({name:"",location:"Душанбе",floors:9,sections:4,blocks:1,blockNames:["Блок А"],icon:"🏢",pricePerSqm:110000,description:"",completionDate:"",photoFacade:null,photoFloorPlan:null});
+    setLayout([]);
+    setNewProjectId(null);
+  };
+
+  const ROOMS_COLORS: Record<number,string> = {1:"#bfdbfe",2:"#bbf7d0",3:"#fde68a",4:"#fca5a5",5:"#e9d5ff"};
+  const ROOMS_TEXT:   Record<number,string> = {1:"#1d4ed8",2:"#15803d",3:"#92400e",4:"#991b1b",5:"#6b21a8"};
+
+  if (step==="grid") return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h2 className="text-[16px] font-semibold">{form.name} — танзими шахматка</h2>
+          <p className="text-[12px] text-gray-400">{form.floors} ошёна · {form.blocks} подъезд · {form.sections} хона/ошёна</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={()=>setStep("form")} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px]">← Орқа</button>
+          <button onClick={handleSave} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">✓ Сабт ва сохтан</button>
+        </div>
+      </div>
+
+      {/* Bulk edit toolbar */}
+      {selCells.size>0&&(
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-3 mb-4 flex flex-wrap items-center gap-3">
+          <span className="text-[12px] text-blue-700 font-medium">{selCells.size} хона интихоб</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-blue-600">Хонаҳо:</span>
+            <select className="px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white"
+              value={bulkForm.rooms} onChange={e=>setBulkForm(f=>({...f,rooms:+e.target.value}))}>
+              {[1,2,3,4,5].map(r=><option key={r} value={r}>{r}-хона</option>)}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-blue-600">Майдон м²:</span>
+            <input type="number" className="w-16 px-2 py-1 border border-blue-200 rounded-lg text-[11px]"
+              value={bulkForm.area} onChange={e=>setBulkForm(f=>({...f,area:+e.target.value}))}/>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-blue-600">Нарх/м² (0=стандарт):</span>
+            <input type="number" className="w-20 px-2 py-1 border border-blue-200 rounded-lg text-[11px]"
+              value={bulkForm.pricePerSqm} onChange={e=>setBulkForm(f=>({...f,pricePerSqm:+e.target.value}))}/>
+          </div>
+          <button onClick={applyBulk} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-medium">Татбиқ кардан</button>
+          <button onClick={()=>setSelCells(new Set())} className="text-[11px] text-blue-500 hover:underline">Бекор</button>
+        </div>
+      )}
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-3 mb-4 text-[11px]">
+        {[1,2,3,4,5].map(r=>(
+          <span key={r} className="flex items-center gap-1.5">
+            <span className="w-4 h-4 rounded inline-block" style={{background:ROOMS_COLORS[r]}}/>
+            {r}-хона
+          </span>
+        ))}
+        <span className="text-gray-400 ml-2">Клик = интихоб · Shift+клик = диапазон</span>
+      </div>
+
+      {/* Grid per block */}
+      {Array.from({length:form.blocks},(_,bi)=>bi+1).map(b=>(
+        <div key={b} className="bg-white border border-gray-100 rounded-2xl p-4 mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[13px] font-semibold">
+              {form.blocks>1 ? (form.blockNames?.[b-1]||`Подъезд ${b}`) : "Шахматка"}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={()=>selectAll(b)} className="text-[11px] px-3 py-1 border border-gray-200 rounded-lg hover:bg-gray-50">Ҳамаро интихоб</button>
+              <select className="text-[11px] px-2 py-1 border border-gray-200 rounded-lg bg-white"
+                defaultValue=""
+                onChange={e=>{
+                  if(!e.target.value)return;
+                  const [from,to]=e.target.value.split("-").map(Number);
+                  copyFloor(from,to,b);
+                  e.target.value="";
+                }}>
+                <option value="">Нусхаи ошёна...</option>
+                {Array.from({length:form.floors},(_,i)=>form.floors-i).map(fl=>(
+                  Array.from({length:form.floors},(_,i)=>form.floors-i)
+                    .filter(to=>to!==fl)
+                    .map(to=>(
+                      <option key={`${fl}-${to}`} value={`${fl}-${to}`}>{fl}-ошёна → {to}-ошёна</option>
+                    ))
+                )).flat().slice(0,20)}
+              </select>
+            </div>
+          </div>
+
+          {/* Column headers */}
+          <div className="flex gap-1 ml-7 mb-1">
+            {Array.from({length:form.sections},(_,si)=>(
+              <div key={si} className="flex-1 text-[9px] text-gray-400 text-center min-w-0">Кв{si+1}</div>
+            ))}
+          </div>
+
+          {/* Rows */}
+          {Array.from({length:form.floors},(_,fi)=>{
+            const fl=form.floors-fi;
+            return (
+              <div key={fl} className="flex gap-1 items-stretch mb-1">
+                <div className="w-6 text-[10px] text-gray-400 flex items-center justify-end flex-shrink-0">{fl}о</div>
+                {Array.from({length:form.sections},(_,si)=>{
+                  const cell=getCell(b,fl,si+1);
+                  if(!cell) return null;
+                  const isSel=selCells.has(cell._key);
+                  const pps=cell.pricePerSqm||form.pricePerSqm;
+                  const totalM=(cell.area*pps/1e6).toFixed(1);
+                  return (
+                    <div key={si}
+                      className={`flex-1 min-w-0 rounded cursor-pointer transition-all select-none border-2 ${isSel?"border-blue-500 shadow-sm":"border-transparent"}`}
+                      style={{background:ROOMS_COLORS[cell.rooms]||"#f0f0f0",minHeight:52}}
+                      onClick={()=>toggleSel(cell._key)}>
+                      <div className="flex flex-col h-full p-0.5">
+                        <div className="text-center" style={{fontSize:9,fontWeight:700,color:ROOMS_TEXT[cell.rooms]}}>
+                          {cell.rooms}х
+                        </div>
+                        <div className="text-center" style={{fontSize:8,color:ROOMS_TEXT[cell.rooms],opacity:0.8}}>
+                          {cell.area}м²
+                        </div>
+                        <div className="text-center" style={{fontSize:7,color:ROOMS_TEXT[cell.rooms],opacity:0.6}}>
+                          {totalM}М
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          {/* Floor total */}
+          <div className="mt-2 pt-2 border-t border-gray-100 text-[11px] text-gray-500">
+            Умумӣ: {layout.filter(c=>c.block===b).length} хона ·{" "}
+            {layout.filter(c=>c.block===b).reduce((s,c)=>s+c.area,0).toLocaleString()} м² ·{" "}
+            {(layout.filter(c=>c.block===b).reduce((s,c)=>s+c.area*(c.pricePerSqm||form.pricePerSqm),0)/1e6).toFixed(0)} М TJS
+          </div>
+        </div>
+      ))}
+
+      {/* Single cell edit panel */}
+      {selCells.size===1&&(()=>{
+        const key=[...selCells][0];
+        const cell=layout.find(c=>c._key===key);
+        if(!cell) return null;
+        return (
+          <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-4">
+            <div className="text-[13px] font-semibold mb-3">Ошёна {cell.floor} · Кв {cell.section}{form.blocks>1?` · Подъезд ${cell.block}`:""}</div>
+            <div className="grid grid-cols-4 gap-2">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Хонаҳо</label>
+                <select className="w-full px-2 py-2 border border-gray-100 rounded-xl text-[12px]"
+                  value={cell.rooms} onChange={e=>updateCell(cell.block,cell.floor,cell.section,{rooms:+e.target.value})}>
+                  {[1,2,3,4,5].map(r=><option key={r} value={r}>{r}-хона</option>)}
+                </select></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Майдон м²</label>
+                <input type="number" className="w-full px-2 py-2 border border-gray-100 rounded-xl text-[12px]"
+                  value={cell.area} onChange={e=>updateCell(cell.block,cell.floor,cell.section,{area:+e.target.value})}/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/м² (0=стандарт)</label>
+                <input type="number" className="w-full px-2 py-2 border border-gray-100 rounded-xl text-[12px]"
+                  value={cell.pricePerSqm} onChange={e=>updateCell(cell.block,cell.floor,cell.section,{pricePerSqm:+e.target.value})}/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Умумӣ</label>
+                <div className="px-2 py-2 bg-gray-50 rounded-xl text-[12px] font-medium">
+                  {(cell.area*(cell.pricePerSqm||form.pricePerSqm)).toLocaleString()} TJS
+                </div></div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+
+  // step === "form"
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="flex flex-col gap-4">
+        <div className="bg-white border border-gray-100 rounded-2xl p-5">
+          <div className="text-[14px] font-semibold mb-4">Лоиҳаи нав</div>
+          <div className="space-y-3">
+            {[{l:"Номи лоиҳа*",k:"name",ph:"МК «Ориёно 3»"},{l:"Ҷойгиршавӣ",k:"location",ph:"Душанбе, Сино"}].map(({l,k,ph})=>(
+              <div key={k}><label className="text-[11px] text-gray-400 block mb-1">{l}</label>
+                <input className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" placeholder={ph} value={form[k]||""} onChange={e=>ff(k)(e.target.value)}/></div>
+            ))}
+            <div className="grid grid-cols-3 gap-2">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Ошёна</label>
+                <input type="number" min="1" max="30" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.floors} onChange={e=>ff("floors")(+e.target.value)}/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Подъезд/блок</label>
+                <input type="number" min="1" max="10" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.blocks} onChange={e=>{const n=+e.target.value;ff("blocks")(n);ff("blockNames")(Array.from({length:n},(_,i)=>form.blockNames?.[i]||`Блок ${String.fromCharCode(65+i)}`));}}/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Хона/ошёна</label>
+                <input type="number" min="1" max="20" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.sections} onChange={e=>ff("sections")(+e.target.value)}/></div>
+            </div>
+            {form.blocks>1&&(
+              <div>
+                <label className="text-[11px] text-gray-400 block mb-1">Номи подъездҳо (ихтиёрӣ)</label>
+                <div className="flex gap-2 flex-wrap">
+                  {Array.from({length:form.blocks},(_,i)=>(
+                    <input key={i} className="w-24 px-2 py-1.5 border border-gray-100 rounded-lg text-[11px]"
+                      value={form.blockNames?.[i]||""} placeholder={`Блок ${String.fromCharCode(65+i)}`}
+                      onChange={e=>{const n=[...(form.blockNames||[])];n[i]=e.target.value;ff("blockNames")(n);}}/>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/м² (TJS) — стандарт</label>
+              <input type="number" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.pricePerSqm} onChange={e=>ff("pricePerSqm")(+e.target.value)}/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Тавсиф</label>
+              <input className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" placeholder="Бинои нав..." value={form.description||""} onChange={e=>ff("description")(e.target.value)}/></div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Санаи таҳвил</label>
+                <input type="date" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.completionDate||""} onChange={e=>ff("completionDate")(e.target.value)}/></div>
+            </div>
+            <div><label className="text-[11px] text-gray-400 block mb-2">Нишона</label>
+              <div className="grid grid-cols-6 gap-1.5">{icons.map(ic=><button key={ic} onClick={()=>ff("icon")(ic)} className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center ${form.icon===ic?"border-[#1a1a1a] bg-gray-100":"border-gray-100 hover:border-gray-200"}`}>{ic}</button>)}</div>
+            </div>
+            <div><label className="text-[11px] text-gray-400 block mb-2">Акс ва нақша</label>
+              <div className="grid grid-cols-2 gap-2">
+                <PhotoUploadBox label="Акси фасад" value={form.photoFacade||null} onChange={v=>ff("photoFacade")(v)}/>
+                <PhotoUploadBox label="Нақшаи ошёна" value={form.photoFloorPlan||null} onChange={v=>ff("photoFloorPlan")(v)}/>
+              </div>
+            </div>
+          </div>
+          <div className="bg-blue-50 rounded-xl px-4 py-3 mt-4 text-[11px] text-blue-700">
+            📋 Баъди клик ба «Идома» шумо шахматкаро дастӣ танзим мекунед — ҳар хона алоҳида: хонаҳо + майдон + нарх
+          </div>
+          <button onClick={handleCreate} className="w-full mt-4 py-3 bg-[#1a1a1a] text-white rounded-2xl text-[13px] font-semibold hover:bg-gray-800">
+            Идома → Танзими шахматка
+          </button>
+        </div>
+
+        {/* Existing projects */}
+        <div className="bg-white border border-gray-100 rounded-2xl p-5">
+          <div className="text-[13px] font-semibold mb-3">Лоиҳаҳои мавҷуда</div>
+          {projects.map((p:any)=>{
+            const pa=getApts(p.id);
+            const s=pa.filter((a:any)=>a.status==="sold").length;
+            const ta=pa.reduce((sum:number,a:any)=>sum+a.area,0);
+            const sa=pa.filter((a:any)=>a.status==="sold").reduce((sum:number,a:any)=>sum+a.area,0);
+            const hasCustom=p.aptLayout&&p.aptLayout.length>0;
+            return(
+              <div key={p.id} className="flex items-center gap-3 py-2.5 border-b border-gray-50 last:border-0">
+                <span className="text-xl">{p.icon}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <div className="text-[12px] font-semibold truncate">{p.name}</div>
+                    {hasCustom&&<span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 flex-shrink-0">Дастӣ</span>}
+                  </div>
+                  <div className="text-[10px] text-gray-400">{pa.length} хона · {s} фурӯхта · {ta.toLocaleString()}м²</div>
+                </div>
+                <div className="flex gap-1 flex-shrink-0 flex-wrap">
+                  <button onClick={()=>setEditProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:border-gray-300">✏️</button>
+                  <button onClick={()=>setManageProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">🏢 Хонаҳо</button>
+                  <button onClick={()=>p.status==="active"?archiveProject(p.id):restoreProject(p.id)}
+                    className={`text-[10px] px-2.5 py-1 rounded-lg border ${p.status==="active"?"border-gray-200 text-gray-500 hover:border-amber-200 hover:text-amber-600":"border-green-200 text-green-700"}`}>
+                    {p.status==="active"?"📦 Бойгонӣ":"✅ Барқарор"}
+                  </button>
+                  <button onClick={()=>{if(window.confirm(`«${p.name}» ва ҳамаи хонаҳои он ҳазф карда мешаванд. Давом медиҳем?`))deleteProject(p.id);}}
+                    className="text-[10px] px-2.5 py-1 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">🗑</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {editProject&&<EditProjectModal project={editProject} store={store} onClose={()=>setEditProject(null)}/>}
+        {manageProject&&<ManageApartmentsModal project={manageProject} store={store} onClose={()=>setManageProject(null)}/>}
+      </div>
+
+      {/* Preview */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-5 lg:sticky lg:top-20 self-start">
+        <div className="text-[14px] font-semibold mb-1">Пешнамои шахматка</div>
+        <div className="text-[11px] text-gray-400 mb-3">
+          {form.name||"Лоиҳаи нав"} · {form.floors}о · {form.blocks} подъезд · {form.sections} хона/ошёна
+        </div>
+        <div className="bg-gray-50 rounded-xl p-3 overflow-x-auto">
+          {Array.from({length:form.blocks},(_,bi)=>bi+1).map(b=>(
+            <div key={b} className="mb-3">
+              {form.blocks>1&&<div className="text-[10px] text-gray-400 font-medium mb-1">{form.blockNames?.[b-1]||`Блок ${b}`}</div>}
+              {Array.from({length:Math.min(form.floors,8)},(_,fi)=>{
+                const fl=Math.min(form.floors,8)-fi;
+                return(
+                  <div key={fl} className="flex gap-1 items-center mb-1">
+                    <div className="text-[9px] text-gray-400 w-5 text-right">{fl}</div>
+                    {Array.from({length:Math.min(form.sections,10)},(_,si)=>(
+                      <div key={si} className="flex-1 h-6 rounded text-center flex items-center justify-center" style={{background:"#dcfce7",fontSize:8,color:"#15803d",fontWeight:600}}>
+                        2х
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="bg-gray-50 rounded-xl p-3 text-[12px] mt-3">
+          <div className="font-semibold mb-2">Ҳисобкунии тахминӣ</div>
+          {[
+            ["Умумии хонаҳо", `${form.floors*form.sections*form.blocks} адад`],
+            ["Нархи тахминӣ", `${(form.floors*form.sections*form.blocks*60*form.pricePerSqm/1e6).toFixed(0)} М TJS`],
+          ].map(([k,v])=>(
+            <div key={k} className="flex justify-between text-gray-600 mb-1">
+              <span className="text-gray-400">{k}</span><span className="font-medium">{v}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 text-[11px] text-gray-400 bg-blue-50 rounded-xl px-3 py-2">
+          💡 Баъди клик «Идома» шумо ҳар хонаро дастӣ танзим мекунед
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Photo Upload Box ── */
+function PhotoUploadBox({label,value,onChange}:{label:string;value:string|null;onChange:(v:string|null)=>void}) {
+  const handleFile=(e:React.ChangeEvent<HTMLInputElement>)=>{
+    const file=e.target.files?.[0];
+    if(!file)return;
+    if(file.size>5*1024*1024){alert("Файл аз 5MB зиёд аст");return;}
+    const reader=new FileReader();
+    reader.onload=ev=>onChange(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  };
+  return(
+    <label className="cursor-pointer block">
+      <div className={`border-2 border-dashed rounded-xl overflow-hidden transition-colors ${value?"border-gray-200":"border-gray-200 hover:border-gray-300"}`} style={{height:90}}>
+        {value?(
+          <div className="relative w-full h-full">
+            <img src={value} className="w-full h-full object-cover"/>
+            <button onClick={e=>{e.preventDefault();onChange(null);}}
+              className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-[10px] flex items-center justify-center hover:bg-red-600">✕</button>
+          </div>
+        ):(
+          <div className="flex flex-col items-center justify-center h-full gap-1">
+            <div className="text-lg">📷</div>
+            <div className="text-[10px] text-gray-400 text-center px-2">{label}</div>
+          </div>
+        )}
+      </div>
+      <input type="file" accept="image/*" className="hidden" onChange={handleFile}/>
+    </label>
+  );
+}
+
+/* ── Edit Project Modal ── */
+function EditProjectModal({project,store,onClose}:{project:any;store:any;onClose:()=>void}) {
+  const {updateProject}=store;
+  const [form,setForm]=useState<any>({...project});
+  const ff=(k:string)=>(v:any)=>setForm((p:any)=>({...p,[k]:v}));
+  const save=()=>{
+    if(!form.name.trim())return;
+    updateProject(project.id,form);
+    onClose();
+  };
+  const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+  const icons=["🏢","🏗","🏠","🏙","🌆","🏛","🏬","🏨","🏰","🌇","🏯","🗼"];
+  return(
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden" style={{maxHeight:"90vh",overflowY:"auto"}}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
+          <span className="text-[14px] font-semibold">Таҳрири лоиҳа — {project.name}</span>
+          <button onClick={onClose} className="text-gray-400 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
+        </div>
+        <div className="p-5 space-y-3">
+          <div><label className="text-[11px] text-gray-400 block mb-1">Номи лоиҳа</label><input className={inp} value={form.name} onChange={e=>ff("name")(e.target.value)}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Ҷойгиршавӣ</label><input className={inp} value={form.location||""} onChange={e=>ff("location")(e.target.value)}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Тавсиф</label><textarea className={`${inp} resize-none h-16`} value={form.description||""} onChange={e=>ff("description")(e.target.value)}/></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/м² (TJS)</label><input type="number" className={inp} value={form.pricePerSqm} onChange={e=>ff("pricePerSqm")(+e.target.value)}/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Санаи таҳвил</label><input type="date" className={inp} value={form.completionDate||""} onChange={e=>ff("completionDate")(e.target.value)}/></div>
+          </div>
+          <div><label className="text-[11px] text-gray-400 block mb-2">Нишона</label>
+            <div className="grid grid-cols-6 gap-1.5">{icons.map(ic=><button key={ic} onClick={()=>ff("icon")(ic)} className={`w-9 h-9 rounded-lg border text-xl flex items-center justify-center ${form.icon===ic?"border-[#1a1a1a] bg-gray-100":"border-gray-100"}`}>{ic}</button>)}</div>
+          </div>
+          <div>
+            <label className="text-[11px] text-gray-400 block mb-2">Акс ва нақша</label>
+            <div className="grid grid-cols-2 gap-2">
+              <PhotoUploadBox label="Акси фасад" value={form.photoFacade||null} onChange={v=>ff("photoFacade")(v)}/>
+              <PhotoUploadBox label="Нақшаи ошёна" value={form.photoFloorPlan||null} onChange={v=>ff("photoFloorPlan")(v)}/>
+            </div>
+          </div>
+        </div>
+        <div className="px-5 pb-5 flex gap-2">
+          <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
+          <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">Сабт кардан</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══ Manage Apartments Modal ══ */
+function ManageApartmentsModal({project,store,onClose}:{project:any;store:any;onClose:()=>void}) {
+  const {getApts,updateApt,removeApt,addApt}=store;
+  const [tab,setTab]=useState<"list"|"add">("list");
+  const [editId,setEditId]=useState<string|null>(null);
+  const [search,setSearch]=useState("");
+  const [filterFloor,setFilterFloor]=useState(0);
+  const [filterBlock,setFilterBlock]=useState(0);
+  const [editForm,setEditForm]=useState<any>(null);
+  const [addForm,setAddForm]=useState({floor:1,block:1,section:1,rooms:2,area:60,pricePerSqm:project.pricePerSqm,status:"free"});
+
+  const apts = getApts(project.id);
+  const filtered = apts.filter((a:any)=>{
+    if(search && !String(a.number).includes(search) && !a.client?.toLowerCase().includes(search.toLowerCase())) return false;
+    if(filterFloor && a.floor!==filterFloor) return false;
+    if(filterBlock && a.block!==filterBlock) return false;
+    return true;
+  });
+  const blocks = [...new Set(apts.map((a:any)=>a.block))].sort();
+  const floors = [...new Set(apts.map((a:any)=>a.floor))].sort((a:any,b:any)=>b-a);
+  const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+  const ROOMS_COLORS:Record<number,string>={1:"#bfdbfe",2:"#bbf7d0",3:"#fde68a",4:"#fca5a5",5:"#e9d5ff"};
+
+  const startEdit=(a:any)=>{setEditId(a.id);setEditForm({rooms:a.rooms||2,area:a.area,pricePerSqm:a.pricePerSqm,floor:a.floor,block:a.block||1,section:a.section,status:a.status});};
+  const saveEdit=()=>{if(editId&&editForm){updateApt(editId,editForm);setEditId(null);}};
+
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-4xl overflow-hidden flex flex-col" style={{maxHeight:"90vh"}}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+          <div>
+            <span className="text-[15px] font-semibold">{project.icon} {project.name}</span>
+            <span className="text-[12px] text-gray-400 ml-2">{apts.length} хона · {project.floors} ошёна</span>
+          </div>
+          <button onClick={onClose} className="text-gray-400 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1 px-5 py-2 border-b border-gray-50 flex-shrink-0">
+          {[["list","Рӯйхати хонаҳо"],["add","+ Хонаи нав"]].map(([k,l])=>(
+            <button key={k} onClick={()=>setTab(k as any)}
+              className={`text-[12px] px-4 py-1.5 rounded-lg transition-all ${tab===k?"bg-[#1a1a1a] text-white":"text-gray-500 hover:bg-gray-50"}`}>{l}</button>
+          ))}
+        </div>
+
+        {/* LIST */}
+        {tab==="list"&&(
+          <div className="flex flex-col flex-1 overflow-hidden">
+            {/* Filters */}
+            <div className="flex gap-2 px-5 py-3 border-b border-gray-50 flex-shrink-0 flex-wrap">
+              <input placeholder="Рақам ё ном..." className="px-3 py-1.5 border border-gray-100 rounded-xl text-[12px] w-36"
+                value={search} onChange={e=>setSearch(e.target.value)}/>
+              {blocks.length>1&&<select className="px-3 py-1.5 border border-gray-100 rounded-xl text-[12px]" value={filterBlock} onChange={e=>setFilterBlock(+e.target.value)}>
+                <option value={0}>Ҳамаи блокҳо</option>
+                {blocks.map((b:any)=><option key={b} value={b}>Блок {project.blockNames?.[b-1]||b}</option>)}
+              </select>}
+              <select className="px-3 py-1.5 border border-gray-100 rounded-xl text-[12px]" value={filterFloor} onChange={e=>setFilterFloor(+e.target.value)}>
+                <option value={0}>Ҳамаи ошёнаҳо</option>
+                {floors.map((f:any)=><option key={f} value={f}>{f}-ошёна</option>)}
+              </select>
+              <span className="text-[11px] text-gray-400 self-center">{filtered.length} натиҷа</span>
+            </div>
+            {/* Table */}
+            <div className="overflow-y-auto flex-1">
+              <table className="w-full text-[12px]">
+                <thead className="sticky top-0 bg-white">
+                  <tr className="border-b border-gray-100">
+                    {["Рақам","Ошёна","Блок","Хонаҳо","Майдон","Нарх/м²","Ҳолат","Мизоҷ","Амал"].map(h=>(
+                      <th key={h} className="text-left py-2.5 px-3 text-gray-400 font-medium whitespace-nowrap text-[11px]">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((a:any)=>(
+                    <tr key={a.id} className="border-b border-gray-50 hover:bg-gray-50">
+                      {editId===a.id?(
+                        <td colSpan={9} className="py-2 px-3">
+                          <div className="flex gap-2 items-center flex-wrap bg-blue-50 rounded-xl px-3 py-2">
+                            <span className="text-[11px] font-medium text-blue-700">Кв.{a.number} таҳрир:</span>
+                            <select className="px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.rooms} onChange={e=>setEditForm((f:any)=>({...f,rooms:+e.target.value}))}>
+                              {[1,2,3,4,5].map(r=><option key={r} value={r}>{r}х</option>)}
+                            </select>
+                            <div className="flex items-center gap-1"><span className="text-[11px] text-blue-600">м²:</span>
+                              <input type="number" className="w-16 px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.area} onChange={e=>setEditForm((f:any)=>({...f,area:+e.target.value}))}/></div>
+                            <div className="flex items-center gap-1"><span className="text-[11px] text-blue-600">Нарх/м²:</span>
+                              <input type="number" className="w-24 px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.pricePerSqm} onChange={e=>setEditForm((f:any)=>({...f,pricePerSqm:+e.target.value}))}/></div>
+                            <select className="px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.status} onChange={e=>setEditForm((f:any)=>({...f,status:e.target.value}))}>
+                              {["free","res","sold"].map(s=><option key={s} value={s}>{s==="free"?"Холӣ":s==="res"?"Брон":"Фурӯхта"}</option>)}
+                            </select>
+                            <button onClick={saveEdit} className="px-3 py-1 bg-blue-600 text-white rounded-lg text-[11px] font-medium">Сабт</button>
+                            <button onClick={()=>setEditId(null)} className="px-2 py-1 border border-blue-200 text-blue-600 rounded-lg text-[11px]">✕</button>
+                          </div>
+                        </td>
+                      ):(
+                        <>
+                          <td className="py-2 px-3 font-semibold">{a.number}</td>
+                          <td className="py-2 px-3 text-gray-500">{a.floor}</td>
+                          <td className="py-2 px-3 text-gray-500">{project.blocks>1?(project.blockNames?.[a.block-1]||a.block):"—"}</td>
+                          <td className="py-2 px-3">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold" style={{background:ROOMS_COLORS[a.rooms||2]||"#f0f0f0"}}>
+                              {a.rooms||2}х
+                            </span>
+                          </td>
+                          <td className="py-2 px-3">{a.area} м²</td>
+                          <td className="py-2 px-3">{a.pricePerSqm.toLocaleString()}</td>
+                          <td className="py-2 px-3">
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium badge-${a.status}`}>
+                              {a.status==="free"?"Холӣ":a.status==="res"?"Брон":"Фурӯхта"}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-gray-500 max-w-[100px] truncate">{a.client||"—"}</td>
+                          <td className="py-2 px-3">
+                            <div className="flex gap-1">
+                              {a.status==="free"&&<button onClick={()=>startEdit(a)} className="w-6 h-6 rounded border border-gray-200 flex items-center justify-center text-[10px] hover:border-gray-300">✏️</button>}
+                              {a.status==="free"&&<button onClick={()=>{if(window.confirm(`Кв.${a.number} ҳазф карда мешавад?`))removeApt(a.id,project.id);}} className="w-6 h-6 rounded border border-red-100 flex items-center justify-center text-[10px] hover:bg-red-50">🗑</button>}
+                              {a.status!=="free"&&<span className="text-[10px] text-gray-300">—</span>}
+                            </div>
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-5 py-2 border-t border-gray-50 text-[10px] text-gray-400 flex-shrink-0">
+              ⚠️ Танҳо хонаҳои «Холӣ» -ро таҳрир/ҳазф кардан мумкин аст. Хонаҳои фурӯхташуда маҳфуз аст.
+            </div>
+          </div>
+        )}
+
+        {/* ADD */}
+        {tab==="add"&&(
+          <div className="p-5 overflow-y-auto flex-1">
+            <div className="max-w-sm">
+              <div className="text-[13px] font-semibold mb-4">Хонаи нав илова кардан</div>
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Ошёна</label>
+                    <input type="number" min="1" max={project.floors} className={inp} value={addForm.floor} onChange={e=>setAddForm(f=>({...f,floor:+e.target.value}))}/></div>
+                  {project.blocks>1&&<div><label className="text-[11px] text-gray-400 block mb-1">Блок</label>
+                    <select className={inp} value={addForm.block} onChange={e=>setAddForm(f=>({...f,block:+e.target.value}))}>
+                      {Array.from({length:project.blocks},(_,i)=>i+1).map(b=><option key={b} value={b}>{project.blockNames?.[b-1]||`Блок ${b}`}</option>)}
+                    </select></div>}
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Бахш №</label>
+                    <input type="number" min="1" className={inp} value={addForm.section} onChange={e=>setAddForm(f=>({...f,section:+e.target.value}))}/></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Хонаҳо</label>
+                    <select className={inp} value={addForm.rooms} onChange={e=>setAddForm(f=>({...f,rooms:+e.target.value}))}>
+                      {[1,2,3,4,5].map(r=><option key={r} value={r}>{r}-хона</option>)}
+                    </select></div>
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Майдон м²</label>
+                    <input type="number" className={inp} value={addForm.area} onChange={e=>setAddForm(f=>({...f,area:+e.target.value}))}/></div>
+                </div>
+                <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/м² (TJS)</label>
+                  <input type="number" className={inp} value={addForm.pricePerSqm} onChange={e=>setAddForm(f=>({...f,pricePerSqm:+e.target.value}))}/></div>
+                <div className="bg-gray-50 rounded-xl px-3 py-2 text-[12px]">
+                  <span className="text-gray-500">Умумии нарх: </span>
+                  <span className="font-semibold">{(addForm.area*addForm.pricePerSqm).toLocaleString()} TJS</span>
+                </div>
+                <button onClick={()=>{
+                  addApt({projectId:project.id,number:Math.max(0,...apts.map((a:any)=>a.number))+1,...addForm,contractCurrency:"TJS",previousOwners:[]});
+                  setAddForm({floor:1,block:1,section:1,rooms:2,area:60,pricePerSqm:project.pricePerSqm,status:"free"});
+                  setTab("list");
+                }} className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+                  + Илова кардан
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Payment List with edit ── */
+function PaymentList({pays,canEdit,isAdmin,onShowReceipt,editPayment,deletePayment,aptId}:any) {
+  const [editId,setEditId] = useState<number|null>(null);
+  const [editForm,setEditForm] = useState<any>(null);
+
+  const startEdit = (p:any) => {
+    setEditId(p.id);
+    setEditForm({label:p.label,date:p.date,sumTJS:p.sumTJS,method:p.method});
+  };
+  const saveEdit = () => {
+    if (editPayment) editPayment(aptId, editId, editForm);
+    setEditId(null);
+  };
+
+  return (
+    <div className="flex flex-col gap-2 mb-4">
+      {pays.map((p:any)=>(
+        <div key={p.id} className={`rounded-xl border transition-colors ${editId===p.id?"border-blue-200 bg-blue-50":"border-transparent bg-gray-50"}`}>
+          {editId===p.id&&editForm?(
+            <div className="p-3">
+              <div className="text-[11px] font-medium text-blue-700 mb-2">Таҳрири пардохт #{p.id}</div>
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                <div><label className="text-[10px] text-gray-400 block mb-0.5">Сарлавҳа</label>
+                  <input className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.label} onChange={e=>setEditForm((f:any)=>({...f,label:e.target.value}))}/></div>
+                <div><label className="text-[10px] text-gray-400 block mb-0.5">Сана</label>
+                  <input type="date" className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.date} onChange={e=>setEditForm((f:any)=>({...f,date:e.target.value}))}/></div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                <div><label className="text-[10px] text-gray-400 block mb-0.5">Маблағ (TJS)</label>
+                  <input type="number" className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.sumTJS} onChange={e=>setEditForm((f:any)=>({...f,sumTJS:+e.target.value}))}/></div>
+                <div><label className="text-[10px] text-gray-400 block mb-0.5">Усул</label>
+                  <select className="w-full px-2 py-1 border border-blue-200 rounded-lg text-[11px] bg-white" value={editForm.method} onChange={e=>setEditForm((f:any)=>({...f,method:e.target.value}))}>
+                    <option>Ғайринақдӣ</option><option>Нақдӣ</option>
+                  </select></div>
+              </div>
+              <div className="flex gap-2">
+                <button onClick={saveEdit} className="flex-1 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-medium">✓ Сабт</button>
+                <button onClick={()=>setEditId(null)} className="px-3 py-1.5 border border-blue-200 text-blue-600 rounded-lg text-[11px]">Бекор</button>
+              </div>
+            </div>
+          ):(
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <div className="w-6 h-6 rounded-full bg-green-100 text-green-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">{p.id}</div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[12px] font-medium">{p.label}</div>
+                <div className="text-[11px] text-gray-400 truncate">{p.date} · {p.method}</div>
+              </div>
+              <div className="text-[13px] font-semibold whitespace-nowrap">{p.sumTJS.toLocaleString()} TJS</div>
+              <div className="flex gap-1 flex-shrink-0">
+                <button onClick={()=>onShowReceipt(p.id)} className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] hover:bg-blue-100">▤</button>
+                {isAdmin&&(
+                  <>
+                    <button onClick={()=>startEdit(p)} className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center text-[10px] hover:bg-gray-200">✏️</button>
+                    <button onClick={()=>{ if(window.confirm("Пардохти №"+p.id+" ҳазф карда мешавад?")) deletePayment&&deletePayment(aptId,p.id); }}
+                      className="w-7 h-7 rounded-lg bg-red-50 text-red-500 flex items-center justify-center text-[10px] hover:bg-red-100">🗑</button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── Inline Payment Editor ── */
+function EditPaymentInline({pay,apt,editPayment}:any) {
+  const [open,setOpen]=useState(false);
+  const [form,setForm]=useState({label:pay.label,date:pay.date,sumTJS:pay.sumTJS,method:pay.method});
+  const save=()=>{ if(editPayment)editPayment(apt.id,pay.id,form); setOpen(false); };
+  if(!open) return (
+    <button onClick={()=>setOpen(true)} className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-[11px] hover:bg-gray-200" title="Таҳрир">✏️</button>
+  );
+  return (
+    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-xs shadow-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <span className="text-[14px] font-semibold">Таҳрири пардохт #{pay.id}</span>
+          <button onClick={()=>setOpen(false)} className="text-gray-400">✕</button>
+        </div>
+        <div className="space-y-3">
+          <div><label className="text-[11px] text-gray-400 block mb-1">Сарлавҳа</label>
+            <input className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label>
+            <input type="date" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={form.date.includes(".")?new Date(form.date.split(".").reverse().join("-")).toISOString().slice(0,10):form.date}
+              onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)</label>
+            <input type="number" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={form.sumTJS} onChange={e=>setForm(f=>({...f,sumTJS:+e.target.value}))}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Усули пардохт</label>
+            <select className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
+              <option>Ғайринақдӣ</option><option>Нақдӣ</option>
+            </select></div>
+        </div>
+        <div className="flex gap-2 mt-4">
+          <button onClick={()=>setOpen(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
+          <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">✓ Сабт</button>
+        </div>
+      </div>
+    </div>
+  );
+}
