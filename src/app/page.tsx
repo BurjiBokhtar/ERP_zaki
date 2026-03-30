@@ -15,7 +15,7 @@ const fmt  = (n: number) => n.toLocaleString("ru") + " TJS";
 export default function OmorPage() {
   const router = useRouter();
   const { projects, getApts, payments, contracts, financeTx, batches, stock, tasks, logs } = useStore();
-  const { currentUser } = useAuthStore();
+  const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
   const salesChartRef  = useRef<HTMLCanvasElement>(null);
@@ -238,6 +238,9 @@ export default function OmorPage() {
 
   if (!mounted) return null;
 
+  // Only show dashboard to logged-in users
+  if (!isLoggedIn || !currentUser) return null;
+
   const modules = [
     {key:"crm",icon:"🏢",name:"Фурӯши хонаҳо",color:"#eff6ff",stats:[`${soldApts.length} фурӯхта`,`${resApts.length} брон`,`${freeApts.length} холӣ`],href:"/crm"},
     {key:"production",icon:"🏭",name:"Истеҳсолот",color:"#fff7ed",stats:[`${totalM3.toLocaleString()} м³`,`${batches.length} дархост`,""],href:"/production"},
@@ -245,7 +248,7 @@ export default function OmorPage() {
     {key:"finance",icon:"💰",name:"Молия",color:"#fdf4ff",stats:[fmtM(totalIncome),"-"+fmtM(totalExpense),fmtM(totalIncome-totalExpense)],href:"/finance"},
     {key:"tasks",icon:"✅",name:"Вазифаҳо",color:"#f0f9ff",stats:[`${tasks.length} умумӣ`,urgentTasks>0?`⚠️ ${urgentTasks} таъхир`:"Ҳама хуб",""],href:"/tasks"},
     {key:"sms",icon:"📱",name:"SMS",color:"#f0fdf4",stats:["Огоҳиҳо","payom.tj",""],href:"/sms"},
-  ];
+  ].filter(m => hasAccess(m.key as any));
 
   const alerts = [
     ...stock.filter(s=>s.currentQty<s.minQty*0.3).map(s=>({icon:"🔴",text:`${s.name} — ${s.currentQty} ${s.unit} (ниёз ${s.minQty})`,c:"#fef2f2",tc:"#dc2626"})),

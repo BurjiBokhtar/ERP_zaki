@@ -11,7 +11,18 @@ if (typeof window !== "undefined") Chart.register(...registerables);
 
 const fmtM = (n:number) => { if(n>=1e6)return(n/1e6).toFixed(2)+" М TJS";if(n>=1000)return(n/1000).toFixed(1)+" К TJS";return n.toLocaleString("ru")+" TJS"; };
 const fmt  = (n:number) => n.toLocaleString("ru")+" TJS";
-const CAT_LABELS:Record<string,string> = {sales:"Фурӯш",production:"Истеҳсолот",materials:"Ашёи хом",salaries:"Маош",transport:"Нақлиёт",utilities:"Коммуналӣ",admin:"Идора",other:"Дигар"};
+const BASE_CAT_LABELS:Record<string,string> = {sales:"Фурӯш",production:"Истеҳсолот",materials:"Ашёи хом",salaries:"Маош",transport:"Нақлиёт",utilities:"Коммуналӣ",admin:"Идора",other:"Дигар"};
+
+// Load custom categories from localStorage
+function loadCustomCats(): Record<string,string> {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(localStorage.getItem("burji-custom-cats") || "{}"); } catch { return {}; }
+}
+function saveCustomCats(cats: Record<string,string>) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem("burji-custom-cats", JSON.stringify(cats));
+}
+
 const CAT_COLORS:Record<string,string> = {sales:"#22c55e",production:"#f59e0b",materials:"#3b82f6",salaries:"#8b5cf6",transport:"#f97316",utilities:"#06b6d4",admin:"#94a3b8",other:"#e2e8f0"};
 const DEPT_LABELS:Record<string,string> = {office:"Офис",production:"Завод",construction:"Сохтмон",management:"Роҳбарият",security:"Муҳофизат"};
 const TAX_LABELS:Record<string,string> = {income_tax:"Андози даромад",vat:"ААИ (НДС)",salary_tax:"Андози маош",property_tax:"Андози амвол",other:"Дигар"};
@@ -19,6 +30,7 @@ const TABS = [
   ["overview","📊 Умумӣ"],["pl","📈 P&L"],["cashflow","💸 Cash Flow"],
   ["salary","👥 Маош"],["invoices","🧾 Счётҳо"],["budget","🎯 Буҷет"],
   ["taxes","🏛 Андозҳо"],["txlist","📋 Амалиётҳо"],["other","🏗 Дигар харҷ"],
+  ["categories","🏷 Категорияҳо"],
 ];
 
 export default function FinancePage() {
@@ -51,7 +63,7 @@ export default function FinancePage() {
   } = useStore();
   const { currentUser, hasAccess } = useAuthStore();
 
-  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
+  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); setCustomCats(loadCustomCats()); },[]);
 
   // ── Calculations (safe even before mount) ──
   const allIncome  = financeTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
@@ -1059,6 +1071,81 @@ function InitialBalanceModal({current,onClose,onSave}:any) {
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
           <button onClick={()=>onSave(+cash||0,+card||0)} className="flex-1 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сабт</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CATEGORY MANAGER ─────────────────────────────────────────
+function CategoryManager({baseCats,customCats,catColors,onAdd,onRemove}:any) {
+  const [newKey,setNewKey]   = useState("");
+  const [newLabel,setNewLabel] = useState("");
+  const [error,setError]     = useState("");
+  const inp = "px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+
+  const add = () => {
+    if (!newLabel.trim()) { setError("Номи категорияро ворид кунед"); return; }
+    // Generate key from label (transliterate basic)
+    const key = newKey.trim() || "cat_" + Date.now();
+    if (baseCats[key]) { setError("Ин калид аллакай мавҷуд аст"); return; }
+    onAdd(key, newLabel.trim());
+    setNewKey(""); setNewLabel(""); setError("");
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Add new */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-5">
+        <div className="text-[13px] font-semibold mb-4">➕ Категорияи нав</div>
+        {error && <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-[11px] text-red-700 mb-3">{error}</div>}
+        <div className="flex gap-2 mb-2">
+          <div className="flex-1">
+            <label className="text-[11px] text-gray-400 block mb-1">Номи категория*</label>
+            <input className={`w-full ${inp}`} value={newLabel} onChange={e=>setNewLabel(e.target.value)}
+              placeholder="Масалан: Таъмир офис, Харидорӣ..."/>
+          </div>
+          <div className="w-40">
+            <label className="text-[11px] text-gray-400 block mb-1">Калид (ихтиёрӣ)</label>
+            <input className={`w-full ${inp}`} value={newKey} onChange={e=>setNewKey(e.target.value.toLowerCase().replace(/\s/g,"_"))}
+              placeholder="office_repair"/>
+          </div>
+        </div>
+        <button onClick={add} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
+          Илова кардан
+        </button>
+      </div>
+
+      {/* Custom categories */}
+      {Object.keys(customCats).length > 0 && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-5">
+          <div className="text-[13px] font-semibold mb-4">✏️ Категорияҳои шахсии шумо</div>
+          <div className="flex flex-col gap-2">
+            {Object.entries(customCats).map(([key, label]:any) => (
+              <div key={key} className="flex items-center justify-between px-3 py-2.5 bg-purple-50 rounded-xl">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-purple-400">{key}</span>
+                  <span className="text-[13px] font-medium">{label}</span>
+                </div>
+                <button onClick={()=>onRemove(key)}
+                  className="w-7 h-7 rounded-lg bg-red-50 text-red-400 flex items-center justify-center text-[11px] hover:bg-red-100">🗑</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Base categories (read only) */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-5">
+        <div className="text-[13px] font-semibold mb-4">📋 Категорияҳои асосӣ (тағйир намедиҳанд)</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {Object.entries(baseCats).map(([key,label]:any) => (
+            <div key={key} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50">
+              <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+                style={{background:catColors[key]??"#ccc"}}/>
+              <span className="text-[12px]">{label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

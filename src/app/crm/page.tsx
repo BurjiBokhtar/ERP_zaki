@@ -1112,7 +1112,7 @@ function SetupPanel({store}:any) {
   const {projects,addProject,archiveProject,restoreProject,getApts,updateProject,saveAptLayout,deleteProject,removeApt,addApt}=store;
   const [step, setStep] = useState<"form"|"grid">("form");
   const [form,setForm]=useState<any>({
-    name:"",location:"Душанбе",floors:9,sections:4,blocks:1,
+    name:"",location:"Душанбе",floors:9,sections:4,blocks:1,entrances:1,
     blockNames:["Блок А"],icon:"🏢",pricePerSqm:110000,
     description:"",completionDate:"",photoFacade:null,photoFloorPlan:null,
   });
@@ -1128,7 +1128,8 @@ function SetupPanel({store}:any) {
   // Build empty layout grid from form
   const buildEmptyLayout = (f:any) => {
     const cells: any[] = [];
-    for (let b=1;b<=f.blocks;b++)
+    const totalEntrances = (f.entrances||1) * (f.blocks||1);
+    for (let b=1;b<=totalEntrances;b++)
       for (let fl=f.floors;fl>=1;fl--)
         for (let s=1;s<=f.sections;s++)
           cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
@@ -1197,7 +1198,7 @@ function SetupPanel({store}:any) {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-[16px] font-semibold">{form.name} — танзими шахматка</h2>
-          <p className="text-[12px] text-gray-400">{form.floors} ошёна · {form.blocks} подъезд · {form.sections} хона/ошёна</p>
+          <p className="text-[12px] text-gray-400">{form.floors} ошёна · {form.blocks} блок · {form.entrances||1} подъезд · {form.sections} хона/ошёна</p>
         </div>
         <div className="flex gap-2">
           <button onClick={()=>setStep("form")} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px]">← Орқа</button>
@@ -1364,14 +1365,21 @@ function SetupPanel({store}:any) {
               <div key={k}><label className="text-[11px] text-gray-400 block mb-1">{l}</label>
                 <input className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" placeholder={ph} value={form[k]||""} onChange={e=>ff(k)(e.target.value)}/></div>
             ))}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <div><label className="text-[11px] text-gray-400 block mb-1">Ошёна</label>
                 <input type="number" min="1" max="30" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.floors} onChange={e=>ff("floors")(+e.target.value)}/></div>
-              <div><label className="text-[11px] text-gray-400 block mb-1">Подъезд/блок</label>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Блок</label>
                 <input type="number" min="1" max="10" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.blocks} onChange={e=>{const n=+e.target.value;ff("blocks")(n);ff("blockNames")(Array.from({length:n},(_,i)=>form.blockNames?.[i]||`Блок ${String.fromCharCode(65+i)}`));}}/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Подъезд</label>
+                <input type="number" min="1" max="10" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.entrances||1} onChange={e=>ff("entrances")(+e.target.value)}/></div>
               <div><label className="text-[11px] text-gray-400 block mb-1">Хона/ошёна</label>
                 <input type="number" min="1" max="20" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.sections} onChange={e=>ff("sections")(+e.target.value)}/></div>
             </div>
+            {(form.blocks>1||form.entrances>1)&&(
+              <div className="bg-blue-50 rounded-xl px-3 py-2 text-[11px] text-blue-700">
+                💡 Умумии хонаҳо: {form.floors} × {form.blocks} блок × {form.entrances||1} подъезд × {form.sections} хона = <strong>{form.floors*(form.entrances||1)*form.sections*form.blocks} хона</strong>
+              </div>
+            )}
             {form.blocks>1&&(
               <div>
                 <label className="text-[11px] text-gray-400 block mb-1">Номи подъездҳо (ихтиёрӣ)</label>
