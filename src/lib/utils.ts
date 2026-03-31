@@ -75,3 +75,22 @@ export function seededRng(seed: number) {
   let s = seed;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
+
+
+// ── Input helper: fixes "0 doesn't clear" bug ──────────────
+// Usage: <input {...numInputProps(value, onChange)} />
+export function numInputProps(value: number, onChange: (v: number) => void) {
+  return {
+    type: "text" as const,
+    inputMode: "numeric" as const,
+    pattern: "[0-9]*\.?[0-9]*",
+    value: value === 0 ? "" : String(value),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const v = e.target.value;
+      if (v === "" || v === "-") { onChange(0); return; }
+      const n = parseFloat(v);
+      if (!isNaN(n)) onChange(n);
+    },
+    placeholder: "0",
+  };
+}

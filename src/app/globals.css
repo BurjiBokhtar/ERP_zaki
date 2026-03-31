@@ -121,3 +121,21 @@ body {
     margin: 10mm;
   }
 }
+
+/* ── Mobile optimizations ─────────────────────────────── */
+@media (max-width: 640px) {
+  /* Bigger tap targets */
+  button { min-height: 36px; }
+  input, select, textarea { font-size: 16px !important; } /* prevent zoom on iOS */
+  
+  /* Better readability on small screens */
+  .max-w-7xl, .max-w-6xl, .max-w-5xl { padding-left: 12px !important; padding-right: 12px !important; }
+  
+  /* Horizontal scroll for tables on mobile */
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* ── Fix zero-in-input visual ─────────────────────────── */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+input[type="number"] { -moz-appearance: textfield; }

@@ -5,7 +5,7 @@ import AuthGuard from "@/components/layout/AuthGuard";
 import DBProvider from "@/components/layout/DBProvider";
 
 export const metadata: Metadata = {
-  title: "Бурҷи Бохтар ERP",
+  title: "Бурҷи Бохтар",
   description: "Низоми идоракунии ҶДММ «Бурҷи Бохтар»",
 };
 

@@ -90,6 +90,7 @@ export default function Navbar() {
     { href:"/sms",        label:"SMS",              mod:"sms" },
     { href:"/log",        label:"Журнал",           mod:"log" },
     { href:"/users",      label:"👥 Корбарон",      mod:"users" },
+    { href:"/agents",     label:"🧾 Снабженцҳо",    mod:"finance" },
     { href:"/settings",   label:"⚙️ Танзимот",      mod:"settings" },
   ];
 
@@ -105,7 +106,7 @@ export default function Navbar() {
         <img src="/logo.png" className="w-9 h-9 object-contain rounded-lg flex-shrink-0" alt="Бурҷи Бохтар"/>
         <div className="hidden sm:block">
           <div className="text-[13px] font-bold leading-tight tracking-tight">{COMPANY.nameShort}</div>
-          <div className="text-[9px] text-gray-400 leading-tight">ҶДММ · ERP</div>
+          <div className="text-[9px] text-gray-400 leading-tight">ҶДММ · </div>
         </div>
       </div>
 
