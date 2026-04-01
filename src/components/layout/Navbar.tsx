@@ -89,8 +89,6 @@ export default function Navbar() {
     { href:"/tasks",      label:"Вазифаҳо",         mod:"tasks",   badge: urgentTasks || undefined },
     { href:"/sms",        label:"SMS",              mod:"sms" },
     { href:"/log",        label:"Журнал",           mod:"log" },
-    { href:"/users",      label:"👥 Корбарон",      mod:"users" },
-    { href:"/agents",     label:"🧾 Снабженцҳо",    mod:"finance" },
     { href:"/settings",   label:"⚙️ Танзимот",      mod:"settings" },
   ];
 
