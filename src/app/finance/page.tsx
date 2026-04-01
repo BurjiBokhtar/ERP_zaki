@@ -41,11 +41,13 @@ export default function FinancePage() {
   const [agentAdv, setAgentAdv] = useState<AgentAdvance[]>([]);
 
   useEffect(()=>{
-    setMounted(true);
+    // Rehydrate both stores before rendering
     useAuthStore.persist.rehydrate();
+    useStore.persist.rehydrate();
     const d = loadAgents();
     setAgentExp(d.e||[]);
     setAgentAdv(d.a||[]);
+    setMounted(true);
   },[]);
 
   const {
