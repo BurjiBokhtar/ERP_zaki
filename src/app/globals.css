@@ -139,3 +139,8 @@ body {
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
 input[type="number"] { -moz-appearance: textfield; }
+
+/* ── Global center alignment ─────────────────────────── */
+body { margin: 0 auto; }
+.min-h-screen { display: flex; flex-direction: column; align-items: center; }
+.min-h-screen > * { width: 100%; }

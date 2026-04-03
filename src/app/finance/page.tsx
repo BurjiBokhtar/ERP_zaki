@@ -51,6 +51,7 @@ export default function FinancePage() {
   },[]);
 
   const {
+    _dbLoaded,_loading,
     financeTx,addTx,deleteTx,
     employees,salaryPayments,addEmployee,updateEmployee,deleteEmployee,
     generateMonthlySalaries,paySalary,updateSalaryPayment,
@@ -64,6 +65,14 @@ export default function FinancePage() {
 
   if (!mounted) return null;
   if (!isLoggedIn) return null;
+  if (_loading) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex items-center justify-center">
+      <div className="text-center">
+        <div className="w-12 h-12 border-4 border-[#1a1a1a] border-t-transparent rounded-full animate-spin mx-auto mb-3"/>
+        <div className="text-[13px] text-gray-500">Молия бор мешавад...</div>
+      </div>
+    </div>
+  );
 
   const canEdit = hasAccess("finance","edit");
   const isAdmin = hasAccess("finance","admin") || currentUser?.role==="admin";
@@ -97,6 +106,13 @@ export default function FinancePage() {
   const addAgentExp = (e:Omit<AgentExpense,"id">) => {
     const n={...e,id:"exp"+Date.now()};
     const u=[n,...agentExp]; setAgentExp(u); saveAgents({e:u,a:agentAdv});
+    // Auto-sync to finance
+    addTx({
+      date:e.date, type:"expense", category:"materials",
+      amount:e.amount, currency:"TJS", amountTJS:e.amount,
+      description:`Таъминотчӣ: ${e.description}`,
+      projectId:e.projectId, createdBy:e.createdBy,
+    });
   };
   const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
@@ -276,6 +292,16 @@ export default function FinancePage() {
             currentUser={currentUser}
             onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp}
             addEmployee={addEmployee}
+          />
+        )}
+
+        {/* ── CATEGORIES (Категорияҳо) ── */}
+        {tab==="categories"&&(
+          <CategoryPanel
+            financeTx={financeTx}
+            CAT_LABELS={CAT_LABELS}
+            CAT_COLORS={CAT_COLORS}
+            isAdmin={isAdmin}
           />
         )}
       </div>
@@ -1132,6 +1158,129 @@ function BalanceModal({current,onClose,onSave}:any) {
         <div className="flex gap-2">
           <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
           <button onClick={()=>onSave(+cash||0,+card||0)} className="flex-1 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сабт</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── CategoryPanel ─────────────────────────────────────────────
+function CategoryPanel({financeTx,CAT_LABELS,CAT_COLORS,isAdmin}:any) {
+  const CUSTOM_KEY = "burji-custom-categories-v1";
+  const loadCustom = () => { try { return JSON.parse(localStorage.getItem(CUSTOM_KEY)||'{}'); } catch { return {}; }};
+  const [custom, setCustom] = React.useState<Record<string,any>>({});
+  const [newKey, setNewKey]   = React.useState("");
+  const [newLabel, setNewLabel] = React.useState("");
+  const [newType, setNewType]   = React.useState<"income"|"expense"|"both">("expense");
+  const [newColor, setNewColor] = React.useState("#6366f1");
+  const [err, setErr] = React.useState("");
+
+  React.useEffect(()=>{ setCustom(loadCustom()); },[]);
+
+  const save = () => {
+    if (!newLabel.trim()) { setErr("Номи категорияро ворид кунед"); return; }
+    const key = newKey.trim() || "cat_" + Date.now();
+    if (CAT_LABELS[key]) { setErr("Ин ном аллакай мавҷуд аст"); return; }
+    const updated = { ...custom, [key]: { label:newLabel.trim(), type:newType, color:newColor } };
+    setCustom(updated);
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(updated));
+    setNewKey(""); setNewLabel(""); setErr("");
+  };
+
+  const remove = (key:string) => {
+    const updated = { ...custom };
+    delete updated[key];
+    setCustom(updated);
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(updated));
+  };
+
+  const inp = "w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Stats per category */}
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-gray-100 text-[13px] font-semibold">📊 Омор аз рӯи категория</div>
+        <table className="w-full text-[12px]">
+          <thead><tr className="border-b border-gray-100">
+            {["Категория","Даромад","Харҷ","Соф"].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {Object.entries(CAT_LABELS).map(([key,label]:any)=>{
+              const inc = financeTx.filter((t:any)=>t.type==="income"&&t.category===key).reduce((s:number,t:any)=>s+t.amountTJS,0);
+              const exp = financeTx.filter((t:any)=>t.type==="expense"&&t.category===key).reduce((s:number,t:any)=>s+t.amountTJS,0);
+              if (inc===0&&exp===0) return null;
+              return (
+                <tr key={key} className="border-b border-gray-50 hover:bg-gray-50">
+                  <td className="py-2.5 px-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-sm" style={{background:CAT_COLORS[key]??"#ccc"}}/>
+                      <span className="font-medium">{label}</span>
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-4 text-green-600">{inc>0?inc.toLocaleString()+" TJS":"—"}</td>
+                  <td className="py-2.5 px-4 text-red-600">{exp>0?exp.toLocaleString()+" TJS":"—"}</td>
+                  <td className={`py-2.5 px-4 font-semibold ${(inc-exp)>=0?"text-blue-600":"text-red-600"}`}>{(inc-exp).toLocaleString()} TJS</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add custom category */}
+      {isAdmin&&(
+        <div className="bg-white border border-gray-100 rounded-2xl p-5">
+          <div className="text-[13px] font-semibold mb-4">➕ Категорияи нав</div>
+          {err&&<div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-[11px] text-red-700 mb-3">{err}</div>}
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label>
+              <input className={inp} value={newLabel} onChange={e=>setNewLabel(e.target.value)} placeholder="Масалан: Таъмири офис"/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Намуд</label>
+              <select className={inp} value={newType} onChange={e=>setNewType(e.target.value as any)}>
+                <option value="expense">Харҷ</option>
+                <option value="income">Даромад</option>
+                <option value="both">Ҳар ду</option>
+              </select></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Рамзи калид (ихтиёрӣ)</label>
+              <input className={inp} value={newKey} onChange={e=>setNewKey(e.target.value.toLowerCase().replace(/\s/g,"_"))} placeholder="office_repair"/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Ранг</label>
+              <input type="color" className="w-full h-10 border border-gray-100 rounded-xl cursor-pointer" value={newColor} onChange={e=>setNewColor(e.target.value)}/></div>
+          </div>
+          <button onClick={save} className="px-5 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">Илова кардан</button>
+        </div>
+      )}
+
+      {/* Custom categories list */}
+      {Object.keys(custom).length>0&&(
+        <div className="bg-white border border-gray-100 rounded-2xl p-5">
+          <div className="text-[13px] font-semibold mb-3">✏️ Категорияҳои шахсӣ</div>
+          <div className="flex flex-col gap-2">
+            {Object.entries(custom).map(([key,cat]:any)=>(
+              <div key={key} className="flex items-center justify-between px-3 py-2.5 rounded-xl" style={{background:cat.color+"18"}}>
+                <div className="flex items-center gap-3">
+                  <div className="w-3 h-3 rounded-sm" style={{background:cat.color}}/>
+                  <span className="text-[12px] font-medium">{cat.label}</span>
+                  <span className="text-[10px] text-gray-400">{key}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white text-gray-500">{cat.type==="income"?"Даромад":cat.type==="expense"?"Харҷ":"Ҳар ду"}</span>
+                </div>
+                {isAdmin&&<button onClick={()=>remove(key)} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Base categories */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-5">
+        <div className="text-[13px] font-semibold mb-3">📋 Категорияҳои асосӣ</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {Object.entries(CAT_LABELS).map(([key,label]:any)=>(
+            <div key={key} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50">
+              <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{background:CAT_COLORS[key]??"#ccc"}}/>
+              <span className="text-[12px]">{label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

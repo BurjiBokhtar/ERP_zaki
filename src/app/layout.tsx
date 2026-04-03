@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="tg">
-      <body className="antialiased">
+      <body className="antialiased" style={{maxWidth:"1600px",margin:"0 auto"}}>
         <DBProvider>
           <AuthGuard>
             {children}

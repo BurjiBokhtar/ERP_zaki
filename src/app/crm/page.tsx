@@ -588,10 +588,13 @@ function ContractTab({apt,contract,store,canEdit,onSaved}:any) {
 
 /* ── Contract Form ── */
 function ContractForm({apt,store,onSaved}:any) {
-  const {saveContract,usdRate,rubRate}=store;
+  const {saveContract,usdRate,rubRate,updateApt}=store;
   const {projects}=useStore();
   const proj=projects.find((p:any)=>p.id===apt.projectId);
-  const total=aptTotalPrice(apt.area,apt.pricePerSqm);
+  const [customPps,setCustomPps]=useState(apt.pricePerSqm);
+  const [showPriceEdit,setShowPriceEdit]=useState(false);
+  const effectivePps=customPps||apt.pricePerSqm;
+  const total=apt.area*effectivePps;
   const [form,setForm]=useState({
     name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
     currency:"TJS" as Currency,payType:"install" as any,
@@ -607,6 +610,8 @@ function ContractForm({apt,store,onSaved}:any) {
 
   const generate=()=>{
     if(!form.name.trim()){alert("Номи харидорро ворид кунед");return;}
+    // Save custom price if changed
+    if(customPps!==apt.pricePerSqm) updateApt(apt.id,{pricePerSqm:customPps});
     saveContract({
       id:cnum,aptId:apt.id,projectId:apt.projectId,
       clientName:form.name,clientDob:form.dob,clientPassport:form.pass,
@@ -643,8 +648,26 @@ function ContractForm({apt,store,onSaved}:any) {
     <div>
       <div className="bg-gray-50 rounded-xl p-3 mb-4 flex items-center justify-between">
         <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {ROOMS_LABEL(apt.area)}-хона</div></div>
-        <div className="text-right"><div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div></div>
+        <div className="text-right">
+          <div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div>
+          <button onClick={()=>setShowPriceEdit(p=>!p)} className="text-[10px] text-amber-600 hover:underline mt-0.5">💰 Нарх тағйир додан</button>
+        </div>
       </div>
+      {showPriceEdit&&(
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 mb-3">
+          <div className="text-[11px] text-amber-800 font-semibold mb-1.5">Нархи м² тағйир кунед (скидка ё зам)</div>
+          <div className="flex items-center gap-2">
+            <input type="number" className="flex-1 px-2.5 py-1.5 border border-amber-200 rounded-lg text-[12px] bg-white"
+              value={customPps} onChange={e=>setCustomPps(+e.target.value)}/>
+            <span className="text-[11px] text-gray-500">TJS/м²</span>
+            <button onClick={()=>setShowPriceEdit(false)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px]">✓</button>
+          </div>
+          <div className="text-[10px] text-amber-700 mt-1">
+            Стандарт: {apt.pricePerSqm.toLocaleString()} · Нав: {customPps.toLocaleString()} · Ҷамъ: <strong>{(apt.area*customPps).toLocaleString()} TJS</strong>
+            {customPps<apt.pricePerSqm&&<span className="text-green-700 ml-1">(скидка {Math.round((1-customPps/apt.pricePerSqm)*100)}%)</span>}
+          </div>
+        </div>
+      )}
       <div className="space-y-2.5">
         <div className="text-[11px] font-semibold text-gray-500 border-b border-gray-100 pb-1.5">1. Маълумоти харидор</div>
         <div className="grid grid-cols-2 gap-2">
@@ -787,7 +810,7 @@ function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
 
   if(showResale) return(
     <div>
-      <button onClick={()=>setShowResale(false)} className="flex items-center gap-1.5 text-[12px] text-gray-400 mb-4 hover:text-gray-600">← Орқа</button>
+      <button onClick={()=>setShowResale(false)} className="flex items-center gap-1.5 text-[12px] text-gray-400 mb-4 hover:text-gray-600">← Ба қафо</button>
       <ResaleForm apt={apt} reassignOwner={reassignOwner} onDone={()=>setShowResale(false)}/>
     </div>
   );
@@ -1201,7 +1224,7 @@ function SetupPanel({store}:any) {
           <p className="text-[12px] text-gray-400">{form.floors} ошёна · {form.blocks} блок · {form.entrances||1} подъезд · {form.sections} хона/ошёна</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={()=>setStep("form")} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px]">← Орқа</button>
+          <button onClick={()=>setStep("form")} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px]">← Ба қафо</button>
           <button onClick={handleSave} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">✓ Сабт ва сохтан</button>
         </div>
       </div>

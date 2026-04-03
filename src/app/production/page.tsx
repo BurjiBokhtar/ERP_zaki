@@ -16,7 +16,7 @@ export default function ProductionPage() {
   const [borhatData,setBorhatData]   = useState<{batch:any;trip?:any}|null>(null);
   const [showAddTrip,setShowAddTrip] = useState<string|null>(null); // batchId
   useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
-  const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe } = useStore();
+  const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe, addStockIn, suppliers } = useStore();
   const { currentUser } = useAuthStore();
   if(!mounted) return null;
 
@@ -196,7 +196,10 @@ export default function ProductionPage() {
             <div className="bg-white border border-gray-100 rounded-2xl p-5 mb-4">
               <div className="flex items-center justify-between mb-4">
                 <div className="text-[14px] font-semibold">Ашёи хоми бетон — аз Анбор</div>
-                <button onClick={()=>window.location.href="/warehouse"} className="text-[11px] text-blue-600 hover:underline">Ба Анбор →</button>
+                <div className="flex gap-2">
+                  <button onClick={()=>setShowRawIn(true)} className="text-[11px] px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-lg hover:bg-green-100">+ Воридот</button>
+                  <button onClick={()=>window.location.href="/warehouse"} className="text-[11px] text-blue-600 hover:underline">Ба Анбор →</button>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {stock.filter((s:any)=>s.category==="concrete_raw").map((s:any)=>{
@@ -238,6 +241,12 @@ export default function ProductionPage() {
 
       {/* Modals */}
       {showRecipe&&<ConcreteRecipeModal onClose={()=>setShowRecipe(false)} recipes={recipes} addRecipe={addRecipe} updateRecipe={updateRecipe}/>}
+      {showRawIn&&<RawMaterialReceiptModal
+        stock={stock.filter((s:any)=>s.category==="concrete_raw")}
+        suppliers={suppliers}
+        onClose={()=>setShowRawIn(false)}
+        onSubmit={(itemId:string,qty:number,price:number,suppId:string,note:string)=>{addStockIn(itemId,qty,price,suppId,note);setShowRawIn(false);}}
+      />}
       {borhatData&&<BorhatModal batch={borhatData.batch} trip={borhatData.trip} onClose={()=>setBorhatData(null)}/>}
       {showAddTrip&&<AddTripModal batchId={showAddTrip} batches={batches} updateBatch={updateBatch} onClose={()=>setShowAddTrip(null)}/>}
     </div>
@@ -634,4 +643,53 @@ function generateBorhatHTML(batch:any,trip:any,borhatNum:string,tripVol:number,t
     <div class="copy">${copySection("Нусхаи ширкат",true)}</div>
     <div class="copy">${copySection("Нусхаи харидор",true)}</div>
   </body></html>`;
+}
+
+/* ── RawMaterialReceiptModal ── */
+function RawMaterialReceiptModal({stock,suppliers,onClose,onSubmit}:any) {
+  const [itemId,setItemId]=useState(stock[0]?.id??"");
+  const [qty,setQty]=useState("");
+  const [price,setPrice]=useState("");
+  const [suppId,setSuppId]=useState("");
+  const [note,setNote]=useState("");
+  const item=stock.find((s:any)=>s.id===itemId);
+  const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <span className="text-[14px] font-semibold">+ Воридоти ашёи хом</span>
+          <button onClick={onClose} className="text-gray-400 text-xl">✕</button>
+        </div>
+        <div className="p-5 space-y-3">
+          <div><label className="text-[11px] text-gray-400 block mb-1">Ашёи хом</label>
+            <select className={inp} value={itemId} onChange={e=>setItemId(e.target.value)}>
+              {stock.map((s:any)=><option key={s.id} value={s.id}>{s.icon} {s.name} (мавҷуд: {s.currentQty} {s.unit})</option>)}
+            </select></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className="text-[11px] text-gray-400 block mb-1">Миқдор ({item?.unit})*</label>
+              <input type="number" inputMode="numeric" className={inp} value={qty} onChange={e=>setQty(e.target.value)} placeholder="0"/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/ягон (TJS)</label>
+              <input type="number" inputMode="numeric" className={inp} value={price} onChange={e=>setPrice(e.target.value)} placeholder={String(item?.pricePerUnit??0)}/></div>
+          </div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Таъминкор</label>
+            <select className={inp} value={suppId} onChange={e=>setSuppId(e.target.value)}>
+              <option value="">— интихоб кунед —</option>
+              {suppliers.map((s:any)=><option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Эзоҳ</label>
+            <input className={inp} value={note} onChange={e=>setNote(e.target.value)} placeholder="Рақами фармоиш..."/></div>
+          {+qty>0&&<div className="bg-green-50 rounded-xl px-3 py-2 flex justify-between text-[12px]">
+            <span className="text-gray-500">Умумии арзиш:</span>
+            <span className="font-semibold text-green-700">{(+qty*(+price||item?.pricePerUnit||0)).toLocaleString()} TJS</span>
+          </div>}
+        </div>
+        <div className="px-5 pb-5 flex gap-2">
+          <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
+          <button onClick={()=>{if(!qty||!itemId)return;onSubmit(itemId,+qty,+price||0,suppId,note);}}
+            className="flex-1 py-2 bg-green-600 text-white rounded-xl text-[12px] font-semibold hover:bg-green-700">✓ Воридот</button>
+        </div>
+      </div>
+    </div>
+  );
 }

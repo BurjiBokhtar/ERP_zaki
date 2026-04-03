@@ -23,7 +23,7 @@ import { dbUpsert, dbInsert, dbDelete, dbGetAll, dbSubscribe, isConfigured } fro
 // ─────────────────────────────────────────────────────────────
 function buildApts(p: Project): Apartment[] {
   if (!p.aptLayout || p.aptLayout.length === 0) return [];
-  let num = p.id * 100 + 1;
+  let num = 1; // Start from 1, not 100+
   return p.aptLayout.map(cell => ({
     id: `${p.id}-${cell.floor}-${cell.block}-${cell.section}`,
     projectId: p.id, number: num++,
@@ -178,12 +178,16 @@ export const useStore = create<ErpStore>()(
       getApts: (id) => get().aptsByProject[id] ?? [],
 
       addProject: (p) => {
-        const id = Math.max(0, ...get().projects.map(x=>x.id), 0) + 1;
+        const existingIds = get().projects.map(x=>x.id);
+        const id = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
         const newP = { ...p, id, blocks:p.blocks??1, createdAt:today() } as Project;
         const apts = buildApts(newP);
+        // Set state first synchronously
         set(s=>({ projects:[...s.projects,newP], aptsByProject:{...s.aptsByProject,[id]:apts} }));
-        dbUpsert("projects", String(id), newP);
-        apts.forEach(a => dbUpsert("apartments", a.id, a));
+        // Then persist to DB async (don't block)
+        dbUpsert("projects", String(id), newP).then(()=>{
+          apts.forEach(a => dbUpsert("apartments", a.id, a));
+        });
         get().addLog({ action:"Лоиҳаи нав", detail:p.name, module:"crm", userId:"", userName:"" });
       },
 
@@ -206,9 +210,27 @@ export const useStore = create<ErpStore>()(
       },
 
       deleteProject: (id) => {
+        // Cascade: get all apartments for this project
+        const apts = get().aptsByProject[id] ?? [];
+        // Delete all payments for each apartment
+        const newPayments = { ...get().payments };
+        apts.forEach(a => {
+          if (newPayments[a.id]) {
+            // Delete from DB
+            const pays = newPayments[a.id];
+            pays.forEach(p => dbDelete("payments", `${a.id}-${p.id}`));
+            delete newPayments[a.id];
+          }
+          // Delete contracts
+          dbDelete("contracts", a.id);
+          // Delete apartments
+          dbDelete("apartments", a.id);
+        });
         set(s=>({
           projects: s.projects.filter(p=>p.id!==id),
-          aptsByProject: Object.fromEntries(Object.entries(s.aptsByProject).filter(([k])=>+k!==id))
+          aptsByProject: Object.fromEntries(Object.entries(s.aptsByProject).filter(([k])=>+k!==id)),
+          payments: newPayments,
+          contracts: Object.fromEntries(Object.entries(s.contracts).filter(([k])=>!apts.find(a=>a.id===k))),
         }));
         dbDelete("projects", String(id));
       },
@@ -410,7 +432,8 @@ export const useStore = create<ErpStore>()(
       addTx: (tx) => {
         const newTx={...tx,id:"f"+Date.now()+Math.random().toString(36).slice(2,5)};
         set(s=>({financeTx:[newTx,...s.financeTx]}));
-        dbUpsert("finance_tx",newTx.id,newTx);
+        // Persist to DB in background
+        dbUpsert("finance_tx",newTx.id,newTx).catch(e=>console.error("addTx DB error:",e));
       },
       deleteTx: (id) => {
         set(s=>({financeTx:s.financeTx.filter(t=>t.id!==id)}));
