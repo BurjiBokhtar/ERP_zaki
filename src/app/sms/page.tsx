@@ -17,7 +17,8 @@ export default function SmsPage() {
   const [tab, setTab]     = useState<"queue"|"history"|"templates"|"settings">("queue");
   const [sending, setSending] = useState<Set<string>>(new Set());
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); useSmsStore.persist.rehydrate(); }, []);
+  useEffect(() => { useStore.persist.rehydrate();
+    setMounted(true); useSmsStore.persist.rehydrate(); }, []);
 
   const { projects, getApts, payments, contracts = {} } = useStore();
   const { messages, templates, apiKey, senderName, isConfigured,

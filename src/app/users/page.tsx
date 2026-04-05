@@ -54,7 +54,8 @@ export default function AdminPage() {
   const [balance,    setBalance]   = useState({ cash:0, card:0 });
   const [saved,      setSaved]     = useState(false);
 
-  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
+  useEffect(()=>{ useStore.persist.rehydrate();
+    setMounted(true); useAuthStore.persist.rehydrate(); },[]);
 
   const { users, currentUser, hasAccess, deleteUser } = useAuthStore();
   const { usdRate, rubRate, initialBalance, setRates:saveRates, setInitialBalance } = useStore();

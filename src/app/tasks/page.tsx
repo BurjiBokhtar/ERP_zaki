@@ -15,8 +15,13 @@ export default function TasksPage() {
   const [filter, setFilter] = useState<"all"|"todo"|"in_progress"|"done">("all");
   const [showAdd, setShowAdd] = useState(false);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
-  const { tasks, addTask, updateTaskStatus, users, projects } = useStore();
+  useEffect(() => {
+    useAuthStore.persist.rehydrate();
+    useStore.persist.rehydrate();
+    setMounted(true);
+  }, []);
+  const { tasks, addTask, updateTaskStatus, projects } = useStore();
+  const { users: authUsers } = useAuthStore();
   const { currentUser, hasAccess } = useAuthStore();
   if (!mounted) return null;
   const filtered = tasks.filter(t => filter === "all" ? true : t.status === filter);
@@ -72,7 +77,7 @@ export default function TasksPage() {
               <span className="text-[14px] font-semibold">Вазифаи нав</span>
               <button onClick={()=>setShowAdd(false)} className="text-gray-400 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
             </div>
-            <AddTaskForm users={users} projects={projects} currentUser={{ id: currentUser?.id??'', name: currentUser?.name??'' }} onSave={(t:any)=>{addTask(t);setShowAdd(false);}} onCancel={()=>setShowAdd(false)} />
+            <AddTaskForm users={authUsers} projects={projects} currentUser={{ id: currentUser?.id??'', name: currentUser?.name??'' }} onSave={(t:any)=>{addTask(t);setShowAdd(false);}} onCancel={()=>setShowAdd(false)} />
           </div>
         </div>
       )}

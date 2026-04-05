@@ -36,7 +36,8 @@ export default function WarehousePage() {
   const [showReceipt, setShowReceipt] = useState<any>(null);
   const [mounted, setMounted]       = useState(false);
 
-  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
+  useEffect(()=>{ useStore.persist.rehydrate();
+    setMounted(true); useAuthStore.persist.rehydrate(); },[]);
 
   const { stock, stockMovements, suppliers, projects,
           addStockIn, addStockOut, addStockItem, updateStockItem, deleteStockItem,

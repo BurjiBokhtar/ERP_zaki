@@ -25,15 +25,19 @@ export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {
   production: { crm:"view",  production:"edit",  warehouse:"edit",  finance:"none",  tasks:"edit",  sms:"view",  log:"view",  users:"none",  settings:"none" },
   warehouse:  { crm:"view",  production:"view",  warehouse:"edit",  finance:"none",  tasks:"edit",  sms:"none",  log:"view",  users:"none",  settings:"none" },
   finance:    { crm:"view",  production:"view",  warehouse:"view",  finance:"admin", tasks:"edit",  sms:"none",  log:"view",  users:"none",  settings:"none" },
+  agent:      { crm:"none",  production:"none",  warehouse:"none",  finance:"view",  tasks:"none",  sms:"none",  log:"none",  users:"none",  settings:"none" },
   viewer:     { crm:"view",  production:"view",  warehouse:"view",  finance:"view",  tasks:"view",  sms:"none",  log:"view",  users:"none",  settings:"none" },
 };
 
-// Fallback admin for when DB not configured yet
 const FALLBACK_ADMIN: AuthUser = {
   id:"admin", name:"Администратор", initials:"АД", role:"admin",
   email:"admin@burji.tj", password:"admin123", isActive:true,
   access: DEFAULT_ACCESS.admin,
 };
+
+// Session timeout: 8 hours of inactivity (reasonable for work day)
+const SESSION_HOURS = 8;
+const SESSION_MS = SESSION_HOURS * 60 * 60 * 1000;
 
 interface AuthStore {
   users: AuthUser[];
@@ -43,7 +47,7 @@ interface AuthStore {
   isLockedOut: boolean;
   lockoutUntil: number;
   lastActivity: number;
-  sessionTimeout: number;
+  loginTime: number;        // when user logged in
 
   loadUsers: () => Promise<void>;
   login: (email: string, password: string) => "ok"|"wrong"|"locked";
@@ -54,7 +58,6 @@ interface AuthStore {
   addUser: (u: Omit<AuthUser,"id">) => Promise<void>;
   updateUser: (id: string, fields: Partial<AuthUser>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
-  // legacy
   updateUserAccess: (id: string, fields: any) => void;
 }
 
@@ -68,15 +71,17 @@ export const useAuthStore = create<AuthStore>()(
       isLockedOut: false,
       lockoutUntil: 0,
       lastActivity: Date.now(),
-      sessionTimeout: 10,
+      loginTime: 0,
 
       loadUsers: async () => {
         if (!isConfigured) return;
-        const rows = await dbGetAll("app_users");
-        if (rows.length > 0) {
-          const users = rows.map((r:any) => r.data ?? r);
-          set({ users });
-        }
+        try {
+          const rows = await dbGetAll("app_users");
+          if (rows.length > 0) {
+            const users = rows.map((r:any) => r.data ?? r);
+            set({ users });
+          }
+        } catch(e) { console.error("loadUsers:", e); }
       },
 
       login: (email, password) => {
@@ -84,25 +89,40 @@ export const useAuthStore = create<AuthStore>()(
         if (isLockedOut && Date.now() < lockoutUntil) return "locked";
         if (isLockedOut && Date.now() >= lockoutUntil) set({ isLockedOut:false, wrongAttempts:0, lockoutUntil:0 });
 
-        const user = users.find(u => u.email.toLowerCase()===email.toLowerCase() && u.password===password && u.isActive!==false);
+        const user = users.find(u =>
+          u.email.toLowerCase()===email.toLowerCase() &&
+          u.password===password &&
+          u.isActive!==false
+        );
         if (!user) {
           const attempts = wrongAttempts + 1;
           if (attempts >= 3) set({ wrongAttempts:attempts, isLockedOut:true, lockoutUntil:Date.now()+30*60*1000 });
           else set({ wrongAttempts:attempts });
           return "wrong";
         }
-        set({ currentUser:user, isLoggedIn:true, wrongAttempts:0, isLockedOut:false, lastActivity:Date.now() });
+        const now = Date.now();
+        set({ currentUser:user, isLoggedIn:true, wrongAttempts:0, isLockedOut:false, lastActivity:now, loginTime:now });
         return "ok";
       },
 
-      logout: () => set({ currentUser:null, isLoggedIn:false }),
+      logout: () => set({ currentUser:null, isLoggedIn:false, loginTime:0 }),
 
       updateActivity: () => set({ lastActivity:Date.now() }),
 
       checkSession: () => {
-        const { lastActivity, sessionTimeout, isLoggedIn } = get();
+        const { lastActivity, isLoggedIn, loginTime } = get();
         if (!isLoggedIn) return false;
-        if ((Date.now()-lastActivity)/60000 > sessionTimeout) {
+        const now = Date.now();
+        // Force re-login after 8 hours of inactivity
+        if (now - lastActivity > SESSION_MS) {
+          set({ isLoggedIn:false, currentUser:null });
+          return false;
+        }
+        // Force re-login next day (midnight reset)
+        const loginDate = new Date(loginTime).toDateString();
+        const today = new Date().toDateString();
+        if (loginDate !== today && now - loginTime > 60*60*1000) {
+          // Different day AND more than 1 hour since login
           set({ isLoggedIn:false, currentUser:null });
           return false;
         }
@@ -112,8 +132,7 @@ export const useAuthStore = create<AuthStore>()(
       hasAccess: (module, level="view") => {
         const { currentUser, isLoggedIn } = get();
         if (!isLoggedIn||!currentUser) return false;
-        // Admin role always has full access
-        if (currentUser.role === "admin") return true;
+        if (currentUser.role==="admin") return true;
         const levels = ["none","view","edit","admin"];
         const userLevel = currentUser.access?.[module] ?? "none";
         return levels.indexOf(userLevel) >= levels.indexOf(level);
@@ -122,7 +141,7 @@ export const useAuthStore = create<AuthStore>()(
       addUser: async (u) => {
         const id = "u" + Date.now();
         const access = u.access ?? DEFAULT_ACCESS[u.role] ?? DEFAULT_ACCESS.viewer;
-        const newUser:AuthUser = { ...u, id, access };
+        const newUser: AuthUser = { ...u, id, access };
         set(s=>({ users:[...s.users, newUser] }));
         await dbUpsert("app_users", id, newUser);
       },
@@ -131,7 +150,6 @@ export const useAuthStore = create<AuthStore>()(
         set(s=>({ users:s.users.map(u=>u.id===id?{...u,...fields}:u) }));
         const user = get().users.find(u=>u.id===id);
         if (user) await dbUpsert("app_users", id, user);
-        // Update currentUser if same
         if (get().currentUser?.id===id) set(s=>({ currentUser:s.users.find(u=>u.id===id)??s.currentUser }));
       },
 
@@ -140,10 +158,8 @@ export const useAuthStore = create<AuthStore>()(
         await dbDelete("app_users", id);
       },
 
-      updateUserAccess: (id, fields) => {
-        get().updateUser(id, fields);
-      },
+      updateUserAccess: (id, fields) => { get().updateUser(id, fields); },
     }),
-    { name:"burji-auth-v4", skipHydration:true }
+    { name:"burji-auth-v5", skipHydration:true }
   )
 );

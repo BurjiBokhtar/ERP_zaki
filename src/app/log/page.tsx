@@ -9,7 +9,8 @@ export default function LogPage() {
   const [search, setSearch] = useState("");
   const [modFilter, setModFilter] = useState("all");
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { useStore.persist.rehydrate();
+    setMounted(true); }, []);
   const { logs, projects } = useStore();
   if (!mounted) return null;
 

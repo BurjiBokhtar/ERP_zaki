@@ -15,7 +15,12 @@ export default function ProductionPage() {
   const [showRecipe,setShowRecipe]   = useState(false);
   const [borhatData,setBorhatData]   = useState<{batch:any;trip?:any}|null>(null);
   const [showAddTrip,setShowAddTrip] = useState<string|null>(null); // batchId
-  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
+  const [showRawIn,  setShowRawIn]   = useState(false);
+  useEffect(()=>{
+    useAuthStore.persist.rehydrate();
+    useStore.persist.rehydrate();
+    setMounted(true);
+  },[]);
   const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe, addStockIn, suppliers } = useStore();
   const { currentUser } = useAuthStore();
   if(!mounted) return null;

@@ -27,7 +27,7 @@ export default function OmorPage() {
   const finChartInst    = useRef<Chart|null>(null);
   const prodChartInst   = useRef<Chart|null>(null);
 
-  useEffect(() => { Chart.register(...registerables); setMounted(true); useAuthStore.persist.rehydrate(); }, []);
+  useEffect(() => { Chart.register(...registerables); useAuthStore.persist.rehydrate(); useStore.persist.rehydrate(); setMounted(true); }, []);
 
   const activeProjects = mounted ? projects.filter(p => p.status === "active") : [];
   const allApts        = activeProjects.flatMap(p => getApts(p.id));

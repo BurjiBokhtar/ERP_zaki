@@ -141,7 +141,8 @@ export default function CrmPage() {
   const [selProj, setSelProj] = useState(1);
   const [selApt, setSelApt]   = useState<Apartment | null>(null);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); useAuthStore.persist.rehydrate(); }, []);
+  useEffect(() => { useStore.persist.rehydrate();
+    setMounted(true); useAuthStore.persist.rehydrate(); }, []);
 
   const store = useStore();
   const { projects, getApts, payments } = store;
@@ -1131,6 +1132,28 @@ function ClientsPanel({apts,payments,store}:any) {
 /* ══════════════════════════════════════════
    SETUP PANEL — Advanced visual constructor
 ══════════════════════════════════════════ */
+
+// Convert image file to compressed base64
+async function fileToBase64(file: File, maxW=800, maxH=600, quality=0.7): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ratio = Math.min(maxW/img.width, maxH/img.height, 1);
+        canvas.width  = img.width  * ratio;
+        canvas.height = img.height * ratio;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = e.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function SetupPanel({store}:any) {
   const {projects,addProject,archiveProject,restoreProject,getApts,updateProject,saveAptLayout,deleteProject,removeApt,addApt}=store;
   const [step, setStep] = useState<"form"|"grid">("form");
@@ -1528,10 +1551,23 @@ function PhotoUploadBox({label,value,onChange}:{label:string;value:string|null;o
   const handleFile=(e:React.ChangeEvent<HTMLInputElement>)=>{
     const file=e.target.files?.[0];
     if(!file)return;
-    if(file.size>5*1024*1024){alert("Файл аз 5MB зиёд аст");return;}
-    const reader=new FileReader();
-    reader.onload=ev=>onChange(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    if(file.size>15*1024*1024){alert("Файл аз 15MB зиёд аст");return;}
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const MAX=1024;
+      const canvas=document.createElement("canvas");
+      const ratio=Math.min(MAX/img.width,MAX/img.height,1);
+      canvas.width=Math.round(img.width*ratio);
+      canvas.height=Math.round(img.height*ratio);
+      const ctx=canvas.getContext("2d")!;
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const compressed=canvas.toDataURL("image/jpeg",0.75);
+      onChange(compressed);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror=()=>{ alert("Акс боркунӣ хато дод"); URL.revokeObjectURL(url); };
+    img.src=url;
   };
   return(
     <label className="cursor-pointer block">
