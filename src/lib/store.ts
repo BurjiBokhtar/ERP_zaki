@@ -578,8 +578,19 @@ export const useStore = create<ErpStore>()(
 
           const extract = (rows: any[]) => rows.map(r => r.data ?? r);
 
+          // Load projects first to get aptLayout
+          const projectsData = extract(projects);
+
           const aptsByProject: Record<number,Apartment[]> = {};
           extract(apartments).forEach((a:any) => {
+            // Sync rooms from aptLayout (source of truth)
+            const proj = projectsData.find((p:any) => p.id === a.projectId);
+            if (proj?.aptLayout) {
+              const cell = proj.aptLayout.find((c:any) =>
+                c.floor === a.floor && c.block === a.block && c.section === a.section
+              );
+              if (cell && cell.rooms) a.rooms = cell.rooms;
+            }
             if (!aptsByProject[a.projectId]) aptsByProject[a.projectId] = [];
             aptsByProject[a.projectId].push(a);
           });
@@ -597,7 +608,7 @@ export const useStore = create<ErpStore>()(
           const suppData    = extract(suppliers);
 
           set({
-            projects:       extract(projects),
+            projects:       projectsData,
             aptsByProject,
             payments:       paymentsMap,
             contracts:      contractsMap,
