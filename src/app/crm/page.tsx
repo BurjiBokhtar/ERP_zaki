@@ -362,7 +362,7 @@ function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments
   const paid=(payments[apt.id]??[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
   const debt=Math.max(0,total-paid);
   const stColor={free:"#16a34a",res:"#ca8a04",sold:"#dc2626"}[apt.status]??"#666";
-  const rooms=ROOMS_LABEL(apt.area);
+  const rooms=apt.rooms||ROOMS_LABEL(apt.area);
   const style:React.CSSProperties={
     position:"fixed",zIndex:200,left:x+14,top:y-10,
     background:"#fff",border:"1px solid #e5e5e3",borderRadius:16,
@@ -648,7 +648,7 @@ function ContractForm({apt,store,onSaved}:any) {
   return (
     <div>
       <div className="bg-gray-50 rounded-xl p-3 mb-4 flex items-center justify-between">
-        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {ROOMS_LABEL(apt.area)}-хона</div></div>
+        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {apt.rooms||ROOMS_LABEL(apt.area)}-хона</div></div>
         <div className="text-right">
           <div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div>
           <button onClick={()=>setShowPriceEdit(p=>!p)} className="text-[10px] text-amber-600 hover:underline mt-0.5">💰 Нарх тағйир додан</button>
@@ -754,7 +754,7 @@ function ContractView({contract,apt,store}:any) {
 
 /* ── Print contract as beautiful A4 page ── */
 function renderAndPrintContract(contract:any, apt:any, proj:any) {
-  const rooms = ROOMS_LABEL(apt.area);
+  const rooms = apt.rooms || ROOMS_LABEL(apt.area);
   const totalDisp = contract.totalDisplay ?? aptTotalPrice(apt.area, apt.pricePerSqm);
   const downSum = Math.round(totalDisp * (contract.downPaymentPct||30) / 100);
   const monthly = contract.installmentMonths > 0 ? Math.round((totalDisp - downSum) / contract.installmentMonths) : 0;
