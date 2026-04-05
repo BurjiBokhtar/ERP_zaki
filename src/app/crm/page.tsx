@@ -13,7 +13,6 @@ import { generateContractHTML } from "@/lib/contractTemplate";
 const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
 const STATUS_CLS: Record<string, string> = { free: "apt-free", res: "apt-res", sold: "apt-sold" };
 const STATUS_TJ:  Record<string, string> = { free: "Холӣ", res: "Брон", sold: "Фурӯхта" };
-const ROOMS_LABEL = (area: number) => area < 45 ? "1" : area < 65 ? "2" : area < 85 ? "3" : "4";
 
 function printReceiptDual(apt:any, pay:any, store:any, single=false) {
   const {payments, projects} = store;
@@ -362,7 +361,7 @@ function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments
   const paid=(payments[apt.id]??[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
   const debt=Math.max(0,total-paid);
   const stColor={free:"#16a34a",res:"#ca8a04",sold:"#dc2626"}[apt.status]??"#666";
-  const rooms=apt.rooms||ROOMS_LABEL(apt.area);
+  const rooms=apt.rooms||"?";
   const style:React.CSSProperties={
     position:"fixed",zIndex:200,left:x+14,top:y-10,
     background:"#fff",border:"1px solid #e5e5e3",borderRadius:16,
@@ -430,7 +429,7 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[15px] font-bold">Кв. {apt.number}</span>
-          <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||ROOMS_LABEL(apt.area)}-хона · {apt.floor}-ошёна</span>
+          <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||"?"}-хона · {apt.floor}-ошёна</span>
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold badge-${apt.status}`}>{STATUS_TJ[apt.status]}</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -648,7 +647,7 @@ function ContractForm({apt,store,onSaved}:any) {
   return (
     <div>
       <div className="bg-gray-50 rounded-xl p-3 mb-4 flex items-center justify-between">
-        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {apt.rooms||ROOMS_LABEL(apt.area)}-хона</div></div>
+        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {apt.rooms||"?"}-хона</div></div>
         <div className="text-right">
           <div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div>
           <button onClick={()=>setShowPriceEdit(p=>!p)} className="text-[10px] text-amber-600 hover:underline mt-0.5">💰 Нарх тағйир додан</button>
@@ -754,7 +753,7 @@ function ContractView({contract,apt,store}:any) {
 
 /* ── Print contract as beautiful A4 page ── */
 function renderAndPrintContract(contract:any, apt:any, proj:any) {
-  const rooms = apt.rooms || ROOMS_LABEL(apt.area);
+  const rooms = apt.rooms || "?";
   const totalDisp = contract.totalDisplay ?? aptTotalPrice(apt.area, apt.pricePerSqm);
   const downSum = Math.round(totalDisp * (contract.downPaymentPct||30) / 100);
   const monthly = contract.installmentMonths > 0 ? Math.round((totalDisp - downSum) / contract.installmentMonths) : 0;
