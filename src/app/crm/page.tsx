@@ -148,6 +148,12 @@ export default function CrmPage() {
   const { currentUser: authUser, hasAccess } = useAuthStore();
   const canEdit = hasAccess("crm", "edit");
 
+  // Show only allowed projects
+  const allowedPids = authUser?.allowedProjects;
+  const visibleProjects = projects.filter((p:any) =>
+    !allowedPids || allowedPids.length === 0 || allowedPids.includes(p.id)
+  );
+
   const proj = projects.find(p => p.id === selProj);
   const apts = getApts(selProj);
   if (!mounted) return null;
@@ -172,8 +178,8 @@ export default function CrmPage() {
           <div>
             <h1 className="text-[18px] font-semibold">Фурӯши хонаҳо</h1>
             <p className="text-[12px] text-gray-400 mt-0.5">
-              {projects.filter(p => p.status === "active").length} лоиҳа ·{" "}
-              {projects.filter(p => p.status === "active").reduce((a, p) => a + getApts(p.id).length, 0)} хона
+              {visibleProjects.filter((p:any) => p.status === "active").length} лоиҳа ·{" "}
+              {visibleProjects.filter((p:any) => p.status === "active").reduce((a:number, p:any) => a + getApts(p.id).length, 0)} хона
             </p>
           </div>
         </div>
@@ -196,7 +202,7 @@ export default function CrmPage() {
 
         {/* Project tabs */}
         <div className="flex gap-2 mb-4 flex-wrap">
-          {projects.filter(p => p.status === "active").map(p => {
+          {visibleProjects.filter((p:any) => p.status === "active").map((p:any) => {
             const pa = getApts(p.id);
             const pct = pa.length > 0 ? Math.round(pa.filter(a=>a.status==="sold").length / pa.length * 100) : 0;
             return (
@@ -427,6 +433,38 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
   return (
     <div>
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
+        {apt.status==="free"&&canEdit&&(
+          <div className="w-full flex gap-2 pb-3 border-b border-gray-50 mb-1">
+            <button onClick={()=>{updateApt(apt.id,{status:"res"});}}
+              className="flex-1 py-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl text-[12px] font-medium hover:bg-amber-100">
+              🔒 Брон кардан
+            </button>
+            <button onClick={()=>setTab("contract")}
+              className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
+              📄 Шартнома
+            </button>
+          </div>
+        )}
+        {apt.status==="res"&&canEdit&&(
+          <div className="w-full flex gap-2 pb-3 border-b border-gray-50 mb-1">
+            <button onClick={()=>{if(window.confirm("Брони ин хонаро бекор кунам?"))updateApt(apt.id,{status:"free"});}}
+              className="flex-1 py-2 bg-gray-50 border border-gray-200 text-gray-600 rounded-xl text-[12px] font-medium hover:bg-gray-100">
+              ✕ Бронро бекор кунед
+            </button>
+            <button onClick={()=>setTab("contract")}
+              className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
+              📄 Шартнома
+            </button>
+          </div>
+        )}
+        {apt.status==="sold"&&isAdmin&&(
+          <div className="w-full pb-3 border-b border-gray-50 mb-1">
+            <button onClick={()=>{if(window.confirm("Фурӯшро бекор мекунем? Ҳамаи маълумоти шартнома нигоҳ дошта мешавад, танҳо статус тағйир мешавад."))updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});}}
+              className="w-full py-2 bg-red-50 border border-red-200 text-red-600 rounded-xl text-[12px] font-medium hover:bg-red-100">
+              ⚠️ Фурӯшро бекор кунед (танҳо администратор)
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[15px] font-bold">Кв. {apt.number}</span>
           <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||"?"}-хона · {apt.floor}-ошёна</span>
@@ -1174,8 +1212,9 @@ function SetupPanel({store}:any) {
   const buildEmptyLayout = (f:any) => {
     const cells: any[] = [];
     const totalEntrances = (f.entrances||1) * (f.blocks||1);
+    // Start from floor 1 (bottom) so apt numbers go 1,2,3... from ground up
     for (let b=1;b<=totalEntrances;b++)
-      for (let fl=f.floors;fl>=1;fl--)
+      for (let fl=1;fl<=f.floors;fl++)
         for (let s=1;s<=f.sections;s++)
           cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
     return cells;

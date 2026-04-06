@@ -98,8 +98,16 @@ export default function FinancePage() {
   ];
 
   // Finance stats
-  const allIncome  = financeTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
-  const allExpense = financeTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS,0);
+  // Filter finance by allowed projects
+  const { currentUser: finUser } = useAuthStore();
+  const finAllowedPids = finUser?.allowedProjects;
+  const financeOnlyOwn = finUser?.financeOnlyOwnProjects;
+  const visibleFinanceTx = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
+    ? financeTx.filter(t => !t.projectId || finAllowedPids.includes(t.projectId))
+    : financeTx;
+
+  const allIncome  = visibleFinanceTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
+  const allExpense = visibleFinanceTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS,0);
   const agentTotal = agentExp.reduce((s,e)=>s+e.amount,0);
   const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense-agentTotal;
 

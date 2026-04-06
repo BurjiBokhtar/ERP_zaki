@@ -17,6 +17,8 @@ export interface AuthUser {
   isActive?: boolean;
   createdAt?: string;
   access: Record<ModuleKey, AccessLevel>;
+  allowedProjects?: number[];   // empty/undefined = all projects
+  financeOnlyOwnProjects?: boolean; // only see finance of own projects
 }
 
 export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {
