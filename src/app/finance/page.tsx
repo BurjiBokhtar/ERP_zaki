@@ -153,7 +153,7 @@ export default function FinancePage() {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h1 className="text-[18px] font-semibold">💰 Молия</h1>
-            <p className="text-[11px] text-gray-400 mt-0.5">{financeTx.length} амалиёт · Баланс: <span className={totalBalance>=0?"text-green-600":"text-red-600"}>{fmtM(totalBalance)}</span></p>
+            <p className="text-[11px] text-gray-400 mt-0.5">{visibleFinanceTx.length} амалиёт · Баланс: <span className={totalBalance>=0?"text-green-600":"text-red-600"}>{fmtM(totalBalance)}</span></p>
           </div>
           <div className="flex gap-2">
             {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Амалиёт</button>}
@@ -219,7 +219,7 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
   const [fProj,   setFProj]   =useState("all");
   const [search,  setSearch]  =useState("");
 
-  const filtered = useMemo(()=>financeTx.filter((t:any)=>{
+  const filtered = useMemo(()=>visibleFinanceTx.filter((t:any)=>{
     if(fType!=="all"&&t.type!==fType)return false;
     if(fCat!=="all"&&t.category!==fCat)return false;
     if(fProj!=="all"&&String(t.projectId)!==fProj)return false;

@@ -326,6 +326,17 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                     <div key={si}
                       className={`w-[52px] h-[44px] rounded-[5px] cursor-pointer flex flex-col items-center justify-center transition-all hover:scale-110 hover:z-10 relative ${STATUS_CLS[apt.status]} ${dim} ${sel}`}
                       onClick={()=>onSelect(apt)}
+                      onContextMenu={e=>{
+                        e.preventDefault();
+                        if(!canEdit)return;
+                        const next = apt.status==="free"?"res":apt.status==="res"?"free":null;
+                        if(next===null){
+                          if(window.confirm(`Кв.${apt.number}: фурӯшро бекор кунам?`))
+                            store.updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});
+                        } else {
+                          store.updateApt(apt.id,{status:next});
+                        }
+                      }}
                       onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
                       onMouseMove={e=>setTooltip(t=>t?{...t,x:e.clientX,y:e.clientY}:null)}
                       onMouseLeave={()=>setTooltip(null)}>
@@ -343,6 +354,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
 
       {/* Tooltip */}
       {tooltip&&<AptTooltip apt={tooltip.apt} x={tooltip.x} y={tooltip.y} payments={payments}/>}
+      {canEdit&&<div className="text-[10px] text-gray-400 mt-1 text-center">💡 Рост-клик → статусро зуд тағйир диҳед (Холӣ ↔ Брон)</div>}
     </div>
 
     {/* RIGHT SIDE PANEL - always visible, shows placeholder or apt data */}
@@ -432,39 +444,40 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
 
   return (
     <div>
+      {/* Status action buttons */}
+      {canEdit&&apt.status==="free"&&(
+        <div className="flex gap-2 px-4 pt-3 pb-2">
+          <button onClick={()=>updateApt(apt.id,{status:"res"})}
+            className="flex-1 py-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl text-[12px] font-medium hover:bg-amber-100">
+            🔒 Брон кардан
+          </button>
+          <button onClick={()=>setTab("contract")}
+            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">
+            📄 Шартнома
+          </button>
+        </div>
+      )}
+      {canEdit&&apt.status==="res"&&(
+        <div className="flex gap-2 px-4 pt-3 pb-2">
+          <button onClick={()=>{if(window.confirm("Брон бекор?"))updateApt(apt.id,{status:"free"});}}
+            className="flex-1 py-2 bg-gray-50 border border-gray-200 text-gray-600 rounded-xl text-[12px] font-medium hover:bg-gray-100">
+            ✕ Брон бекор
+          </button>
+          <button onClick={()=>setTab("contract")}
+            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">
+            📄 Шартнома
+          </button>
+        </div>
+      )}
+      {isAdmin&&apt.status==="sold"&&(
+        <div className="px-4 pt-3 pb-2">
+          <button onClick={()=>{if(window.confirm("Фурӯшро бекор кунам?"))updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});}}
+            className="w-full py-2 bg-red-50 border border-red-200 text-red-600 rounded-xl text-[12px] font-medium hover:bg-red-100">
+            ⚠️ Фурӯшро бекор кунед (админ)
+          </button>
+        </div>
+      )}
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
-        {apt.status==="free"&&canEdit&&(
-          <div className="w-full flex gap-2 pb-3 border-b border-gray-50 mb-1">
-            <button onClick={()=>{updateApt(apt.id,{status:"res"});}}
-              className="flex-1 py-2 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl text-[12px] font-medium hover:bg-amber-100">
-              🔒 Брон кардан
-            </button>
-            <button onClick={()=>setTab("contract")}
-              className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
-              📄 Шартнома
-            </button>
-          </div>
-        )}
-        {apt.status==="res"&&canEdit&&(
-          <div className="w-full flex gap-2 pb-3 border-b border-gray-50 mb-1">
-            <button onClick={()=>{if(window.confirm("Брони ин хонаро бекор кунам?"))updateApt(apt.id,{status:"free"});}}
-              className="flex-1 py-2 bg-gray-50 border border-gray-200 text-gray-600 rounded-xl text-[12px] font-medium hover:bg-gray-100">
-              ✕ Бронро бекор кунед
-            </button>
-            <button onClick={()=>setTab("contract")}
-              className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
-              📄 Шартнома
-            </button>
-          </div>
-        )}
-        {apt.status==="sold"&&isAdmin&&(
-          <div className="w-full pb-3 border-b border-gray-50 mb-1">
-            <button onClick={()=>{if(window.confirm("Фурӯшро бекор мекунем? Ҳамаи маълумоти шартнома нигоҳ дошта мешавад, танҳо статус тағйир мешавад."))updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});}}
-              className="w-full py-2 bg-red-50 border border-red-200 text-red-600 rounded-xl text-[12px] font-medium hover:bg-red-100">
-              ⚠️ Фурӯшро бекор кунед (танҳо администратор)
-            </button>
-          </div>
-        )}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[15px] font-bold">Кв. {apt.number}</span>
           <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||"?"}-хона · {apt.floor}-ошёна</span>
