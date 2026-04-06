@@ -83,6 +83,9 @@ export default function FinancePage() {
     projects,suppliers,stock,addStockIn,
   } = useStore();
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
+  // Project-level filtering (must be before early return - no conditional hooks)
+  const finAllowedPids = currentUser?.allowedProjects;
+  const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
 
   if(!mounted||!isLoggedIn) return null;
 
@@ -97,11 +100,7 @@ export default function FinancePage() {
     ...customObjs.map(o=>({ id:o, label:o })),
   ];
 
-  // Finance stats
-  // Filter finance by allowed projects
-  const { currentUser: finUser } = useAuthStore();
-  const finAllowedPids = finUser?.allowedProjects;
-  const financeOnlyOwn = finUser?.financeOnlyOwnProjects;
+  // Finance stats - filter by allowed projects
   const visibleFinanceTx = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
     ? financeTx.filter(t => !t.projectId || finAllowedPids.includes(t.projectId))
     : financeTx;

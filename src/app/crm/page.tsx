@@ -328,13 +328,14 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       onClick={()=>onSelect(apt)}
                       onContextMenu={e=>{
                         e.preventDefault();
-                        if(!canEdit)return;
-                        const next = apt.status==="free"?"res":apt.status==="res"?"free":null;
-                        if(next===null){
+                        if(!canEdit||!store?.updateApt)return;
+                        if(apt.status==="free"){
+                          store.updateApt(apt.id,{status:"res"});
+                        } else if(apt.status==="res"){
+                          store.updateApt(apt.id,{status:"free"});
+                        } else if(apt.status==="sold"){
                           if(window.confirm(`Кв.${apt.number}: фурӯшро бекор кунам?`))
                             store.updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});
-                        } else {
-                          store.updateApt(apt.id,{status:next});
                         }
                       }}
                       onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
@@ -419,6 +420,8 @@ function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments
 
 /* ── Apt Side Panel ── */
 function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:any;canEdit:boolean;userName:string;onClose:()=>void}) {
+  const { currentUser } = useAuthStore();
+  const isAdmin = currentUser?.role === "admin" || currentUser?.access?.users === "admin";
   const initTab = apt.status==="free"?"contract":"payment";
   const [tab,setTab]=useState(initTab);
   const [showReceipt,setShowReceipt]=useState<number|null>(null);
