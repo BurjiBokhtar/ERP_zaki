@@ -650,10 +650,6 @@ function ContractForm({apt,store,onSaved}:any) {
   const [showPriceEdit,setShowPriceEdit]=useState(false);
   const effectivePps=customPps||apt.pricePerSqm;
   const total=apt.area*effectivePps;
-  // Compute downSum and monthly from form state
-  const downSumCalc = form.downMode==="sum"
-    ? (form.downSum||0)
-    : Math.round((form.currency==="TJS"?total:Math.round(total/(form.currency==="USD"?form.usd:form.rub))) * form.down/100);
   const [form,setForm]=useState({
     name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
     currency:"TJS" as Currency,payType:"install" as any,

@@ -329,21 +329,78 @@ function AddTripModal({batchId,batches,updateBatch,onClose}:any) {
 }
 
 /* ── New Order Form ── */
-function NewOrderForm({materials,projects,addBatch,onSaved}:any) {
+// Density for unit conversion (kg → т for Қум and Шағал)
+// These can be adjusted by weather/season
+const DEFAULT_DENSITY: Record<string,{kgPerM3:number; storageUnit:"т"|"кг"|"м³"|"л"}> = {
+  m1: { kgPerM3: 1000, storageUnit:"т" }, // Цемент: хранится в т, рецепт в кг/м³
+  m2: { kgPerM3: 1600, storageUnit:"т" }, // Қум: хранится в т, рецепт в кг/м³
+  m3: { kgPerM3: 1400, storageUnit:"т" }, // Шағал: хранится в т, рецепт в кг/м³
+  m4: { kgPerM3:    1, storageUnit:"кг"}, // Пластификатор: кг
+  m5: { kgPerM3:    1, storageUnit:"м³"}, // Об
+};
+
+// Default recipes (кг на 1 м³ бетона)
+const RECIPE_KG: Record<string,Record<string,number>> = {
+  "Бетон М200": { m1:280, m2:800,  m3:1050, m4:2.8, m5:0.19 },
+  "Бетон М300": { m1:350, m2:700,  m3:1100, m4:3.5, m5:0.19 },
+  "Бетон М400": { m1:420, m2:650,  m3:1150, m4:4.2, m5:0.18 },
+  "Бетон М500": { m1:500, m2:600,  m3:1200, m4:5.0, m5:0.18 },
+};
+
+function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
+  const DENSITY_KEY = "burji-density-v1";
+  const loadDensity = () => {
+    try { return {...DEFAULT_DENSITY,...JSON.parse(localStorage.getItem(DENSITY_KEY)||"{}")}; }
+    catch { return DEFAULT_DENSITY; }
+  };
+
   const [form,setForm]=useState({
     batchNumber:"",date:today(),productType:"Бетон М300",
-    volumeM3:100,destination:"",destinationType:"project" as const,
+    volumeM3:20,destination:"",destinationType:"project" as const,
     pricePerM3:580,driverName:"",notes:"",
   });
+  const [density,setDensity]=useState<Record<string,any>>(loadDensity);
+  const [showDensity,setShowDensity]=useState(false);
+
   const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
-  const matFactors:Record<string,number>={m1:0.21,m2:0.8,m3:1.0,m4:0.07};
+
+  // Get recipe for selected grade
+  const recipe = RECIPE_KG[form.productType] ?? RECIPE_KG["Бетон М300"];
+
+  // Calculate consumption per material using recipe + density conversion
+  const calcConsumption = (matId:string) => {
+    const kgPerM3 = recipe[matId] ?? 0;
+    const totalKg  = kgPerM3 * form.volumeM3;
+    const d = density[matId] ?? DEFAULT_DENSITY[matId];
+    if (!d) return { qty: 0, unit: "кг", kg: totalKg };
+    if (d.storageUnit === "т") return { qty: +(totalKg/1000).toFixed(3), unit:"т", kg: totalKg };
+    if (d.storageUnit === "м³") return { qty: +(totalKg/d.kgPerM3).toFixed(3), unit:"м³", kg: totalKg };
+    return { qty: totalKg, unit:"кг", kg: totalKg };
+  };
+
+  const saveDensity = (matId:string, val:number) => {
+    const updated = {...density,[matId]:{...density[matId],kgPerM3:val}};
+    setDensity(updated);
+    localStorage.setItem(DENSITY_KEY, JSON.stringify(updated));
+  };
+
+  const totalCost = form.volumeM3 * form.pricePerM3;
+
   const submit=()=>{
     if(!form.batchNumber||!form.destination){alert("Рақам ва ҷойи фиристоданро ворид кунед");return;}
-    const mats=materials.map((m:any)=>({materialId:m.id,qty:Math.round(form.volumeM3*(matFactors[m.id]??0.1))}));
+    // Build materials list with correct units
+    const mats = materials
+      .filter((m:any)=>recipe[m.id]!==undefined)
+      .map((m:any)=>{
+        const c = calcConsumption(m.id);
+        return { materialId:m.id, qty:c.qty, unit:c.unit, kgTotal:c.kg };
+      });
     addBatch({...form,status:"planned",materials:mats,trips:[]});
     onSaved();
   };
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+  const matList = materials.filter((m:any)=>m.category==="concrete_raw");
+
   return (
     <div className="bg-white border border-gray-100 rounded-2xl p-5 max-w-lg">
       <div className="text-[14px] font-semibold mb-4">Дархости истеҳсоли нав</div>
@@ -357,10 +414,10 @@ function NewOrderForm({materials,projects,addBatch,onSaved}:any) {
         <div className="grid grid-cols-2 gap-3">
           <div><label className="text-[11px] text-gray-400 block mb-1">Навъи бетон</label>
             <select className={inp} value={form.productType} onChange={e=>ff("productType")(e.target.value)}>
-              {["М200","М300","М400","М500"].map(g=><option key={g}>Бетон {g}</option>)}
+              {Object.keys(RECIPE_KG).map(g=><option key={g}>{g}</option>)}
             </select></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Ҳаҷми умумӣ (м³)</label>
-            <input type="number" className={inp} value={form.volumeM3} onChange={e=>ff("volumeM3")(+e.target.value)}/></div>
+            <input type="number" min="1" className={inp} value={form.volumeM3} onChange={e=>ff("volumeM3")(+e.target.value)}/></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div><label className="text-[11px] text-gray-400 block mb-1">Навъи гиранда</label>
@@ -383,15 +440,69 @@ function NewOrderForm({materials,projects,addBatch,onSaved}:any) {
         </div>
         <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/м³ (TJS)</label>
           <input type="number" className={inp} value={form.pricePerM3} onChange={e=>ff("pricePerM3")(+e.target.value)}/></div>
-        <div className="bg-amber-50 rounded-xl px-4 py-3 text-[11px] text-amber-700">
-          <div className="font-semibold mb-1">Тахминии истеъмоли ашё ({form.volumeM3} м³):</div>
-          <div className="grid grid-cols-2 gap-1">
-            {materials.map((m:any)=>(
-              <div key={m.id}>🔹 {m.name}: ~{Math.round(form.volumeM3*(matFactors[m.id]??0.1))} {m.unit}</div>
-            ))}
+
+        {/* Material consumption preview */}
+        <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-[12px]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-semibold text-amber-800">Истеъмоли ашё — {form.volumeM3} м³ {form.productType}:</span>
+            <button type="button" onClick={()=>setShowDensity(s=>!s)}
+              className="text-[10px] px-2 py-1 bg-amber-200 text-amber-800 rounded-lg hover:bg-amber-300">
+              ⚙️ Зичӣ
+            </button>
           </div>
-          <div className="mt-2 font-semibold">Умумии маблағ: {(form.volumeM3*form.pricePerM3).toLocaleString()} TJS</div>
+          <div className="space-y-1">
+            {matList.map((m:any)=>{
+              const cons = calcConsumption(m.id);
+              const kgPerM3 = recipe[m.id] ?? 0;
+              return (
+                <div key={m.id} className="flex items-center justify-between">
+                  <span className="text-amber-700">{m.icon} {m.name}</span>
+                  <div className="text-right">
+                    <span className="font-semibold text-amber-900">
+                      {cons.qty.toLocaleString("ru")} {cons.unit}
+                    </span>
+                    <span className="text-amber-500 ml-1 text-[10px]">
+                      ({kgPerM3} кг/м³)
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-2 pt-2 border-t border-amber-200 font-semibold text-amber-800">
+            Умумии маблағ: {totalCost.toLocaleString()} TJS
+          </div>
         </div>
+
+        {/* Density settings panel */}
+        {showDensity&&(
+          <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+            <div className="text-[11px] font-semibold text-blue-800 mb-2">
+              ⚙️ Зичии ашё (кг/м³) — танзим аз рӯи обу ҳаво
+            </div>
+            <div className="space-y-2">
+              {[
+                {id:"m2", name:"Қум",    min:1500, max:1800, def:1600},
+                {id:"m3", name:"Шағал",  min:1300, max:1600, def:1400},
+              ].map(mat=>(
+                <div key={mat.id} className="flex items-center gap-2">
+                  <span className="text-[11px] text-blue-700 w-16">{mat.name}</span>
+                  <input type="range" min={mat.min} max={mat.max} step="10"
+                    value={density[mat.id]?.kgPerM3 ?? mat.def}
+                    onChange={e=>saveDensity(mat.id,+e.target.value)}
+                    className="flex-1"/>
+                  <span className="text-[11px] font-semibold text-blue-800 w-20 text-right">
+                    {density[mat.id]?.kgPerM3 ?? mat.def} кг/м³
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="text-[10px] text-blue-500 mt-1">
+              Қум хушк: ~1500 · Намнок: ~1700-1800 · Шағал хушк: ~1300 · Намнок: ~1500
+            </div>
+          </div>
+        )}
+
         <div className="text-[11px] text-gray-400 bg-blue-50 rounded-xl px-3 py-2">
           💡 Баъди сохтан метавонед рейс ба рейс фиристоед. Ҳар рейс — алоҳида борхат.
         </div>
