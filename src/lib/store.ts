@@ -300,7 +300,8 @@ export const useStore = create<ErpStore>()(
         // Auto finance tx
         const apts=(Object.values(get().aptsByProject).flat() as any[]);
         const apt=apts.find((a:any)=>a.id===pay.aptId);
-        get().addTx({ date:today(),type:"income",category:"sales",amount:pay.sumTJS,currency:"TJS",amountTJS:pay.sumTJS,description:`${apt?.client??""} · кв.${apt?.number}`,projectId:apt?.projectId,createdBy:pay.createdBy,method:pay.method });
+        const barterTag = pay.method==="Бартер" ? " [Бартер]" : "";
+        get().addTx({ date:today(),type:"income",category:"sales",amount:pay.sumTJS,currency:"TJS",amountTJS:pay.sumTJS,description:`${apt?.client??""} · кв.${apt?.number}${barterTag}`,projectId:apt?.projectId,createdBy:pay.createdBy,method:pay.method });
         return newPay;
       },
 

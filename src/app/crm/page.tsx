@@ -62,7 +62,7 @@ function printReceiptDual(apt:any, pay:any, store:any, single=false) {
         <tr><td style="padding:2px 0;color:#666;width:45%;">Нархи умумӣ</td><td style="text-align:right;font-weight:600;">${total.toLocaleString('ru')} TJS</td></tr>
         <tr><td style="padding:2px 0;color:#666;">Мақсади пардохт</td><td style="text-align:right;">${pay.label}</td></tr>
         <tr><td style="padding:2px 0;color:#666;">Санаи пардохт</td><td style="text-align:right;">${pay.date}</td></tr>
-        <tr><td style="padding:2px 0;color:#666;">Усули пардохт</td><td style="text-align:right;">${pay.method}</td></tr>
+        <tr><td style="padding:2px 0;color:#666;">Усули пардохт</td><td style="text-align:right;">${pay.method}${pay.label&&pay.label.includes("(")?pay.label.substring(pay.label.indexOf("(")):"" }</td></tr>
         ${pay.currency!=="TJS"?`<tr><td style="padding:2px 0;color:#666;">Асъор</td><td style="text-align:right;">${pay.sumOrig?.toLocaleString('ru')} ${pay.currency} × ${pay.rate}</td></tr>`:""}
       </table>
       <div style="border-top:1px solid #000;padding-top:4px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:baseline;">
@@ -653,7 +653,8 @@ function ContractForm({apt,store,onSaved}:any) {
   const [form,setForm]=useState({
     name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
     currency:"TJS" as Currency,payType:"install" as any,
-    down:30,months:24,contractDate:today(),delivery:"2027-12-31",
+    down:30,downSum:0,downMode:"pct" as "pct"|"sum",
+    months:24,contractDate:today(),delivery:"2027-12-31",
     usd:usdRate,rub:rubRate,
   });
   const [done,setDone]=useState(false);
@@ -747,7 +748,33 @@ function ContractForm({apt,store,onSaved}:any) {
         </div>
         {form.payType!=="full"&&(
           <div className="grid grid-cols-2 gap-2">
-            <div><label className={lbl}>Аввалин (%)</label><input type="number" className={inp} value={form.down} onChange={e=>ff("down")(+e.target.value)}/></div>
+            <div>
+              <label className={lbl}>Пешпардохт</label>
+              <div className="flex gap-1">
+                <input type="number" className={inp+" flex-1"} 
+                  value={form.downMode==="sum" ? form.downSum : form.down}
+                  onChange={e=>{
+                    if(form.downMode==="sum"){
+                      const s=+e.target.value;
+                      ff("downSum")(s);
+                      ff("down")(totalDisp>0?Math.round(s/totalDisp*100):30);
+                    } else {
+                      ff("down")(+e.target.value);
+                      ff("downSum")(Math.round(totalDisp*(+e.target.value)/100));
+                    }
+                  }}/>
+                <button type="button" onClick={()=>ff("downMode")(form.downMode==="sum"?"pct":"sum")}
+                  className="px-2 py-1 bg-gray-100 rounded-lg text-[10px] font-medium whitespace-nowrap hover:bg-gray-200">
+                  {form.downMode==="sum"?"TJS →%":"% →TJS"}
+                </button>
+              </div>
+              <div className="text-[10px] text-gray-400 mt-0.5">
+                {form.downMode==="sum"
+                  ? `${form.downSum>0?form.down:0}% · боқӣ: ${(totalDisp-form.downSum).toLocaleString()} ${form.currency}`
+                  : `${downSum.toLocaleString()} ${form.currency} · боқӣ: ${(totalDisp-downSum).toLocaleString()}`
+                }
+              </div>
+            </div>
             <div><label className={lbl}>Мӯҳлат (моҳ)</label><input type="number" className={inp} value={form.months} onChange={e=>ff("months")(+e.target.value)}/></div>
           </div>
         )}
@@ -793,8 +820,8 @@ function ContractView({contract,apt,store}:any) {
           ["Асъор",       contract.currencyCode],
           ["Нарх умумӣ",  `${contract.totalDisplay.toLocaleString()} ${contract.currencyCode}`],
           ["Пардохт",     payTypeLabel[contract.paymentType]??contract.paymentType],
-          contract.paymentType==="install"&&["Аввалин (%)",`${contract.downPaymentPct}%`],
-          contract.paymentType==="install"&&["Мӯҳлат",`${contract.installmentMonths} моҳ`],
+          contract.paymentType==="install"&&["Пешпардохт",`${downSum.toLocaleString()} ${contract.currencyCode||"TJS"} (${contract.downPaymentPct}%)`],
+          contract.paymentType==="install"&&["Мӯҳлат",`${contract.installmentMonths} моҳ · ${monthly.toLocaleString()} ${contract.currencyCode||"TJS"}/моҳ`],
         ].filter(Boolean).map(([k,v]:any)=>(
           <div key={k} className="flex justify-between gap-4 py-1.5 border-b border-gray-50 last:border-0">
             <span className="text-[12px] text-gray-400">{k}</span>
@@ -983,7 +1010,8 @@ function NewPaymentForm({apt,pays,total,usdRate,addPayment,userName,onReceiptRea
   const submit=()=>{
     if(!sumOrig)return;
     const ds=new Date(form.date).toLocaleDateString("ru",{day:"numeric",month:"short",year:"numeric"});
-    const pay=addPayment({aptId:apt.id,label:form.label,date:ds,sumTJS,sumOrig,currency:form.currency,rate:form.currency==="TJS"?1:rate,method:form.method,createdBy:userName});
+    const barterNote = form.method==="Бартер"&&(form as any).barterDesc ? ` (${(form as any).barterDesc})` : "";
+    const pay=addPayment({aptId:apt.id,label:form.label+barterNote,date:ds,sumTJS,sumOrig,currency:form.currency,rate:form.currency==="TJS"?1:rate,method:form.method,createdBy:userName});
     onReceiptReady(pay.id);
   };
   const inp="flex-1 px-2.5 py-2 border border-gray-100 rounded-xl text-[12px] bg-white";
@@ -1002,10 +1030,20 @@ function NewPaymentForm({apt,pays,total,usdRate,addPayment,userName,onReceiptRea
       </div>
       <div className="flex gap-2 mb-2">
         <select className={inp} value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
-          <option>Ғайринақдӣ</option><option>Нақдӣ</option>
+          <option value="Ғайринақдӣ">🏦 Ғайринақдӣ</option>
+          <option value="Нақдӣ">💵 Нақдӣ</option>
+          <option value="Бартер">🔄 Бартер</option>
+          <option value="Ипотека">🏛 Ипотека</option>
         </select>
         {form.currency!=="TJS"&&<input type="number" step="0.01" className={inp} placeholder="Курс" value={form.rate} onChange={e=>setForm(f=>({...f,rate:e.target.value}))}/>}
       </div>
+      {form.method==="Бартер"&&(
+        <div className="flex gap-2 mb-2">
+          <input className={inp+" flex-1"} value={form.barterDesc||""} 
+            onChange={e=>setForm((f:any)=>({...f,barterDesc:e.target.value}))}
+            placeholder="Тавсифи бартер (Мошин, Замин, Молу мулк...)"/>
+        </div>
+      )}
       {form.currency!=="TJS"&&sumOrig>0&&(
         <div className="bg-blue-50 text-blue-700 text-[11px] rounded-lg px-3 py-2 mb-2">
           {sumOrig.toLocaleString()} {form.currency} × {rate} = {sumTJS.toLocaleString()} TJS
