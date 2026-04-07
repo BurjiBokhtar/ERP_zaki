@@ -277,7 +277,7 @@ export default function OmorPage() {
   ].slice(0,4);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 py-5">
 

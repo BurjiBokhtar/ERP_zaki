@@ -40,28 +40,29 @@ export default function ProductionPage() {
 
   // Export to Excel-like CSV
   const exportCSV = () => {
-    const rows = [
-      ["Дархост №","Сана","Навъ","Ҳаҷм (м³)","Нарх/м³","Маблағ","Гиранда","Ронанда","Рейслар","Ҳолат"],
-    ];
-    batches.forEach(b=>{
+    const rows: (string|number)[][] = batches.map(b=>{
       const trips = b.trips??[];
-      rows.push([
-        b.batchNumber, b.date, b.productType, b.volumeM3, b.pricePerM3,
-        (b.volumeM3*b.pricePerM3).toLocaleString("ru"),
+      const amount = b.volumeM3 * b.pricePerM3;
+      return [
+        b.batchNumber, b.date, b.productType,
+        b.volumeM3, b.pricePerM3, amount,
         b.destination??"—", b.driverName??"—",
         trips.length, b.status,
-      ].map(String));
+      ];
     });
-    const csv="\uFEFF"+rows.map(r=>r.join("\t")).join("\n");
-    const url=URL.createObjectURL(new Blob([csv],{type:"text/tab-separated-values;charset=utf-8"}));
-    const el=document.createElement("a");el.href=url;el.download="istehsolot.xls";el.click();
+    exportToExcel({
+      sheetName:"Истеҳсолот",
+      headers:["Дархост №","Сана","Навъ","Ҳаҷм м³","Нарх/м³","Маблағ TJS","Гиранда","Ронанда","Рейслар","Ҳолат"],
+      rows,
+      colWidths:[12,12,10,10,10,14,20,18,8,12]
+    }, "istehsolot.xlsx");
   };
 
   const stLbl:Record<string,string>={planned:"Нақша",in_progress:"Дар иҷро",done:"Тайёр",shipped:"Фиристода шуд",partial:"Қисман фиристода"};
   const stCls:Record<string,string>={planned:"bg-blue-50 text-blue-700",in_progress:"bg-amber-50 text-amber-700",done:"bg-green-50 text-green-700",shipped:"bg-gray-100 text-gray-500",partial:"bg-orange-50 text-orange-700"};
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         {/* Header */}

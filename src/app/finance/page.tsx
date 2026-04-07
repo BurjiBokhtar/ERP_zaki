@@ -87,7 +87,7 @@ export default function FinancePage() {
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
 
-  // visibleFinanceTx MUST be before return null (used in useMemo below)
+  // visibleFinanceTx MUST be before return null
   const visibleFinanceTx2 = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
     ? financeTx.filter((t:any) => !t.projectId || finAllowedPids.includes(t.projectId))
     : financeTx;
@@ -147,7 +147,7 @@ export default function FinancePage() {
   const removeObj=(name:string)=>{ const u=customObjs.filter(o=>o!==name); setCustomObjs(u); saveObjs(u); };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
@@ -294,7 +294,27 @@ ${filtered.map((t:any)=>{
           <span className="text-[11px] text-green-600 font-semibold">+{totalIn.toLocaleString()}</span>
           <span className="text-[11px] text-red-500 font-semibold">-{totalOut.toLocaleString()}</span>
           <button onClick={printLedger} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">🖨</button>
-          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??'',p?.name??'',t.type==="income"?t.amountTJS:-t.amountTJS,t.createdBy??''];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
+          <button onClick={()=>exportToExcel({
+  sheetName:"Молия",
+  headers:["Сана","Навъ","Категория","Номгӯй/Тавсиф","Объект","Воҳид","Миқдор","Нарх","Маблағ TJS","Корманд"],
+  colWidths:[12,10,15,30,20,8,8,12,14,18],
+  rows:filtered.map((t:any)=>{
+    const p=projects.find((x:any)=>x.id===t.projectId);
+    const cat=ALL_CATS[t.category];
+    return[
+      t.date,
+      t.type==="income"?"Даромад":"Харҷ",
+      cat?.label??t.category,
+      t.description??"",
+      p?.name??"Умумӣ",
+      t.unit??"",
+      t.qty??0,
+      t.price??0,
+      t.type==="income"?t.amountTJS:-t.amountTJS,
+      t.createdBy??""
+    ];
+  })
+},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊 Excel</button>
         </div>
       </div>
 

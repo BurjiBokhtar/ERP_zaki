@@ -69,6 +69,7 @@ export default function AdminPage() {
     if(!isConfigured||!supabase){setDbStatus("error");setDbMsg("Supabase калидҳо насб нашудаанд");return;}
     (async()=>{
       try {
+        if(!supabase){setDbStatus("error");setDbMsg("Supabase калидҳо насб нашудаанд");return;}
         const tables=["projects","apartments","payments","stock","finance_tx","app_users"];
         const stats:Record<string,number>={};
         for(const t of tables){
@@ -83,13 +84,13 @@ export default function AdminPage() {
 
   if(!mounted)return null;
   const isAdmin=hasAccess("users","admin")||currentUser?.role==="admin";
-  if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0"><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
+  if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5] "><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
 
   const saveSettings=()=>{saveRates(rates.usd,rates.rub);setInitialBalance(balance.cash,balance.card);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   const inp2="w-full px-3 py-2 border border-gray-200 rounded-xl text-[13px]";
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 py-5">
         <div className="flex items-center justify-between mb-5">

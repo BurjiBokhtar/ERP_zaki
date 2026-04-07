@@ -66,7 +66,7 @@ export default function WarehousePage() {
   })).filter(g=>g.items.length>0);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar/>
       <div className="max-w-6xl mx-auto px-4 py-5">
 
@@ -77,7 +77,12 @@ export default function WarehousePage() {
             <p className="text-[12px] text-gray-400 mt-0.5">{stock.length} намуди мол · Умумии арзиш: {fmtM(totalValue)}</p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <button onClick={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Ягон","Захира","Ниёзи мин","Нарх/ягон","Арзиш (TJS)","Навсозӣ"],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated])},"anbor.xlsx")}
+            <button onClick={()=>exportToExcel({
+  sheetName:"Анбор",
+  headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],
+  colWidths:[25,15,8,10,10,12,14,14],
+  rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])
+},"anbor.xlsx")}
               className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 bg-white">📊 Excel</button>
             {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Моли нав</button>}
           </div>
@@ -190,7 +195,24 @@ export default function WarehousePage() {
           <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
               <span className="text-[13px] font-semibold">Таърихи амалиётҳо ({stockMovements.length})</span>
-              <button onClick={()=>exportToExcel({sheetName:"Таърих",headers:["Сана","Мол","Намуд","Миқдор","Ягон","Расид","Сабаб","Кӣ"],rows:stockMovements.slice(0,500).map(m=>{const item=stock.find(s=>s.id===m.itemId);return[m.date,item?.name??"—",m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",m.qty,item?.unit??"—",m.receiptNumber??"—",m.reason,m.createdBy];})},"anbor-tarix.xlsx")}
+              <button onClick={()=>exportToExcel({
+  sheetName:"Таърихи ҳаракат",
+  headers:["Сана","Мол","Намуд","Миқдор","Воҳид","Рақами расид","Сабаб","Корманд"],
+  colWidths:[12,25,12,10,8,14,25,18],
+  rows:stockMovements.slice(0,500).map(m=>{
+    const item=stock.find(s=>s.id===m.itemId);
+    return[
+      m.date,
+      item?.name??"—",
+      m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",
+      m.qty,
+      item?.unit??"—",
+      m.receiptNumber??"—",
+      m.reason,
+      m.createdBy
+    ];
+  })
+},"anbor-tarix.xlsx")}
                 className="text-[11px] px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50">📊 Excel</button>
             </div>
             <table className="w-full text-[12px]">

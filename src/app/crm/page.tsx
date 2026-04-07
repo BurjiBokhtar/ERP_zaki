@@ -172,7 +172,7 @@ export default function CrmPage() {
     }, 0);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -1107,16 +1107,21 @@ function ClientsPanel({apts,payments,store}:any) {
   const clients=apts.filter((a:any)=>a.client&&a.client.toLowerCase().includes(search.toLowerCase()));
 
   const exportCSV=()=>{
-    const rows=[["Ном","Телефон","Кв №","Майдон","Ошёна","Ҳолат","Умумии нарх TJS","Пардохта TJS","Қисмпардохт TJS"]];
-    clients.forEach((a:any)=>{
+    const rows: (string|number)[][] = clients.map((a:any)=>{
       const t=aptTotalPrice(a.area,a.pricePerSqm);
       const p=(payments[a.id]??[]).reduce((s:number,py:any)=>s+py.sumTJS,0);
-      rows.push([a.client,a.clientPhone??"",a.number,a.area+"м²",a.floor+"-ошёна",STATUS_TJ[a.status],t,p,Math.max(0,t-p)].map(String));
+      return [
+        a.client??"-", a.clientPhone??"", a.number,
+        a.area, a.floor, STATUS_TJ[a.status],
+        t, p, Math.max(0,t-p)
+      ];
     });
-    const tsv = "\uFEFF" + rows.map(r => r.map((v:any) => String(v??'').replace(/\t/g,' ')).join("\t")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([tsv], {type:"application/vnd.ms-excel;charset=utf-8"}));
-    const el = document.createElement("a"); el.href=url; el.download="mijozbon.xlsx"; el.click();
-    URL.revokeObjectURL(url);
+    exportToExcel({
+      sheetName:"Мизоҷон",
+      headers:["Ном","Телефон","Кв №","Майдон м²","Ошёна","Ҳолат","Нарх умумӣ TJS","Пардохта TJS","Қисмпардохт TJS"],
+      rows,
+      colWidths:[25,15,8,10,8,12,18,18,18]
+    }, "mijozbon.xlsx");
   };
 
   const totalPaid=clients.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>s+(payments[a.id]??[]).reduce((x:number,p:any)=>x+p.sumTJS,0),0);

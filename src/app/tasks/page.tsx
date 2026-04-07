@@ -29,7 +29,7 @@ export default function TasksPage() {
   const overdue = tasks.filter(t => t.status !== "done" && new Date(t.dueDate) < new Date()).length;
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
+    <div className="min-h-screen bg-[#f7f7f5] ">
       <Navbar />
       <div className="max-w-5xl mx-auto px-6 py-6">
         <div className="flex items-center justify-between mb-5">

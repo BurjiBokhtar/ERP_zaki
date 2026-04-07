@@ -234,7 +234,7 @@ export default function Navbar() {
       </nav>
 
       {/* Mobile bottom tab bar (quick access) */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-100 print:hidden safe-area-bottom">
+      <div className="sm:hidden sticky bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-100 print:hidden safe-area-bottom">
         <div className="flex">
           {visibleLinks.slice(0, 5).map(l => {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
@@ -256,8 +256,6 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile bottom padding spacer */}
-      <div className="sm:hidden h-16 print:hidden" />
     </>
   );
 }

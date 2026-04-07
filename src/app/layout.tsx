@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="tg">
-      <body className="antialiased" style={{maxWidth:"1600px",margin:"0 auto"}}>
+      <body className="antialiased">
+        <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
         <DBProvider>
           <AuthGuard>
             {children}
