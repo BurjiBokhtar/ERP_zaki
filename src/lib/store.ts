@@ -23,8 +23,13 @@ import { dbUpsert, dbInsert, dbDelete, dbGetAll, dbSubscribe, isConfigured } fro
 // ─────────────────────────────────────────────────────────────
 function buildApts(p: Project): Apartment[] {
   if (!p.aptLayout || p.aptLayout.length === 0) return [];
-  let num = 1; // Start from 1, not 100+
-  return p.aptLayout.map(cell => ({
+  // Sort: block → floor (ascending = bottom first) → section
+  // This ensures apt 1 is always on the ground floor
+  const sorted = [...p.aptLayout].sort((a,b) =>
+    (a.block??1)-(b.block??1) || a.floor-b.floor || (a.section??1)-(b.section??1)
+  );
+  let num = 1;
+  return sorted.map(cell => ({
     id: `${p.id}-${cell.floor}-${cell.block}-${cell.section}`,
     projectId: p.id, number: num++,
     floor: cell.floor, section: cell.section, block: cell.block,
@@ -593,6 +598,15 @@ export const useStore = create<ErpStore>()(
             }
             if (!aptsByProject[a.projectId]) aptsByProject[a.projectId] = [];
             aptsByProject[a.projectId].push(a);
+          });
+
+          // Renumber apartments: sort by block→floor(asc)→section so apt 1 = ground floor
+          Object.keys(aptsByProject).forEach(pid => {
+            const sorted = aptsByProject[+pid].sort((a:any,b:any) =>
+              (a.block??1)-(b.block??1) || a.floor-b.floor || (a.section??1)-(b.section??1)
+            );
+            sorted.forEach((a:any, i:number) => { a.number = i + 1; });
+            aptsByProject[+pid] = sorted;
           });
 
           const paymentsMap: Record<string,Payment[]> = {};

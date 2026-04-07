@@ -22,8 +22,16 @@ export default function ProductionPage() {
     setMounted(true);
   },[]);
   const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe, addStockIn, suppliers } = useStore();
-  const { currentUser } = useAuthStore();
+  const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
   if(!mounted) return null;
+  if (!isLoggedIn) { return null; }
+  if (!hasAccess("production","view")) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
+      <div className="text-4xl">🔒</div>
+      <div className="text-[15px] font-semibold">Дастрасӣ маҳдуд</div>
+      <div className="text-[12px] text-gray-400">Истеҳсолот — дастрасӣ нест</div>
+    </div>
+  );
 
   const totalM3  = batches.reduce((a,b)=>a+b.volumeM3,0);
   const shipped  = batches.filter(b=>b.status==="shipped").reduce((a,b)=>a+b.volumeM3,0);
@@ -53,7 +61,7 @@ export default function ProductionPage() {
   const stCls:Record<string,string>={planned:"bg-blue-50 text-blue-700",in_progress:"bg-amber-50 text-amber-700",done:"bg-green-50 text-green-700",shipped:"bg-gray-100 text-gray-500",partial:"bg-orange-50 text-orange-700"};
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         {/* Header */}

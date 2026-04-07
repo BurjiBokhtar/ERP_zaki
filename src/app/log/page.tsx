@@ -12,7 +12,16 @@ export default function LogPage() {
   useEffect(() => { useStore.persist.rehydrate();
     setMounted(true); }, []);
   const { logs, projects } = useStore();
+  const { hasAccess , isLoggedIn } = useAuthStore();
   if (!mounted) return null;
+  if (!isLoggedIn) { return null; }
+  if (!hasAccess("log","view")) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
+      <div className="text-4xl">🔒</div>
+      <div className="text-[15px] font-semibold">Дастрасӣ маҳдуд</div>
+      <div className="text-[12px] text-gray-400">Журнал — дастрасӣ нест</div>
+    </div>
+  );
 
   const filtered = logs.filter(l => {
     const matchSearch = !search || l.action.toLowerCase().includes(search.toLowerCase()) || l.detail.toLowerCase().includes(search.toLowerCase()) || l.userName.toLowerCase().includes(search.toLowerCase());
@@ -24,7 +33,7 @@ export default function LogPage() {
   const modLabels: Record<string, string> = { all:"Ҳама", crm:"Фурӯш", production:"Истеҳсол", warehouse:"Склад", finance:"Молия", tasks:"Вазифаҳо", users:"Корбарон", auth:"Вуруд" };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar />
       <div className="max-w-5xl mx-auto px-6 py-6">
         <div className="mb-5">

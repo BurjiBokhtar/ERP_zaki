@@ -42,8 +42,9 @@ export default function WarehousePage() {
   const { stock, stockMovements, suppliers, projects,
           addStockIn, addStockOut, addStockItem, updateStockItem, deleteStockItem,
           addSupplier, updateSupplier, deleteSupplier } = useStore();
-  const { currentUser, hasAccess } = useAuthStore();
+  const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
   if (!mounted) return null;
+  if (!isLoggedIn) { return null; }
 
   const canEdit = hasAccess("warehouse","edit");
   const isAdmin = hasAccess("warehouse","admin");
@@ -65,7 +66,7 @@ export default function WarehousePage() {
   })).filter(g=>g.items.length>0);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar/>
       <div className="max-w-6xl mx-auto px-4 py-5">
 

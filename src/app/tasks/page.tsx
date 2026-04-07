@@ -22,13 +22,14 @@ export default function TasksPage() {
   }, []);
   const { tasks, addTask, updateTaskStatus, projects } = useStore();
   const { users: authUsers } = useAuthStore();
-  const { currentUser, hasAccess } = useAuthStore();
+  const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
   if (!mounted) return null;
+  if (!isLoggedIn) { return null; }
   const filtered = tasks.filter(t => filter === "all" ? true : t.status === filter);
   const overdue = tasks.filter(t => t.status !== "done" && new Date(t.dueDate) < new Date()).length;
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar />
       <div className="max-w-5xl mx-auto px-6 py-6">
         <div className="flex items-center justify-between mb-5">

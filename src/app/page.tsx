@@ -238,11 +238,23 @@ export default function OmorPage() {
   if (!mounted) return null;
   if (!isLoggedIn || !currentUser) return null;
 
+  // Omor requires explicit access - admin must grant "crm" view or higher
+  // Admin always has access; others need at least "view" on crm module
+  if (!hasAccess("crm","view")) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
+      <div className="text-4xl">🔒</div>
+      <div className="text-[16px] font-semibold">Дастрасӣ маҳдуд</div>
+      <div className="text-[13px] text-gray-500 text-center max-w-xs">
+        Барои дидани Омор администратор бояд ба шумо иҷозат диҳад.
+      </div>
+    </div>
+  );
+
   // Show loading while DB loads
   if (_loading) return (
     <div className="min-h-screen bg-[#f7f7f5] flex items-center justify-center">
       <div className="text-center">
-        <div className="w-12 h-12 border-3 border-[#1a1a1a] border-t-transparent rounded-full animate-spin mx-auto mb-3"/>
+        <div className="w-12 h-12 border-4 border-[#1a1a1a] border-t-transparent rounded-full animate-spin mx-auto mb-3"/>
         <div className="text-[13px] text-gray-500">Маълумот бор мешавад...</div>
       </div>
     </div>
@@ -265,7 +277,7 @@ export default function OmorPage() {
   ].slice(0,4);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 py-5">
 
@@ -384,9 +396,11 @@ export default function OmorPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 mb-3">
               {[
+                ...(hasAccess("finance","view")?[
                 {l:"Даромад", v:fmtM(totalIncome),             c:"text-green-600"},
                 {l:"Харҷ",   v:fmtM(totalExpense),            c:"text-red-500"},
                 {l:"Фоида",  v:fmtM(totalIncome-totalExpense), c:(totalIncome-totalExpense)>=0?"text-blue-600":"text-red-600"},
+                ]:[]),
               ].map(k=>(
                 <div key={k.l} className="bg-gray-50 rounded-lg px-2 py-1.5 text-center">
                   <div className="text-[9px] text-gray-400">{k.l}</div>

@@ -57,9 +57,9 @@ export default function AdminPage() {
   const [balance,    setBalance]   = useState({ cash:0, card:0 });
   const [saved,      setSaved]     = useState(false);
 
-  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); },[]);
+  useEffect(()=>{ setMounted(true); useAuthStore.persist.rehydrate(); useStore.persist.rehydrate(); },[]);
 
-  const { users, currentUser, hasAccess, deleteUser } = useAuthStore();
+  const { users, currentUser, hasAccess, deleteUser , isLoggedIn } = useAuthStore();
   const { projects, usdRate, rubRate, initialBalance, setRates:saveRates, setInitialBalance } = useStore();
 
   useEffect(()=>{ if(!mounted)return; setRates({usd:usdRate,rub:rubRate}); setBalance({cash:initialBalance?.cash??0,card:initialBalance?.card??0}); },[mounted]);
@@ -83,13 +83,13 @@ export default function AdminPage() {
 
   if(!mounted)return null;
   const isAdmin=hasAccess("users","admin")||currentUser?.role==="admin";
-  if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5]"><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
+  if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0"><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
 
   const saveSettings=()=>{saveRates(rates.usd,rates.rub);setInitialBalance(balance.cash,balance.card);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   const inp2="w-full px-3 py-2 border border-gray-200 rounded-xl text-[13px]";
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 py-5">
         <div className="flex items-center justify-between mb-5">

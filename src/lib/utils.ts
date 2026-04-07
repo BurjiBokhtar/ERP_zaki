@@ -1,3 +1,4 @@
+import React from "react";
 import type { Currency } from "@/types";
 
 export function numToWords(n: number): string {

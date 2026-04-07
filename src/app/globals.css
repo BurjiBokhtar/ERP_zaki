@@ -144,3 +144,21 @@ input[type="number"] { -moz-appearance: textfield; }
 body { margin: 0 auto; }
 .min-h-screen { display: flex; flex-direction: column; align-items: center; }
 .min-h-screen > * { width: 100%; }
+
+/* Mobile safe area */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Scrollbar hide */
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Mobile table scroll */
+@media (max-width: 640px) {
+  .max-w-5xl, .max-w-6xl, .max-w-7xl {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  table { font-size: 11px; }
+}

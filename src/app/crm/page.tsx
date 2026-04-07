@@ -145,7 +145,7 @@ export default function CrmPage() {
 
   const store = useStore();
   const { projects, getApts, payments } = store;
-  const { currentUser: authUser, hasAccess } = useAuthStore();
+  const { currentUser: authUser, hasAccess , isLoggedIn } = useAuthStore();
   const canEdit = hasAccess("crm", "edit");
 
   // Show only allowed projects
@@ -157,6 +157,7 @@ export default function CrmPage() {
   const proj = projects.find(p => p.id === selProj);
   const apts = getApts(selProj);
   if (!mounted) return null;
+  if (!isLoggedIn) { return null; }
 
   const sold  = apts.filter(a => a.status === "sold").length;
   const res   = apts.filter(a => a.status === "res").length;
@@ -171,7 +172,7 @@ export default function CrmPage() {
     }, 0);
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -303,7 +304,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
       </div>
 
       {/* Chess grid */}
-      <div className="bg-white border border-gray-100 rounded-2xl p-4 overflow-x-auto">
+      <div className="bg-white border border-gray-100 rounded-2xl p-2 sm:p-4 overflow-x-auto -mx-2 sm:mx-0 rounded-none sm:rounded-2xl">
         <div className="flex gap-[3px] ml-6 mb-1">
           {Array.from({length:proj.sections},(_,i)=><div key={i} className="w-[46px] text-[9px] text-gray-400 text-center">Б{i+1}</div>)}
         </div>

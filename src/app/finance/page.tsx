@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
@@ -87,6 +87,11 @@ export default function FinancePage() {
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
 
+  // visibleFinanceTx MUST be before return null (used in useMemo below)
+  const visibleFinanceTx2 = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
+    ? financeTx.filter((t:any) => !t.projectId || finAllowedPids.includes(t.projectId))
+    : financeTx;
+
   if(!mounted||!isLoggedIn) return null;
 
   const canEdit = hasAccess("finance","edit");
@@ -101,9 +106,7 @@ export default function FinancePage() {
   ];
 
   // Finance stats - filter by allowed projects
-  const visibleFinanceTx = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
-    ? financeTx.filter(t => !t.projectId || finAllowedPids.includes(t.projectId))
-    : financeTx;
+  const visibleFinanceTx = visibleFinanceTx2;
 
   const allIncome  = visibleFinanceTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
   const allExpense = visibleFinanceTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS,0);
@@ -144,7 +147,7 @@ export default function FinancePage() {
   const removeObj=(name:string)=>{ const u=customObjs.filter(o=>o!==name); setCustomObjs(u); saveObjs(u); };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5]">
+    <div className="min-h-screen bg-[#f7f7f5] pb-16 sm:pb-0">
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
@@ -183,7 +186,7 @@ export default function FinancePage() {
         </div>
 
         {/* ── LEDGER (main Excel-like view) ── */}
-        {tab==="ledger"&&<LedgerPanel financeTx={financeTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
+        {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
 
         {/* ── OVERVIEW ── */}
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
@@ -210,7 +213,7 @@ export default function FinancePage() {
 }
 
 // ── LEDGER PANEL (Excel-like main view) ──────────────────────
-function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAdmin,deleteTx}:any) {
+function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAdmin,deleteTx,visibleTx}:any) {
   const [dateFrom,setDateFrom]=useState("");
   const [dateTo,  setDateTo]  =useState("");
   const [fCat,    setFCat]    =useState("all");
@@ -218,7 +221,8 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
   const [fProj,   setFProj]   =useState("all");
   const [search,  setSearch]  =useState("");
 
-  const filtered = useMemo(()=>visibleFinanceTx.filter((t:any)=>{
+  const txToFilter = visibleTx || financeTx;
+  const filtered = txToFilter.filter((t:any)=>{
     if(fType!=="all"&&t.type!==fType)return false;
     if(fCat!=="all"&&t.category!==fCat)return false;
     if(fProj!=="all"&&String(t.projectId)!==fProj)return false;
@@ -226,7 +230,7 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
     if(dateTo&&t.date>dateTo)return false;
     if(search&&!t.description?.toLowerCase().includes(search.toLowerCase()))return false;
     return true;
-  }),[financeTx,fType,fCat,fProj,dateFrom,dateTo,search]);
+  });
 
   const totalIn  = filtered.filter((t:any)=>t.type==="income").reduce((s:number,t:any)=>s+t.amountTJS,0);
   const totalOut = filtered.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0);

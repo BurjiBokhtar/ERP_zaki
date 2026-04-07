@@ -23,8 +23,16 @@ export default function SmsPage() {
   const { projects, getApts, payments, contracts = {} } = useStore();
   const { messages, templates, apiKey, senderName, isConfigured,
           setApiConfig, sendSms, updateTemplate, saveTemplate } = useSmsStore();
-  const { currentUser } = useAuthStore();
+  const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
   if (!mounted) return null;
+  if (!isLoggedIn) { return null; }
+  if (!hasAccess("sms","view")) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
+      <div className="text-4xl">🔒</div>
+      <div className="text-[15px] font-semibold">Дастрасӣ маҳдуд</div>
+      <div className="text-[12px] text-gray-400">SMS — дастрасӣ нест</div>
+    </div>
+  );
 
   // ── Build real queue from contracts + payments ──
   const today = new Date(); today.setHours(0,0,0,0);
