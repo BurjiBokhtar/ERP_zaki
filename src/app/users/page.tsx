@@ -17,15 +17,15 @@ const ROLES = [
   { key:"viewer",     label:"Назорат",         color:"bg-gray-100 text-gray-600",    desc:"Фақат хондан" },
 ];
 
-const MODULES: { key: ModuleKey; label: string }[] = [
-  { key:"crm",        label:"Фурӯши хонаҳо" },
-  { key:"production", label:"Истеҳсолот" },
-  { key:"warehouse",  label:"Анбор" },
-  { key:"finance",    label:"Молия" },
-  { key:"tasks",      label:"Вазифаҳо" },
-  { key:"sms",        label:"SMS" },
-  { key:"log",        label:"Журнал" },
-  { key:"users",      label:"Идораи система" },
+const MODULES: { key: ModuleKey; label: string; desc: string }[] = [
+  { key:"crm",        label:"Омор + Фурӯши хонаҳо", desc:"Дашборд ва шахматка" },
+  { key:"production", label:"Истеҳсолот",             desc:"Бетон, дархостҳо" },
+  { key:"warehouse",  label:"Анбор",                  desc:"Захира, воридот" },
+  { key:"finance",    label:"Молия",                  desc:"Даромад, харҷ, ҳисобот" },
+  { key:"tasks",      label:"Вазифаҳо",               desc:"Супориш, мӯҳлат" },
+  { key:"sms",        label:"SMS",                    desc:"Огоҳиномаҳо" },
+  { key:"log",        label:"Журнал",                 desc:"Таърихи тағйирот" },
+  { key:"users",      label:"Идораи система",         desc:"Корбарон, танзимот" },
 ];
 
 const ACCESS_LEVELS: AccessLevel[] = ["none","view","edit","admin"];
@@ -280,7 +280,8 @@ function AddUserModal({projects,onClose}:{projects:any[];onClose:()=>void}) {
           {step==="pages"&&(
             <div>
               <div className="bg-blue-50 rounded-xl px-3 py-2 text-[11px] text-blue-700 mb-4">
-                Нақши «{ROLES.find(r=>r.key===form.role)?.label}» насб шудааст. Дастрасиро тағйир диҳед.
+                <div className="font-semibold mb-0.5">Нақши «{ROLES.find(r=>r.key===form.role)?.label}» насб шудааст.</div>
+                <div>Омор = Фурӯши хонаҳо. Агар кормандро ба объекти мушаххас маҳдуд кунед, ӯ танҳо ҳамон объектро мебинад.</div>
               </div>
               <table className="w-full text-[12px]">
                 <thead><tr className="border-b border-gray-100">
@@ -290,7 +291,10 @@ function AddUserModal({projects,onClose}:{projects:any[];onClose:()=>void}) {
                 <tbody>
                   {MODULES.map(mod=>(
                     <tr key={mod.key} className="border-b border-gray-50">
-                      <td className="py-2.5 font-medium">{mod.label}</td>
+                      <td className="py-2.5">
+                        <div className="font-medium text-[12px]">{mod.label}</div>
+                        <div className="text-[10px] text-gray-400">{mod.desc}</div>
+                      </td>
                       {ACCESS_LEVELS.map(lvl=>(
                         <td key={lvl} className="py-2.5 text-center">
                           <input type="radio" name={`a-${mod.key}`} checked={access[mod.key]===lvl}

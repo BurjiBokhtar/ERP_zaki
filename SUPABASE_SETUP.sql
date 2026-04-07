@@ -51,7 +51,7 @@ create table if not exists stock (
 create table if not exists stock_movements (
   id text primary key,
   data jsonb not null default '{}',
-  created_at timestamptz default now()
+  updated_at timestamptz default now()
 );
 
 create table if not exists batches (
@@ -69,7 +69,7 @@ create table if not exists shipments (
 create table if not exists finance_tx (
   id text primary key,
   data jsonb not null default '{}',
-  created_at timestamptz default now()
+  updated_at timestamptz default now()
 );
 
 create table if not exists employees (

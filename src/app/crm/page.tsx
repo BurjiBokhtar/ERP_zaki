@@ -650,6 +650,10 @@ function ContractForm({apt,store,onSaved}:any) {
   const [showPriceEdit,setShowPriceEdit]=useState(false);
   const effectivePps=customPps||apt.pricePerSqm;
   const total=apt.area*effectivePps;
+  // Compute downSum and monthly from form state
+  const downSumCalc = form.downMode==="sum"
+    ? (form.downSum||0)
+    : Math.round((form.currency==="TJS"?total:Math.round(total/(form.currency==="USD"?form.usd:form.rub))) * form.down/100);
   const [form,setForm]=useState({
     name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
     currency:"TJS" as Currency,payType:"install" as any,
@@ -798,6 +802,10 @@ function ContractForm({apt,store,onSaved}:any) {
 
 /* ── Contract View (beautiful print) ── */
 function ContractView({contract,apt,store}:any) {
+  const totalDisp = contract.totalDisplay ?? contract.totalTJS ?? 0;
+  const downSum   = Math.round(totalDisp * (contract.downPaymentPct||0) / 100);
+  const monthly   = contract.installmentMonths > 0
+    ? Math.round((totalDisp - downSum) / contract.installmentMonths) : 0;
   const {projects}=useStore();
   const proj=projects.find((p:any)=>p.id===apt.projectId);
   const payTypeLabel:Record<string,string>={full:"Пурра",install:"Қисм-қисм",mortgage:"Ипотека"};
