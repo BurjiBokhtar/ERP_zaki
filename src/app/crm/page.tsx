@@ -387,7 +387,11 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
           <div className="text-[11px] text-center opacity-60">Рӯи шахматка клик кунед</div>
         </div>
       ) : (
-        <AptSidePanel apt={selApt} store={store} canEdit={canEdit} userName={userName} onClose={()=>onSelect(null)}/>
+        <AptSidePanel
+          apt={apts.find((a:any)=>a.id===selApt.id)||selApt}
+          store={store} canEdit={canEdit} userName={userName}
+          onClose={()=>onSelect(null)}
+        />
       )}
     </div>
     </div>
@@ -442,7 +446,9 @@ function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments
 function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:any;canEdit:boolean;userName:string;onClose:()=>void}) {
   const { currentUser } = useAuthStore();
   const isAdmin = currentUser?.role === "admin" || currentUser?.access?.users === "admin";
-  const initTab = apt.status==="free"?"contract":"payment";
+  // Dynamic tab - if contract exists already, show payment tab
+  const hasContract = !!store.contracts?.[apt.id];
+  const initTab = (apt.status==="free"&&!hasContract)?"contract":"payment";
   const [tab,setTab]=useState(initTab);
   const [showReceipt,setShowReceipt]=useState<number|null>(null);
   const {payments,contracts,addPayment,editPayment,deletePayment,saveContract,usdRate,updateApt,reassignOwner}=store;
@@ -456,9 +462,10 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
   const pct=Math.min(100,Math.round(paid/total*100));
   const contract=contracts[apt.id];
 
-  const tabs=apt.status==="free"
-    ?[["contract","Шартнома"]]
-    :[["payment","Пардохтҳо"],["info","Маълумот"],["history","Таърих"],["contract","Шартнома"]];
+  const aptContract = store.contracts?.[apt.id];
+  const tabs = (apt.status==="free"&&!aptContract)
+    ? [["contract","Шартнома"]]
+    : [["payment","Пардохтҳо"],["info","Маълумот"],["history","Таърих"],["contract","Шартнома"]];
 
   if(showReceipt!==null){
     const pay=pays.find((p:any)=>p.id===showReceipt);
