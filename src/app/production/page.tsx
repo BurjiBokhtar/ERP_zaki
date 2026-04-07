@@ -249,7 +249,7 @@ export default function ProductionPage() {
 
         {/* NEW ORDER */}
         {tab==="new"&&(
-          <NewOrderForm materials={materials} projects={projects} addBatch={addBatch} onSaved={()=>setTab("orders")}/>
+          <NewOrderForm materials={materials} projects={projects} addBatch={addBatch} recipes={recipes} onSaved={()=>setTab("orders")}/>
         )}
       </div>
 

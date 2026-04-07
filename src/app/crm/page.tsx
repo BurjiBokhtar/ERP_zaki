@@ -11,7 +11,11 @@ import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
 const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
-const STATUS_CLS: Record<string, string> = { free: "apt-free", res: "apt-res", sold: "apt-sold" };
+const STATUS_CLS: Record<string, string> = {
+  free: "bg-[#dcfce7] text-[#15803d] border border-[#86efac]",
+  res:  "bg-[#fef9c3] text-[#a16207] border border-[#fde047]",
+  sold: "bg-[#fee2e2] text-[#dc2626] border border-[#fca5a5]",
+};
 const STATUS_TJ:  Record<string, string> = { free: "Холӣ", res: "Брон", sold: "Фурӯхта" };
 
 function printReceiptDual(apt:any, pay:any, store:any, single=false) {
@@ -546,7 +550,7 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[15px] font-bold">Кв. {apt.number}</span>
           <span className="text-[12px] text-gray-400">{apt.area}м² · {apt.rooms||"?"}-хона · {apt.floor}-ошёна</span>
-          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold badge-${apt.status}`}>{STATUS_TJ[apt.status]}</span>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${apt.status==="free"?"bg-green-50 text-green-700":apt.status==="res"?"bg-amber-50 text-amber-700":"bg-red-50 text-red-600"}`}>{STATUS_TJ[apt.status]}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {canEdit&&apt.status!=="sold"&&(

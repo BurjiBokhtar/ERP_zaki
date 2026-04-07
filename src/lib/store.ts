@@ -301,7 +301,7 @@ export const useStore = create<ErpStore>()(
         const apts=(Object.values(get().aptsByProject).flat() as any[]);
         const apt=apts.find((a:any)=>a.id===pay.aptId);
         const barterTag = pay.method==="Бартер" ? " [Бартер]" : "";
-        get().addTx({ date:today(),type:"income",category:"sales",amount:pay.sumTJS,currency:"TJS",amountTJS:pay.sumTJS,description:`${apt?.client??""} · кв.${apt?.number}${barterTag}`,projectId:apt?.projectId,createdBy:pay.createdBy,method:pay.method });
+        get().addTx({ date:today(),type:"income",category:"sales",amount:pay.sumTJS,currency:"TJS",amountTJS:pay.sumTJS,description:`Кв.${apt?.number??""} · ${apt?.client||"Харидор"}${barterTag}`,projectId:apt?.projectId,createdBy:pay.createdBy,method:pay.method });
         return newPay;
       },
 
