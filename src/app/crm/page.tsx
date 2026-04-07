@@ -500,6 +500,41 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
           </button>
         </div>
       )}
+      {isAdmin&&apt.status!=="sold"&&apt.client&&(
+        <div className="px-4 pt-3 pb-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div className="text-[11px] text-amber-700 font-semibold mb-1">⚠️ Маълумоти мизоҷ боқӣ мондааст</div>
+            <div className="text-[10px] text-amber-600 mb-2">{apt.client} · {apt.clientPhone||"—"}</div>
+            <div className="flex gap-2">
+              <button onClick={()=>{
+                if(window.confirm(`Ҳамаи маълумоти «${apt.client}» ва пардохтҳои ӯро ҳазф кунам?
+
+Ин амалро бекор кардан мумкин нест!`)){
+                  // Delete all payments for this apt
+                  const aptPays = pays ?? [];
+                  aptPays.forEach((p:any) => deletePayment(apt.id, p.id));
+                  // Clear client data and reset status
+                  updateApt(apt.id,{
+                    status:"free",
+                    client:undefined,
+                    clientPhone:undefined,
+                    clientPassport:undefined,
+                    clientAddress:undefined,
+                    contractId:undefined,
+                    contractDate:undefined,
+                  });
+                }
+              }} className="flex-1 py-1.5 bg-red-500 text-white rounded-lg text-[11px] font-semibold hover:bg-red-600">
+                🗑 Ҳамаро ҳазф кунед
+              </button>
+              <button onClick={()=>updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,clientPassport:undefined,clientAddress:undefined,contractId:undefined,contractDate:undefined})}
+                className="flex-1 py-1.5 bg-amber-100 text-amber-800 rounded-lg text-[11px] font-medium hover:bg-amber-200">
+                Танҳо маълумот (пардохт нигоҳ дор)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[15px] font-bold">Кв. {apt.number}</span>
