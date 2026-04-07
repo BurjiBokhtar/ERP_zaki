@@ -303,29 +303,35 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
         ))}
       </div>
 
-      {/* Chess grid */}
-      <div className="bg-white border border-gray-100 rounded-2xl p-2 sm:p-4 overflow-x-auto -mx-2 sm:mx-0 rounded-none sm:rounded-2xl">
-        <div className="flex gap-[3px] ml-6 mb-1">
-          {Array.from({length:proj.sections},(_,i)=><div key={i} className="w-[46px] text-[9px] text-gray-400 text-center">Б{i+1}</div>)}
+      {/* Chess grid — Variant 2: medium comfortable cells */}
+      <div className="bg-white border border-gray-100 rounded-2xl p-3 sm:p-4 overflow-x-auto">
+        {/* Section headers */}
+        <div className="flex gap-[4px] mb-1" style={{marginLeft:28}}>
+          {Array.from({length:proj.sections},(_,i)=>(
+            <div key={i} className="w-[72px] text-[10px] text-gray-400 text-center font-medium flex-shrink-0">Б{i+1}</div>
+          ))}
         </div>
-        <div className="flex flex-col gap-[3px]">
+        {/* Rows top→bottom (highest floor first) */}
+        <div className="flex flex-col gap-[4px]">
           {Array.from({length:proj.floors},(_,fi)=>{
             const f=proj.floors-fi;
             return (
-              <div key={f} className="flex gap-[3px] items-center">
-                <div className="text-[10px] text-gray-400 w-5 text-right flex-shrink-0">{f}</div>
+              <div key={f} className="flex gap-[4px] items-center">
+                {/* Floor label */}
+                <div className="text-[10px] text-gray-500 w-[22px] text-right flex-shrink-0 font-medium">{f}</div>
                 {Array.from({length:proj.sections},(_,si)=>{
                   const apt=apts.find((a:any)=>a.floor===f&&a.section===si+1);
-                  if(!apt) return <div key={si} className="w-[46px] h-10"/>;
-                  const dim=!filters[apt.status as keyof typeof filters]?"opacity-10 pointer-events-none":"";
-                  const sel=selApt?.id===apt.id?"ring-2 ring-[#1a1a1a] ring-offset-1 z-10":"";
+                  if(!apt) return <div key={si} className="w-[72px] h-[58px] flex-shrink-0"/>;
+                  const dim=!filters[apt.status as keyof typeof filters]?"opacity-20 pointer-events-none":"";
+                  const sel=selApt?.id===apt.id?"ring-2 ring-[#1a1a1a] ring-offset-1 z-10 scale-105":"";
                   const pays=(payments[apt.id]??[]);
                   const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
                   const total=aptTotalPrice(apt.area,apt.pricePerSqm);
                   const hasDebt=apt.status==="sold"&&paid<total;
+                  const paidPct=total>0?Math.round(paid/total*100):0;
                   return (
                     <div key={si}
-                      className={`w-[52px] h-[44px] rounded-[5px] cursor-pointer flex flex-col items-center justify-center transition-all hover:scale-110 hover:z-10 relative ${STATUS_CLS[apt.status]} ${dim} ${sel}`}
+                      className={`w-[72px] h-[58px] rounded-[6px] cursor-pointer flex flex-col items-center justify-center gap-0.5 transition-all hover:scale-105 hover:z-10 relative flex-shrink-0 ${STATUS_CLS[apt.status]} ${dim} ${sel}`}
                       onClick={()=>onSelect(apt)}
                       onContextMenu={e=>{
                         e.preventDefault();
@@ -342,9 +348,22 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
                       onMouseMove={e=>setTooltip(t=>t?{...t,x:e.clientX,y:e.clientY}:null)}
                       onMouseLeave={()=>setTooltip(null)}>
-                      <span className="text-[11px] font-bold leading-none">{apt.number}</span>
-                      <span className="text-[9px] opacity-75 leading-none">{apt.area}м²</span>
-                      {hasDebt&&<div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-red-500"/>}
+                      {/* Apt number */}
+                      <span className="text-[13px] font-bold leading-none">{apt.number}</span>
+                      {/* Area */}
+                      <span className="text-[9px] opacity-80 leading-none">{apt.area}м²</span>
+                      {/* Rooms */}
+                      <span className="text-[9px] opacity-70 leading-none">{apt.rooms||"?"}-хона</span>
+                      {/* Debt indicator */}
+                      {hasDebt&&(
+                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" title={`Қисмпардохт ${paidPct}%`}/>
+                      )}
+                      {/* Paid progress bar for sold apts */}
+                      {apt.status==="sold"&&paid>0&&(
+                        <div className="absolute bottom-0 left-0 right-0 h-[3px] rounded-b-[6px] bg-black/10">
+                          <div className="h-full rounded-b-[6px] bg-current opacity-40" style={{width:`${paidPct}%`}}/>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1442,7 +1461,7 @@ function SetupPanel({store}:any) {
                   return (
                     <div key={si}
                       className={`flex-1 min-w-0 rounded cursor-pointer transition-all select-none border-2 ${isSel?"border-blue-500 shadow-sm":"border-transparent"}`}
-                      style={{background:ROOMS_COLORS[cell.rooms]||"#f0f0f0",minHeight:52}}
+                      style={{background:ROOMS_COLORS[cell.rooms]||"#f0f0f0",minHeight:58,minWidth:72}}
                       onClick={()=>toggleSel(cell._key)}>
                       <div className="flex flex-col h-full p-0.5">
                         <div className="text-center" style={{fontSize:9,fontWeight:700,color:ROOMS_TEXT[cell.rooms]}}>
