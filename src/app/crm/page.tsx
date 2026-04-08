@@ -313,7 +313,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
       <div className="bg-white border border-gray-100 rounded-2xl p-3 sm:p-4 overflow-x-auto">
         {/* Section headers */}
         <div className="flex gap-[4px] mb-1" style={{marginLeft:28}}>
-          {Array.from({length:proj.sections},(_,i)=>(
+          {Array.from({length:proj.aptLayout ? Math.max(...proj.aptLayout.map((a:any)=>a.section||1)) : proj.sections},(_,i)=>(
             <div key={i} className="w-[72px] text-[10px] text-gray-400 text-center font-medium flex-shrink-0">Б{i+1}</div>
           ))}
         </div>
@@ -325,7 +325,13 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
               <div key={f} className="flex gap-[4px] items-center">
                 {/* Floor label */}
                 <div className="text-[10px] text-gray-500 w-[22px] text-right flex-shrink-0 font-medium">{f}</div>
-                {Array.from({length:proj.sections},(_,si)=>{
+                {(()=>{
+                  // Get sections for this floor (support floor groups)
+                  const aptLayout = proj.aptLayout || [];
+                  const floorApts = aptLayout.filter((cell:any)=>cell.floor===f);
+                  const sectCount = floorApts.length > 0 ? Math.max(...floorApts.map((a:any)=>a.section)) : proj.sections;
+                  const maxSects = proj.aptLayout ? Math.max(...proj.aptLayout.map((a:any)=>a.section||1)) : proj.sections;
+                  return Array.from({length:sectCount},(_,si)=>{
                   const apt=apts.find((a:any)=>a.floor===f&&a.section===si+1);
                   if(!apt) return <div key={si} className="w-[72px] h-[58px] flex-shrink-0"/>;
                   const dim=!filters[apt.status as keyof typeof filters]?"opacity-20 pointer-events-none":"";
@@ -373,7 +379,8 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       )}
                     </div>
                   );
-                })}
+                  });
+                })()}
               </div>
             );
           })}
@@ -1330,6 +1337,8 @@ function SetupPanel({store}:any) {
     name:"",location:"Душанбе",floors:9,sections:4,blocks:1,entrances:1,
     blockNames:["Блок А"],icon:"🏢",pricePerSqm:110000,
     description:"",completionDate:"",photoFacade:null,photoFloorPlan:null,
+    useFloorGroups:false,
+    floorGroups:[{fromFloor:1,toFloor:9,sections:4}],
   });
   const [layout,setLayout]=useState<any[]>([]);
   const [selCells,setSelCells]=useState<Set<string>>(new Set());
@@ -1344,11 +1353,26 @@ function SetupPanel({store}:any) {
   const buildEmptyLayout = (f:any) => {
     const cells: any[] = [];
     const totalEntrances = (f.entrances||1) * (f.blocks||1);
-    // Start from floor 1 (bottom) so apt numbers go 1,2,3... from ground up
-    for (let b=1;b<=totalEntrances;b++)
-      for (let fl=1;fl<=f.floors;fl++)
-        for (let s=1;s<=f.sections;s++)
-          cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
+    
+    if (f.useFloorGroups && f.floorGroups?.length > 0) {
+      // Build with floor groups (different sections per floor range)
+      for (let b=1; b<=totalEntrances; b++) {
+        for (let fl=1; fl<=f.floors; fl++) {
+          // Find which group this floor belongs to
+          const group = f.floorGroups.find((g:any) => fl >= g.fromFloor && fl <= g.toFloor);
+          const sects = group ? group.sections : f.sections;
+          for (let s=1; s<=sects; s++) {
+            cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
+          }
+        }
+      }
+    } else {
+      // Standard: same sections on every floor
+      for (let b=1; b<=totalEntrances; b++)
+        for (let fl=1; fl<=f.floors; fl++)
+          for (let s=1; s<=f.sections; s++)
+            cells.push({floor:fl,section:s,block:b,rooms:2,area:60,pricePerSqm:0,_key:`${b}-${fl}-${s}`});
+    }
     return cells;
   };
 
@@ -1591,6 +1615,80 @@ function SetupPanel({store}:any) {
               <div><label className="text-[11px] text-gray-400 block mb-1">Хона/ошёна</label>
                 <input type="number" min="1" max="20" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={form.sections} onChange={e=>ff("sections")(+e.target.value)}/></div>
             </div>
+
+            {/* Floor groups toggle */}
+            <div className="flex items-center gap-2 mt-1">
+              <button type="button"
+                onClick={()=>{
+                  const next=!form.useFloorGroups;
+                  ff("useFloorGroups")(next);
+                  if(next && (!form.floorGroups||form.floorGroups.length===0)){
+                    ff("floorGroups")([{fromFloor:1,toFloor:Math.ceil(form.floors/2),sections:form.sections},{fromFloor:Math.ceil(form.floors/2)+1,toFloor:form.floors,sections:form.sections}]);
+                  }
+                }}
+                className={`relative w-8 h-4.5 rounded-full transition-colors flex-shrink-0 ${form.useFloorGroups?"bg-[#1a1a1a]":"bg-gray-200"}`}
+                style={{width:32,height:18}}>
+                <span className={`absolute top-0.5 w-3.5 h-3.5 bg-white rounded-full transition-transform ${form.useFloorGroups?"translate-x-4":"translate-x-0.5"}`} style={{width:14,height:14,top:2,left:form.useFloorGroups?16:2,position:"absolute",borderRadius:"50%",background:"white"}}/>
+              </button>
+              <span className="text-[12px] text-gray-600">Гурӯҳи ошёнаҳо (ҳар ошёна миқдори хонаи гуногун)</span>
+            </div>
+
+            {/* Floor groups editor */}
+            {form.useFloorGroups&&(
+              <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
+                <div className="text-[11px] font-semibold text-blue-800 mb-1">Гурӯҳи ошёнаҳо</div>
+                {(form.floorGroups||[]).map((g:any,i:number)=>(
+                  <div key={i} className="flex items-center gap-2 bg-white rounded-lg px-3 py-2">
+                    <span className="text-[11px] text-gray-500 w-16">Гурӯҳ {i+1}</span>
+                    <span className="text-[10px] text-gray-400">аз</span>
+                    <input type="number" min="1" max={form.floors}
+                      className="w-14 px-2 py-1 border border-gray-200 rounded-lg text-[11px] text-center"
+                      value={g.fromFloor}
+                      onChange={e=>{
+                        const gs=[...(form.floorGroups||[])];
+                        gs[i]={...gs[i],fromFloor:+e.target.value};
+                        ff("floorGroups")(gs);
+                      }}/>
+                    <span className="text-[10px] text-gray-400">то</span>
+                    <input type="number" min="1" max={form.floors}
+                      className="w-14 px-2 py-1 border border-gray-200 rounded-lg text-[11px] text-center"
+                      value={g.toFloor}
+                      onChange={e=>{
+                        const gs=[...(form.floorGroups||[])];
+                        gs[i]={...gs[i],toFloor:+e.target.value};
+                        ff("floorGroups")(gs);
+                      }}/>
+                    <span className="text-[10px] text-gray-400">хона</span>
+                    <input type="number" min="1" max="20"
+                      className="w-14 px-2 py-1 border border-gray-200 rounded-lg text-[11px] text-center"
+                      value={g.sections}
+                      onChange={e=>{
+                        const gs=[...(form.floorGroups||[])];
+                        gs[i]={...gs[i],sections:+e.target.value};
+                        ff("floorGroups")(gs);
+                      }}/>
+                    <span className="text-[10px] text-gray-400">хона/ошёна</span>
+                    {(form.floorGroups||[]).length>1&&(
+                      <button onClick={()=>{const gs=(form.floorGroups||[]).filter((_:any,j:number)=>j!==i);ff("floorGroups")(gs);}}
+                        className="text-red-400 hover:text-red-600 text-[14px] ml-auto">×</button>
+                    )}
+                  </div>
+                ))}
+                <button onClick={()=>{
+                  const gs=[...(form.floorGroups||[])];
+                  const last=gs[gs.length-1];
+                  gs.push({fromFloor:last.toFloor+1,toFloor:form.floors,sections:last.sections});
+                  ff("floorGroups")(gs);
+                }} className="text-[11px] text-blue-700 hover:underline">+ Гурӯҳи нав илова кунед</button>
+
+                {/* Preview count */}
+                <div className="text-[10px] text-blue-600 bg-blue-100 rounded-lg px-2 py-1">
+                  Ҷамъи хонаҳо: {(form.floorGroups||[]).reduce((sum:number,g:any)=>
+                    sum+(Math.max(0,g.toFloor-g.fromFloor+1)*g.sections),0
+                  )} хона
+                </div>
+              </div>
+            )}
             {(form.blocks>1||form.entrances>1)&&(
               <div className="bg-blue-50 rounded-xl px-3 py-2 text-[11px] text-blue-700">
                 💡 Умумии хонаҳо: {form.floors} × {form.blocks} блок × {form.entrances||1} подъезд × {form.sections} хона = <strong>{form.floors*(form.entrances||1)*form.sections*form.blocks} хона</strong>
