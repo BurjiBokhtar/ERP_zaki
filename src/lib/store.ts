@@ -319,9 +319,21 @@ export const useStore = create<ErpStore>()(
       // ── Contracts ─────────────────────────────────────────
       contracts: {},
       saveContract: (c) => {
+        // 1. Save contract to store
         set(s=>({ contracts:{...s.contracts,[c.aptId]:c} }));
-        get().updateApt(c.aptId,{status:"sold",client:c.clientName,clientPhone:c.clientPhone,clientPassport:c.clientPassport,contractId:c.id,contractDate:c.contractDate});
+        // 2. Update apartment status to sold + client info
+        get().updateApt(c.aptId, {
+          status: "sold",
+          client: c.clientName,
+          clientPhone: c.clientPhone,
+          clientPassport: c.clientPassport,
+          clientAddress: c.clientAddress,
+          contractId: c.id,
+          contractDate: c.contractDate,
+        });
+        // 3. Persist to Supabase
         dbUpsert("contracts", c.aptId, c);
+        console.log("✅ Contract saved, apt status→sold:", c.aptId);
       },
 
       // ── Materials ─────────────────────────────────────────

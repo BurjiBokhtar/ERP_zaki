@@ -11,11 +11,13 @@ import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
 const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
-const STATUS_CLS: Record<string, string> = {
-  free: "bg-[#dcfce7] text-[#15803d] border border-[#86efac]",
-  res:  "bg-[#fef9c3] text-[#a16207] border border-[#fde047]",
-  sold: "bg-[#fee2e2] text-[#dc2626] border border-[#fca5a5]",
+// Use inline styles - NOT className strings - so Tailwind purge cannot remove them
+const APT_STYLE: Record<string, React.CSSProperties> = {
+  free: { background:"#dcfce7", color:"#15803d", border:"1px solid #86efac" },
+  res:  { background:"#fef9c3", color:"#a16207", border:"1px solid #fde047" },
+  sold: { background:"#fee2e2", color:"#dc2626", border:"1px solid #fca5a5" },
 };
+const STATUS_CLS: Record<string, string> = { free:"", res:"", sold:"" };
 const STATUS_TJ:  Record<string, string> = { free: "Холӣ", res: "Брон", sold: "Фурӯхта" };
 
 function printReceiptDual(apt:any, pay:any, store:any, single=false) {
@@ -335,7 +337,8 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                   const paidPct=total>0?Math.round(paid/total*100):0;
                   return (
                     <div key={si}
-                      className={`w-[72px] h-[58px] rounded-[6px] cursor-pointer flex flex-col items-center justify-center gap-0.5 transition-all hover:scale-105 hover:z-10 relative flex-shrink-0 ${STATUS_CLS[apt.status]} ${dim} ${sel}`}
+                      className={`w-[72px] h-[58px] rounded-[6px] cursor-pointer flex flex-col items-center justify-center gap-0.5 transition-all hover:scale-105 hover:z-10 relative flex-shrink-0 ${dim} ${sel}`}
+                      style={APT_STYLE[apt.status]||APT_STYLE.free}
                       onClick={()=>onSelect(apt)}
                       onContextMenu={e=>{
                         e.preventDefault();

@@ -25,9 +25,6 @@ body {
 .badge-sold  { background: #fee2e2; color: #dc2626; }
 
 /* Apt chess cells */
-.apt-free { background: #dcfce7; color: #15803d; }
-.apt-res  { background: #fef9c3; color: #a16207; }
-.apt-sold { background: #fee2e2; color: #dc2626; }
 
 /* Progress */
 .prog-track { background: #f0f0ee; border-radius: 4px; overflow: hidden; }
