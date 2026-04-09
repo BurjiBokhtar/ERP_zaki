@@ -13,7 +13,7 @@ const fmt  = (n: number) => n.toLocaleString("ru") + " TJS";
 
 export default function OmorPage() {
   const router = useRouter();
-  const { projects, getApts, payments, contracts, financeTx, batches, stock, tasks, logs, _dbLoaded, _loading } = useStore();
+  const { projects, getApts, payments, contracts, financeTx, batches, stock, tasks, logs } = useStore();
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
@@ -251,14 +251,7 @@ export default function OmorPage() {
   );
 
   // Show loading while DB loads
-  if (_loading) return (
-    <div className="min-h-screen bg-[#f7f7f5] flex items-center justify-center">
-      <div className="text-center">
-        <div className="w-12 h-12 border-4 border-[#1a1a1a] border-t-transparent rounded-full animate-spin mx-auto mb-3"/>
-        <div className="text-[13px] text-gray-500">Маълумот бор мешавад...</div>
-      </div>
-    </div>
-  );
+  // No loading spinner - show data immediately, DB updates reactively
 
   const modules = [
     {key:"crm",icon:"🏢",name:"Фурӯши хонаҳо",color:"#eff6ff",stats:[`${soldApts.length} фурӯхта`,`${resApts.length} брон`,`${freeApts.length} холӣ`],href:"/crm"},

@@ -634,30 +634,9 @@ export const useStore = create<ErpStore>()(
           const stockData   = extract(stock);
           const suppData    = extract(suppliers);
 
-          // Sync: create missing financeTx for payments loaded from DB
-          const existingTxIds = new Set(extract(financeTx).map((t:any)=>t.id));
-          const allApts = Object.values(aptsByProject).flat() as any[];
-          const missingTx: any[] = [];
-          Object.entries(paymentsMap).forEach(([aptId, pays]: [string, any]) => {
-            const apt = allApts.find((a:any) => a.id === aptId);
-            if (!apt) return;
-            (pays as any[]).forEach((pay:any) => {
-              const txId = `f-pay-${aptId}-${pay.id}`;
-              if (!existingTxIds.has(txId)) {
-                const tx = {
-                  id: txId,
-                  date: (pay.date || pay.createdAt || new Date().toISOString()).slice(0,10),
-                  type: "income" as const, category: "sales",
-                  amount: pay.sumTJS, currency: "TJS", amountTJS: pay.sumTJS,
-                  description: `${apt.client||""} · кв.${apt.number}`,
-                  projectId: apt.projectId, createdBy: pay.createdBy||"", method: pay.method||"",
-                };
-                missingTx.push(tx);
-                dbUpsert("finance_tx", txId, tx).catch(()=>{});
-              }
-            });
-          });
-          const allFinanceTx = [...extract(financeTx), ...missingTx];
+          // No auto-sync needed - addPayment already creates financeTx via addTx
+          // Using stable ids prevents duplicates
+          const allFinanceTx = extract(financeTx);
 
           set({
             projects:       projectsData,
