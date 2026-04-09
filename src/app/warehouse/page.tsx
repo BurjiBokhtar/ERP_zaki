@@ -261,7 +261,7 @@ export default function WarehousePage() {
       {showIn&&<StockInModal itemId={showIn} stock={stock} suppliers={suppliers}
         onClose={()=>setShowIn(null)}
         onSubmit={(qty:number,price:number,suppId:string,note:string)=>{addStockIn(showIn,qty,price,suppId,note);setShowIn(null);}}/>}
-      {showOut&&<StockOutModal itemId={showOut} stock={stock} projects={projects.filter((p:any)=>p.status==="active")}
+      {showOut&&<StockOutModal itemId={showOut} stock={stock} projects={projects.filter((p:any)=>(!p.status||p.status==="active"))}
         onClose={()=>setShowOut(null)}
         onSubmit={(qty:number,projId:number|undefined,note:string)=>{addStockOut(showOut,qty,projId,note);setShowOut(null);}}/>}
       {showAdd&&<AddItemModal onClose={()=>setShowAdd(false)} suppliers={suppliers}

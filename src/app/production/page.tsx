@@ -429,7 +429,7 @@ function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
             {form.destinationType==="project"?(
               <select className={inp} value={form.destination} onChange={e=>ff("destination")(e.target.value)}>
                 <option value="">Интихоб кунед</option>
-                {projects.filter((p:any)=>p.status==="active").map((p:any)=>(
+                {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>(
                   <option key={p.id} value={p.name}>{p.icon} {p.name}</option>
                 ))}
               </select>

@@ -29,7 +29,7 @@ export default function OmorPage() {
 
   useEffect(() => { Chart.register(...registerables); useAuthStore.persist.rehydrate(); useStore.persist.rehydrate(); setMounted(true); }, []);
 
-  const activeProjects = mounted ? projects.filter(p => p.status === "active") : [];
+  const activeProjects = mounted ? projects.filter(p => !p.status || p.status === "active") : [];
   const allApts        = activeProjects.flatMap(p => getApts(p.id));
   const soldApts       = allApts.filter(a => a.status === "sold");
   const resApts        = allApts.filter(a => a.status === "res");

@@ -185,7 +185,7 @@ export const useStore = create<ErpStore>()(
       addProject: (p) => {
         const existingIds = get().projects.map(x=>x.id);
         const id = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
-        const newP = { ...p, id, blocks:p.blocks??1, createdAt:today() } as Project;
+        const newP = { ...p, id, blocks:p.blocks??1, status:p.status??("active" as const), createdAt:today() } as Project;
         const apts = buildApts(newP);
         // Set state first synchronously
         set(s=>({ projects:[...s.projects,newP], aptsByProject:{...s.aptsByProject,[id]:apts} }));

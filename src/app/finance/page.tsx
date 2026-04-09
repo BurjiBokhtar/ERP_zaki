@@ -101,7 +101,7 @@ export default function FinancePage() {
   const ALL_CATS = { ...BASE_CATS, ...customCats };
   // All objects (projects + custom)
   const ALL_OBJS = [
-    ...projects.filter((p:any)=>p.status==="active").map((p:any)=>({ id:String(p.id), label:p.name })),
+    ...projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>({ id:String(p.id), label:p.name })),
     ...customObjs.map(o=>({ id:o, label:o })),
   ];
 
@@ -284,7 +284,7 @@ ${filtered.map((t:any)=>{
         </select>
         <select className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={fProj} onChange={e=>setFProj(e.target.value)}>
           <option value="all">Ҳама объект</option>
-          {projects.filter((p:any)=>p.status==="active").map((p:any)=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
+          {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
         </select>
         <input type="date" className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/>
         <input type="date" className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={dateTo} onChange={e=>setDateTo(e.target.value)}/>
@@ -390,7 +390,7 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
         <table className="w-full text-[12px]">
           <thead><tr className="border-b border-gray-100">{["Объект","Даромад","Харҷ","Фоида","Маржа"].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
           <tbody>
-            {projects.filter((p:any)=>p.status==="active").map((p:any)=>{
+            {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>{
               const inc=financeTx.filter((t:any)=>t.type==="income"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
               const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
               const pr=inc-exp; const m=inc>0?Math.round(pr/inc*100):0;
@@ -641,7 +641,7 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
           <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label>
             <select className={inp} value={form.projectId} onChange={e=>setForm(f=>({...f,projectId:e.target.value}))}>
               <option value="">— умумӣ —</option>
-              {projects.filter((p:any)=>p.status==="active").map((p:any)=><option key={p.id} value={String(p.id)}>{p.icon} {p.name}</option>)}
+              {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=><option key={p.id} value={String(p.id)}>{p.icon} {p.name}</option>)}
             </select></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Рақами чек</label><input className={inp} value={form.receiptNote} onChange={e=>setForm(f=>({...f,receiptNote:e.target.value}))} placeholder="Чек №..."/></div>

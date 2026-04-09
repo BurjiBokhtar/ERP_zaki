@@ -185,8 +185,8 @@ export default function CrmPage() {
           <div>
             <h1 className="text-[18px] font-semibold">Фурӯши хонаҳо</h1>
             <p className="text-[12px] text-gray-400 mt-0.5">
-              {visibleProjects.filter((p:any) => p.status === "active").length} лоиҳа ·{" "}
-              {visibleProjects.filter((p:any) => p.status === "active").reduce((a:number, p:any) => a + getApts(p.id).length, 0)} хона
+              {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).length} лоиҳа ·{" "}
+              {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).reduce((a:number, p:any) => a + getApts(p.id).length, 0)} хона
             </p>
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function CrmPage() {
 
         {/* Project tabs */}
         <div className="flex gap-2 mb-4 flex-wrap">
-          {visibleProjects.filter((p:any) => p.status === "active").map((p:any) => {
+          {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).map((p:any) => {
             const pa = getApts(p.id);
             const pct = pa.length > 0 ? Math.round(pa.filter(a=>a.status==="sold").length / pa.length * 100) : 0;
             return (
@@ -1754,9 +1754,9 @@ function SetupPanel({store}:any) {
                 <div className="flex gap-1 flex-shrink-0 flex-wrap">
                   <button onClick={()=>setEditProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:border-gray-300">✏️</button>
                   <button onClick={()=>setManageProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">🏢 Хонаҳо</button>
-                  <button onClick={()=>p.status==="active"?archiveProject(p.id):restoreProject(p.id)}
-                    className={`text-[10px] px-2.5 py-1 rounded-lg border ${p.status==="active"?"border-gray-200 text-gray-500 hover:border-amber-200 hover:text-amber-600":"border-green-200 text-green-700"}`}>
-                    {p.status==="active"?"📦 Бойгонӣ":"✅ Барқарор"}
+                  <button onClick={()=>(!p.status||p.status==="active")?archiveProject(p.id):restoreProject(p.id)}
+                    className={`text-[10px] px-2.5 py-1 rounded-lg border ${(!p.status||p.status==="active")?"border-gray-200 text-gray-500 hover:border-amber-200 hover:text-amber-600":"border-green-200 text-green-700"}`}>
+                    {(!p.status||p.status==="active")?"📦 Бойгонӣ":"✅ Барқарор"}
                   </button>
                   <button onClick={()=>{if(window.confirm(`«${p.name}» ва ҳамаи хонаҳои он ҳазф карда мешаванд. Давом медиҳем?`))deleteProject(p.id);}}
                     className="text-[10px] px-2.5 py-1 rounded-lg border border-red-200 text-red-500 hover:bg-red-50">🗑</button>
