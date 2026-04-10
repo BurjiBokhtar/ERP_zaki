@@ -76,6 +76,17 @@ export default function WarehousePage() {
             <h1 className="text-[18px] font-semibold">📦 Анбор — Захираи молҳо</h1>
             <p className="text-[12px] text-gray-400 mt-0.5">{stock.length} намуди мол · Умумии арзиш: {fmtM(totalValue)}</p>
           </div>
+        </div>
+
+        {/* Banner: redirect purchases to Молия */}
+        <div className="mb-4 flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+          <span className="text-lg">💡</span>
+          <div className="text-[12px] text-blue-700 flex-1">
+            <strong>Воридоти нав</strong> — тавассути <strong>Молия → + Амалиёт → Харид (Анбор)</strong>.
+            Ҳолати пардохт (қарз/аванс) ва расид чоп мешавад.
+          </div>
+        </div>
+        
           <div className="flex gap-2 flex-wrap">
             <button onClick={()=>exportToExcel({
   sheetName:"Анбор",
@@ -204,7 +215,13 @@ export default function WarehousePage() {
     return[
       m.date,
       item?.name??"—",
-      m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",
+      m.type==="in"
+  ? (m.paymentStatus==="debt" ? "Воридот (қарз)" 
+    : m.paymentStatus==="advance" ? "Воридот (аванс)"
+    : "Воридот")
+  : m.type==="out"?"Хуруҷ"
+  : m.type==="production"?"Истеҳсолот"
+  : m.type==="project_send"?"Ба объект":"Дигар",
       m.qty,
       item?.unit??"—",
       m.receiptNumber??"—",
@@ -225,7 +242,7 @@ export default function WarehousePage() {
                 {stockMovements.slice(0,100).map(m=>{
                   const item=stock.find(s=>s.id===m.itemId);
                   const TYPE:Record<string,{l:string;c:string}>={
-                    in:{l:"Воридот",c:"bg-green-50 text-green-700"},
+                    in:{l:m.paymentStatus==="debt"?"Воридот 🔴":m.paymentStatus==="advance"?"Воридот ⬆️":"Воридот",c:"bg-green-50 text-green-700"},
                     out:{l:"Хуруҷ",c:"bg-red-50 text-red-600"},
                     production:{l:"Истеҳсолот",c:"bg-amber-50 text-amber-700"},
                     project_send:{l:"Ба объект",c:"bg-blue-50 text-blue-700"},
@@ -311,7 +328,7 @@ function StockCard({item,group,canEdit,isAdmin,onIn,onOut,onEdit,onDelete}:any) 
       {/* Actions */}
       {canEdit&&(
         <div className="flex gap-1 w-full">
-          <button onClick={onIn}  className="flex-1 py-1 rounded-lg text-[10px] font-semibold bg-green-50 text-green-700 hover:bg-green-100">+</button>
+          <button onClick={onIn} title="Коррексияи воридот" className="flex-1 py-1 rounded-lg text-[10px] font-semibold bg-green-50 text-green-700 hover:bg-green-100">⚙️</button>
           <button onClick={onOut} className="flex-1 py-1 rounded-lg text-[10px] font-semibold bg-red-50 text-red-600 hover:bg-red-100">−</button>
           <button onClick={onEdit} className="w-6 py-1 rounded-lg text-[10px] bg-gray-50 text-gray-500 hover:bg-gray-100">✏</button>
           {isAdmin&&<button onClick={onDelete} className="w-6 py-1 rounded-lg text-[10px] bg-gray-50 text-red-400 hover:bg-red-50">🗑</button>}
@@ -333,7 +350,11 @@ function StockInModal({itemId,stock,suppliers,onClose,onSubmit}:any) {
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <div><div className="text-[14px] font-semibold">✅ Воридот</div><div className="text-[11px] text-gray-400">{item?.icon} {item?.name}</div></div>
+          <div>
+            <div className="text-[14px] font-semibold">⚙️ Коррексияи захира</div>
+            <div className="text-[11px] text-gray-400">{item?.icon} {item?.name}</div>
+            <div className="text-[10px] text-blue-600 mt-0.5">Воридоти асосӣ — тавассути Молия → Харид</div>
+          </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
         </div>
         <div className="p-5 space-y-3">
@@ -359,7 +380,7 @@ function StockInModal({itemId,stock,suppliers,onClose,onSubmit}:any) {
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
           <button onClick={()=>{if(!qty)return;onSubmit(+qty,+price,suppId,note);}}
-            className="flex-1 py-2 bg-green-600 text-white rounded-xl text-[12px] font-semibold hover:bg-green-700">✓ Воридот + Расид</button>
+            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">✓ Коррексия сабт</button>
         </div>
       </div>
     </div>
@@ -507,10 +528,9 @@ function ReceiptModal({data,onClose}:{data:{movement:any;item:any};onClose:()=>v
   const isIn=m.type==="in"||m.type==="project_send"?false:m.type==="in";
   const dateStr=new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"});
   const print=()=>{
-    const iframe=document.createElement("iframe");
-    iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
-    document.body.appendChild(iframe);
-    const doc=iframe.contentWindow?.document;
+    const w=window.open("","_blank","width=400,height=600");
+    if(!w){alert("Браузер popups-ро блок кард. Иҷозат диҳед.");return;}
+    const doc=w.document;
     if(!doc)return;
     doc.open();
     doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -542,7 +562,7 @@ function ReceiptModal({data,onClose}:{data:{movement:any;item:any};onClose:()=>v
       </div>
     </body></html>`);
     doc.close();
-    setTimeout(()=>{iframe.contentWindow?.print();setTimeout(()=>document.body.removeChild(iframe),2000);},400);
+    setTimeout(()=>{w.print();},300);
   };
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">

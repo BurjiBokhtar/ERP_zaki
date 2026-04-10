@@ -31,7 +31,7 @@ export default function DBProvider({ children }: { children?: React.ReactNode })
     init();
 
     if (isConfigured) {
-      const tables = ["projects","apartments","payments","stock","batches","finance_tx","employees","invoices","tasks","app_users"];
+      const tables = ["projects","apartments","payments","stock","batches","finance_tx","employees","invoices","tasks","app_users","logs","stock_movements"];
       const unsubs = tables.map(t => dbSubscribe(t, () => {
         loadFromDB();
         if (t === "app_users") loadUsers();

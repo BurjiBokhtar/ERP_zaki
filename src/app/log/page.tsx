@@ -1,77 +1,165 @@
 "use client";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useAuthStore } from "@/lib/authStore";
-
 import { useStore } from "@/lib/store";
+import { exportToExcel } from "@/lib/exportExcel";
+
+const MOD_LABELS: Record<string,string> = {
+  all:"Ҳама", crm:"Фурӯш", production:"Истеҳсол",
+  warehouse:"Склад", finance:"Молия", tasks:"Вазифаҳо",
+  users:"Корбарон", auth:"Вуруд",
+};
+const MOD_COLORS: Record<string,string> = {
+  crm:"#22c55e", production:"#f59e0b", warehouse:"#3b82f6",
+  finance:"#8b5cf6", tasks:"#f97316", users:"#ec4899", auth:"#94a3b8",
+};
 
 export default function LogPage() {
-  const [search, setSearch] = useState("");
-  const [modFilter, setModFilter] = useState("all");
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { useStore.persist.rehydrate();
-    setMounted(true); }, []);
-  const { logs, projects } = useStore();
-  const { hasAccess , isLoggedIn } = useAuthStore();
-  if (!mounted) return null;
-  if (!isLoggedIn) { return null; }
-  if (!hasAccess("log","view")) return (
+  const [search,   setSearch]   = useState("");
+  const [modFilter,setModFilter]= useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo,   setDateTo]   = useState("");
+  const [mounted,  setMounted]  = useState(false);
+
+  useEffect(()=>{
+    useStore.persist.rehydrate();
+    useAuthStore.persist.rehydrate();
+    setMounted(true);
+  },[]);
+
+  const { logs } = useStore();
+  const { hasAccess, isLoggedIn } = useAuthStore();
+
+  if(!mounted||!isLoggedIn) return null;
+  if(!hasAccess("log","view")) return (
     <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
       <div className="text-4xl">🔒</div>
       <div className="text-[15px] font-semibold">Дастрасӣ маҳдуд</div>
-      <div className="text-[12px] text-gray-400">Журнал — дастрасӣ нест</div>
     </div>
   );
 
   const filtered = logs.filter(l => {
-    const matchSearch = !search || l.action.toLowerCase().includes(search.toLowerCase()) || l.detail.toLowerCase().includes(search.toLowerCase()) || l.userName.toLowerCase().includes(search.toLowerCase());
-    const matchMod = modFilter === "all" || l.module === modFilter;
-    return matchSearch && matchMod;
+    if(modFilter!=="all" && l.module!==modFilter) return false;
+    if(dateFrom && l.timestamp < dateFrom) return false;
+    if(dateTo   && l.timestamp > dateTo+"T23:59:59") return false;
+    if(search){
+      const s=search.toLowerCase();
+      return (l.action||"").toLowerCase().includes(s)||
+             (l.detail||"").toLowerCase().includes(s)||
+             (l.userName||"").toLowerCase().includes(s);
+    }
+    return true;
   });
 
-  const modules = ["all", "crm", "production", "warehouse", "finance", "tasks", "users", "auth"];
-  const modLabels: Record<string, string> = { all:"Ҳама", crm:"Фурӯш", production:"Истеҳсол", warehouse:"Склад", finance:"Молия", tasks:"Вазифаҳо", users:"Корбарон", auth:"Вуруд" };
+  const exportLogs = () => {
+    exportToExcel({
+      sheetName:"Журнал",
+      headers:["Сана","Вақт","Модул","Амалиёт","Тафсилот","Корманд"],
+      colWidths:[12,8,12,20,35,18],
+      rows: filtered.map(l=>{
+        const d = new Date(l.timestamp);
+        return[
+          d.toLocaleDateString("ru"),
+          d.toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}),
+          MOD_LABELS[l.module]??l.module,
+          l.action, l.detail||"", l.userName||"",
+        ];
+      }),
+    },"jurnal.xlsx");
+  };
 
-  return (
-    <div className="min-h-screen bg-[#f7f7f5] ">
-      <Navbar />
-      <div className="max-w-5xl mx-auto px-6 py-6">
-        <div className="mb-5">
-          <h1 className="text-[18px] font-semibold">Журнали амалиёт</h1>
-          <p className="text-[12px] text-gray-400 mt-1">Ҳамаи тағйиротҳо сабт мешаванд · {logs.length} запис</p>
+  return(
+    <div className="min-h-screen bg-[#f7f7f5]">
+      <Navbar/>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+
+        {/* Header */}
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
+          <div>
+            <h1 className="text-[18px] font-semibold">Журнали амалиёт</h1>
+            <p className="text-[12px] text-gray-400 mt-0.5">
+              {filtered.length} из {logs.length} амалиёт
+            </p>
+          </div>
+          <button onClick={exportLogs}
+            className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 flex items-center gap-2">
+            📊 Excel
+          </button>
         </div>
 
         {/* Filters */}
-        <div className="flex gap-3 mb-5">
-          <input className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white"
-            placeholder="Ҷустуҷӯ..." value={search} onChange={e => setSearch(e.target.value)} />
-          <select className="px-3 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white"
-            value={modFilter} onChange={e => setModFilter(e.target.value)}>
-            {modules.map(m => <option key={m} value={m}>{modLabels[m]}</option>)}
-          </select>
+        <div className="bg-white border border-gray-100 rounded-2xl p-4 mb-4 space-y-3">
+          <div className="flex gap-2 flex-wrap">
+            {Object.entries(MOD_LABELS).map(([k,v])=>(
+              <button key={k} onClick={()=>setModFilter(k)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-medium border transition-all ${modFilter===k?"bg-[#1a1a1a] text-white border-transparent":"bg-white border-gray-100 text-gray-500 hover:border-gray-200"}`}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <input className="flex-1 min-w-[180px] px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              placeholder="🔍 Ҷустуҷӯ..." value={search} onChange={e=>setSearch(e.target.value)}/>
+            <input type="date" className="px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={dateFrom} onChange={e=>setDateFrom(e.target.value)} title="Аз"/>
+            <input type="date" className="px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
+              value={dateTo} onChange={e=>setDateTo(e.target.value)} title="То"/>
+            {(search||dateFrom||dateTo||modFilter!=="all")&&(
+              <button onClick={()=>{setSearch("");setDateFrom("");setDateTo("");setModFilter("all");}}
+                className="px-3 py-2 border border-gray-100 rounded-xl text-[12px] text-gray-400 hover:bg-gray-50">
+                Тоза
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Log list */}
         <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-          {filtered.length === 0 && (
-            <div className="text-center text-gray-400 text-[13px] py-12">Ягон амалиёт ёфт нашуд</div>
-          )}
-          {filtered.map((l, i) => (
-            <div key={l.id} className={`flex items-start gap-4 px-5 py-3.5 ${i < filtered.length - 1 ? "border-b border-gray-50" : ""} hover:bg-gray-50 transition-colors`}>
-              <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ background: l.color }} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[12px] font-medium">{l.action}</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-400">{modLabels[l.module] ?? l.module}</span>
-                </div>
-                <div className="text-[11px] text-gray-400 mt-0.5 truncate">{l.detail}</div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 inline-block mt-1">{l.userName}</span>
-              </div>
-              <div className="text-[11px] text-gray-300 whitespace-nowrap flex-shrink-0">
-                {new Date(l.timestamp).toLocaleDateString("ru", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+          {filtered.length===0 && (
+            <div className="text-center py-16 text-gray-400">
+              <div className="text-4xl mb-3">📋</div>
+              <div className="text-[14px]">Амалиёт ёфт нашуд</div>
+              <div className="text-[12px] mt-1">
+                {logs.length===0
+                  ? "Ҳанӯз ягон амалиёт сабт нашудааст. Лоиҳа, контракт ё пардохт илова кунед."
+                  : "Филтрро тағйир диҳед"}
               </div>
             </div>
-          ))}
+          )}
+          {filtered.map((l,i)=>{
+            const color = MOD_COLORS[l.module]??"#94a3b8";
+            const d = new Date(l.timestamp);
+            const timeStr = isNaN(d.getTime()) ? l.timestamp||"" :
+              d.toLocaleDateString("ru",{day:"numeric",month:"short"}) + " " +
+              d.toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"});
+            return(
+              <div key={l.id||i}
+                className={`flex items-start gap-3 px-5 py-3 ${i<filtered.length-1?"border-b border-gray-50":""} hover:bg-gray-50 transition-colors`}>
+                {/* Color dot */}
+                <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{background:color}}/>
+                {/* Module badge */}
+                <div className="w-16 flex-shrink-0 mt-0.5">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-md font-medium"
+                    style={{background:color+"20",color}}>
+                    {MOD_LABELS[l.module]??l.module}
+                  </span>
+                </div>
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="text-[12px] font-medium">{l.action}</div>
+                  {l.detail && <div className="text-[11px] text-gray-400 mt-0.5 truncate">{l.detail}</div>}
+                  {l.userName && (
+                    <span className="text-[10px] text-gray-400 mt-0.5 inline-block">
+                      👤 {l.userName}
+                    </span>
+                  )}
+                </div>
+                {/* Time */}
+                <div className="text-[10px] text-gray-300 whitespace-nowrap flex-shrink-0 mt-0.5">{timeStr}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

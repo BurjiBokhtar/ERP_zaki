@@ -741,6 +741,7 @@ function ContractForm({apt,store,onSaved}:any) {
 
   const generate=()=>{
     if(!form.name.trim()){alert("Номи харидорро ворид кунед");return;}
+    // All other fields optional - don't block contract creation
     // Save custom price if changed
     if(customPps!==apt.pricePerSqm) updateApt(apt.id,{pricePerSqm:customPps});
     saveContract({
@@ -2152,7 +2153,16 @@ function PaymentList({pays,canEdit,isAdmin,onShowReceipt,editPayment,deletePayme
 /* ── Inline Payment Editor ── */
 function EditPaymentInline({pay,apt,editPayment}:any) {
   const [open,setOpen]=useState(false);
-  const [form,setForm]=useState({label:pay.label,date:pay.date,sumTJS:pay.sumTJS,method:pay.method});
+  // Normalize date to YYYY-MM-DD for input
+  const normalizeDate=(d:string)=>{
+    if(!d) return new Date().toISOString().slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+    // Try locale format "9 апр. 2026" or "09.04.2026"
+    const parsed = new Date(d);
+    if(!isNaN(parsed.getTime())) return parsed.toISOString().slice(0,10);
+    return new Date().toISOString().slice(0,10);
+  };
+  const [form,setForm]=useState({label:pay.label,date:normalizeDate(pay.date),sumTJS:pay.sumTJS,method:pay.method||"Ғайринақдӣ"});
   const save=()=>{ if(editPayment)editPayment(apt.id,pay.id,form); setOpen(false); };
   if(!open) return (
     <button onClick={()=>setOpen(true)} className="w-7 h-7 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center text-[11px] hover:bg-gray-200" title="Таҳрир">✏️</button>
@@ -2170,7 +2180,7 @@ function EditPaymentInline({pay,apt,editPayment}:any) {
               value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label>
             <input type="date" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
-              value={form.date.includes(".")?new Date(form.date.split(".").reverse().join("-")).toISOString().slice(0,10):form.date}
+              value={form.date}
               onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)</label>
             <input type="number" className="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]"

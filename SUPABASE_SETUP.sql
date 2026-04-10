@@ -112,6 +112,12 @@ create table if not exists settings (
   updated_at timestamptz default now()
 );
 
+create table if not exists logs (
+  id text primary key,
+  data jsonb not null default '{}',
+  updated_at timestamptz default now()
+);
+
 -- ── Fix existing tables: add missing updated_at columns ────
 alter table finance_tx     add column if not exists updated_at timestamptz default now();
 alter table stock_movements add column if not exists updated_at timestamptz default now();
@@ -136,6 +142,7 @@ alter table budget_items    disable row level security;
 alter table tasks           disable row level security;
 alter table app_users       disable row level security;
 alter table settings        disable row level security;
+alter table logs            disable row level security;
 
 -- ── Enable Realtime ────────────────────────────────────────
 drop publication if exists supabase_realtime;

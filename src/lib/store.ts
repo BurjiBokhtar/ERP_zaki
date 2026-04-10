@@ -103,7 +103,7 @@ interface ErpStore {
   // Warehouse
   stock: StockItem[];
   stockMovements: StockMovement[];
-  addStockIn: (itemId: string, qty: number, price: number, supplierId: string, note: string) => void;
+  addStockIn: (itemId: string, qty: number, price: number, supplierId: string, note: string, date?: string, paymentStatus?: "paid"|"debt"|"advance", paidAmount?: number) => void;
   addStockOut: (itemId: string, qty: number, projectId: number|undefined, note: string) => void;
   addStockItem: (item: Omit<StockItem,"id"|"lastUpdated">) => void;
   updateStockItem: (id: string, fields: Partial<StockItem>) => void;
@@ -175,7 +175,15 @@ export const useStore = create<ErpStore>()(
 
       // Logs
       logs: [],
-      addLog: (l) => set(s=>({ logs:[{...l,id:genId(),timestamp:new Date().toISOString()},...s.logs.slice(0,199)] })),
+      addLog: (l) => {
+        const entry = {...l, id:genId(), timestamp:new Date().toISOString(),
+          color: l.module==="crm"?"#22c55e":l.module==="finance"?"#8b5cf6":
+                 l.module==="warehouse"?"#3b82f6":l.module==="production"?"#f59e0b":
+                 l.module==="auth"?"#ec4899":"#94a3b8"
+        };
+        set(s=>({ logs:[entry,...s.logs.slice(0,499)] }));
+        dbUpsert("logs", entry.id, entry).catch(()=>{});
+      },
 
       // ── Projects ──────────────────────────────────────────
       projects: [],
@@ -301,6 +309,7 @@ export const useStore = create<ErpStore>()(
         const apts=(Object.values(get().aptsByProject).flat() as any[]);
         const apt=apts.find((a:any)=>a.id===pay.aptId);
         const barterTag = pay.method==="Бартер" ? " [Бартер]" : "";
+        get().addLog({action:"Пардохт",detail:`Кв.${apt?.number||""} · ${pay.sumTJS.toLocaleString()} TJS`,module:"crm",userId:"",userName:pay.createdBy||""});
         get().addTx({ date:today(),type:"income",category:"sales",amount:pay.sumTJS,currency:"TJS",amountTJS:pay.sumTJS,description:`Кв.${apt?.number??""} · ${apt?.client||"Харидор"}${barterTag}`,projectId:apt?.projectId,createdBy:pay.createdBy,method:pay.method });
         return newPay;
       },
@@ -333,6 +342,7 @@ export const useStore = create<ErpStore>()(
         });
         // 3. Persist to Supabase
         dbUpsert("contracts", c.aptId, c);
+        get().addLog({action:"Шартнома",detail:`Кв.${c.aptId} · ${c.clientName}`,module:"crm",userId:"",userName:c.clientName||""});
         console.log("✅ Contract saved, apt status→sold:", c.aptId);
       },
 
@@ -384,21 +394,37 @@ export const useStore = create<ErpStore>()(
       stock: INITIAL_STOCK as StockItem[],
       stockMovements: [],
 
-      addStockIn: (itemId,qty,price,supplierId,note) => {
+      addStockIn: (itemId,qty,price,supplierId,note,date,paymentStatus="paid",paidAmount) => {
         const item=get().stock.find(x=>x.id===itemId);
         if(!item)return;
         const newPrice=price>0?price:item.pricePerUnit;
-        const updated={...item,currentQty:item.currentQty+qty,pricePerUnit:newPrice,lastUpdated:today(),supplierId:supplierId||item.supplierId};
+        const txDate = date||today();
+        const totalCost = qty*newPrice;
+        const paid = paidAmount??totalCost;
+        const updated={...item,currentQty:item.currentQty+qty,pricePerUnit:newPrice,lastUpdated:txDate,supplierId:supplierId||item.supplierId};
         set(s=>({stock:s.stock.map(x=>x.id===itemId?updated:x)}));
         const receipt=`РС-${Date.now().toString().slice(-8)}`;
-        const mv:StockMovement={id:genId(),itemId,type:"in",qty,date:today(),reason:note||"Воридот",supplierId,totalCost:qty*newPrice,createdBy:"",receiptNumber:receipt};
+        const mv:StockMovement={
+          id:genId(),itemId,type:"in",qty,date:txDate,
+          reason:note||"Воридот",supplierId,totalCost,
+          createdBy:"",receiptNumber:receipt,
+          paymentStatus,paidAmount:paid,
+        };
         set(s=>({stockMovements:[mv,...s.stockMovements]}));
-        if(supplierId) set(s=>({suppliers:s.suppliers.map(x=>x.id===supplierId?{...x,totalOrders:x.totalOrders+1,totalSum:x.totalSum+qty*newPrice}:x)}));
-        if(qty*newPrice>0) get().addTx({date:today(),type:"expense",category:"materials",amount:qty*newPrice,currency:"TJS",amountTJS:qty*newPrice,description:`${item.name} +${qty}${item.unit}`,createdBy:""});
+        if(supplierId) set(s=>({suppliers:s.suppliers.map(x=>x.id===supplierId?{...x,totalOrders:x.totalOrders+1,totalSum:x.totalSum+totalCost}:x)}));
+        // Only record paid amount in finance (debt = 0 now, will be paid later)
+        const financeAmt = paymentStatus==="debt" ? 0 : paymentStatus==="advance" ? paid : totalCost;
+        if(financeAmt>0) get().addTx({
+          date:txDate,type:"expense",category:"purchase",
+          amount:financeAmt,currency:"TJS",amountTJS:financeAmt,
+          description:`${item.name} ${qty}${item.unit}${paymentStatus==="advance"?" [Аванс]":""}`,
+          createdBy:"",linkedStockMovementId:mv.id,
+        });
         if(item.productionMaterialId) get().addMaterialStock(item.productionMaterialId,qty);
         dbUpsert("stock",itemId,updated);
         dbInsert("stock_movements",mv);
-        get().addLog({action:"Анбор: воридот",detail:`${item.name} +${qty}`,module:"warehouse",userId:"",userName:""});
+        const statusLabel = paymentStatus==="debt"?"(қарз)":paymentStatus==="advance"?"(аванс)":"";
+        get().addLog({action:"Анбор: воридот",detail:`${item.name} +${qty}${item.unit} ${statusLabel}`,module:"warehouse",userId:"",userName:""});
       },
 
       addStockOut: (itemId,qty,projectId,note) => {
@@ -586,12 +612,12 @@ export const useStore = create<ErpStore>()(
             projects, apartments, payments, contracts,
             stock, stockMov, batches, financeTx,
             employees, salaryPays, invoices, suppliers,
-            taxRecs, tasks, budgetItems,
+            taxRecs, tasks, budgetItems, logsData,
           ] = await Promise.all([
             dbGetAll("projects"), dbGetAll("apartments"), dbGetAll("payments"), dbGetAll("contracts"),
             dbGetAll("stock"), dbGetAll("stock_movements"), dbGetAll("batches"), dbGetAll("finance_tx"),
             dbGetAll("employees"), dbGetAll("salary_payments"), dbGetAll("invoices"), dbGetAll("suppliers"),
-            dbGetAll("tax_records"), dbGetAll("tasks"), dbGetAll("budget_items"),
+            dbGetAll("tax_records"), dbGetAll("tasks"), dbGetAll("budget_items"), dbGetAll("logs"),
           ]);
 
           const extract = (rows: any[]) => rows.map(r => r.data ?? r);
@@ -654,6 +680,7 @@ export const useStore = create<ErpStore>()(
             taxRecords:     extract(taxRecs),
             tasks:          extract(tasks),
             budgetItems:    extract(budgetItems),
+            logs:           extract(logsData).sort((a:any,b:any)=>b.timestamp?.localeCompare(a.timestamp||"")||0),
             _dbLoaded:      true,
             _loading:       false,
           });

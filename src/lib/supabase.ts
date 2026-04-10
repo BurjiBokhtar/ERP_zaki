@@ -47,6 +47,23 @@ export async function dbUpsert(table: string, id: string, payload: any): Promise
   return true;
 }
 
+export async function dbInsert(table: string, payload: any): Promise<boolean> {
+  if (!supabase) return false;
+  // Use payload.id as the row id for upsert (ensures no duplicates)
+  const id = payload.id ?? (Date.now().toString());
+  const { error } = await supabase
+    .from(table)
+    .upsert(
+      { id, data: payload, updated_at: new Date().toISOString() },
+      { onConflict: "id" }
+    );
+  if (error) {
+    console.error(`❌ db.insert(${table}, ${id}):`, error.message, error.code);
+    return false;
+  }
+  return true;
+}
+
 export async function dbDelete(table: string, id: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from(table).delete().eq("id", id);

@@ -181,6 +181,9 @@ export interface StockMovement {
   supplierId?: string;
   totalCost?: number;
   receiptNumber?: string;
+  paymentStatus?: "paid" | "debt" | "advance";
+  paidAmount?: number;
+  debtNote?: string;
 }
 
 export interface Supplier {
@@ -263,8 +266,26 @@ export interface ConcreteRecipe {
 
 // ── FINANCE (МОЛИЯ) ──────────────────────────────────────────
 export type TxCategory =
-  | "sales" | "production" | "materials" | "salaries"
-  | "transport" | "utilities" | "admin" | "other";
+  | "sales" | "production" | "purchase" | "materials" | "salaries"
+  | "transport" | "utilities" | "admin" | "agent" | "other";
+
+// Payment status for purchases
+export type PaymentStatus = "paid" | "debt" | "advance" | "partial";
+
+// Supplier debt/credit record
+export interface SupplierDebt {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  date: string;
+  dueDate?: string;
+  amount: number;
+  paidAmount: number;
+  status: PaymentStatus;
+  description: string;
+  stockMovementId?: string; // linked stock movement
+  createdBy: string;
+}
 
 export interface FinanceTx {
   id: string;
