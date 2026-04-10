@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { useSearchParams } from "next/navigation";
 import type { Apartment, Currency, Project } from "@/types";
 import { aptTotalPrice, numToWords, today } from "@/lib/utils";
+import { exportToExcel } from "@/lib/exportExcel";
 import { useAuthStore } from "@/lib/authStore";
 import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";

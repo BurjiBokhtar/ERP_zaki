@@ -394,7 +394,7 @@ export const useStore = create<ErpStore>()(
       stock: INITIAL_STOCK as StockItem[],
       stockMovements: [],
 
-      addStockIn: (itemId,qty,price,supplierId,note,date,paymentStatus="paid",paidAmount) => {
+      addStockIn: (itemId,qty,price,supplierId,note,date?,paymentStatus:"paid"|"debt"|"advance"="paid",paidAmount?) => {
         const item=get().stock.find(x=>x.id===itemId);
         if(!item)return;
         const newPrice=price>0?price:item.pricePerUnit;

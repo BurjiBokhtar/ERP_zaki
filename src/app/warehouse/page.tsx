@@ -86,18 +86,11 @@ export default function WarehousePage() {
             Ҳолати пардохт (қарз/аванс) ва расид чоп мешавад.
           </div>
         </div>
-        
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={()=>exportToExcel({
-  sheetName:"Анбор",
-  headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],
-  colWidths:[25,15,8,10,10,12,14,14],
-  rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])
-},"anbor.xlsx")}
-              className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 bg-white">📊 Excel</button>
+
+        <div className="flex gap-2 flex-wrap">
+            <button className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 bg-white" onClick={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],colWidths:[25,15,8,10,10,12,14,14],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])},"anbor.xlsx")}>📊 Excel</button>
             {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Моли нав</button>}
           </div>
-        </div>
 
         {/* KPI strip */}
         <div className="grid grid-cols-4 gap-3 mb-4">
@@ -206,31 +199,7 @@ export default function WarehousePage() {
           <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
               <span className="text-[13px] font-semibold">Таърихи амалиётҳо ({stockMovements.length})</span>
-              <button onClick={()=>exportToExcel({
-  sheetName:"Таърихи ҳаракат",
-  headers:["Сана","Мол","Намуд","Миқдор","Воҳид","Рақами расид","Сабаб","Корманд"],
-  colWidths:[12,25,12,10,8,14,25,18],
-  rows:stockMovements.slice(0,500).map(m=>{
-    const item=stock.find(s=>s.id===m.itemId);
-    return[
-      m.date,
-      item?.name??"—",
-      m.type==="in"
-  ? (m.paymentStatus==="debt" ? "Воридот (қарз)" 
-    : m.paymentStatus==="advance" ? "Воридот (аванс)"
-    : "Воридот")
-  : m.type==="out"?"Хуруҷ"
-  : m.type==="production"?"Истеҳсолот"
-  : m.type==="project_send"?"Ба объект":"Дигар",
-      m.qty,
-      item?.unit??"—",
-      m.receiptNumber??"—",
-      m.reason,
-      m.createdBy
-    ];
-  })
-},"anbor-tarix.xlsx")}
-                className="text-[11px] px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50">📊 Excel</button>
+              <button className="text-[11px] px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50" onClick={()=>exportToExcel({sheetName:"Таърихи ҳаракат",headers:["Сана","Мол","Намуд","Миқдор","Воҳид","Рақами расид","Сабаб","Корманд"],colWidths:[12,25,12,10,8,14,25,18],rows:stockMovements.slice(0,500).map(m=>{const item=stock.find(s=>s.id===m.itemId);return[m.date,item?.name??"—",m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",m.qty,item?.unit??"—",m.receiptNumber??"—",m.reason,m.createdBy];})},"anbor-tarix.xlsx")}>📊 Excel</button>
             </div>
             <table className="w-full text-[12px]">
               <thead><tr className="border-b border-gray-100">
@@ -242,7 +211,7 @@ export default function WarehousePage() {
                 {stockMovements.slice(0,100).map(m=>{
                   const item=stock.find(s=>s.id===m.itemId);
                   const TYPE:Record<string,{l:string;c:string}>={
-                    in:{l:m.paymentStatus==="debt"?"Воридот 🔴":m.paymentStatus==="advance"?"Воридот ⬆️":"Воридот",c:"bg-green-50 text-green-700"},
+                    in:{l:"Воридот",c:"bg-green-50 text-green-700"},
                     out:{l:"Хуруҷ",c:"bg-red-50 text-red-600"},
                     production:{l:"Истеҳсолот",c:"bg-amber-50 text-amber-700"},
                     project_send:{l:"Ба объект",c:"bg-blue-50 text-blue-700"},
@@ -272,21 +241,21 @@ export default function WarehousePage() {
           <SuppliersPanel suppliers={suppliers} canEdit={canEdit} isAdmin={isAdmin}
             addSupplier={addSupplier} updateSupplier={updateSupplier} deleteSupplier={deleteSupplier}/>
         )}
-      </div>
 
-      {/* Modals */}
-      {showIn&&<StockInModal itemId={showIn} stock={stock} suppliers={suppliers}
-        onClose={()=>setShowIn(null)}
-        onSubmit={(qty:number,price:number,suppId:string,note:string)=>{addStockIn(showIn,qty,price,suppId,note);setShowIn(null);}}/>}
-      {showOut&&<StockOutModal itemId={showOut} stock={stock} projects={projects.filter((p:any)=>(!p.status||p.status==="active"))}
-        onClose={()=>setShowOut(null)}
-        onSubmit={(qty:number,projId:number|undefined,note:string)=>{addStockOut(showOut,qty,projId,note);setShowOut(null);}}/>}
-      {showAdd&&<AddItemModal onClose={()=>setShowAdd(false)} suppliers={suppliers}
-        onAdd={(item:any)=>{addStockItem(item);setShowAdd(false);}}/>}
-      {editItem&&<EditItemModal item={editItem} suppliers={suppliers}
-        onClose={()=>setEditItem(null)}
-        onSave={(fields:any)=>{updateStockItem(editItem.id,fields);setEditItem(null);}}/>}
-      {showReceipt&&<ReceiptModal data={showReceipt} onClose={()=>setShowReceipt(null)}/>}
+        {/* Modals */}
+        {showIn&&<StockInModal itemId={showIn} stock={stock} suppliers={suppliers}
+          onClose={()=>setShowIn(null)}
+          onSubmit={(qty:number,price:number,suppId:string,note:string)=>{addStockIn(showIn,qty,price,suppId,note);setShowIn(null);}}/>}
+        {showOut&&<StockOutModal itemId={showOut} stock={stock} projects={projects.filter((p:any)=>(!p.status||p.status==="active"))}
+          onClose={()=>setShowOut(null)}
+          onSubmit={(qty:number,projId:number|undefined,note:string)=>{addStockOut(showOut,qty,projId,note);setShowOut(null);}}/>}
+        {showAdd&&<AddItemModal onClose={()=>setShowAdd(false)} suppliers={suppliers}
+          onAdd={(item:any)=>{addStockItem(item);setShowAdd(false);}}/>}
+        {editItem&&<EditItemModal item={editItem} suppliers={suppliers}
+          onClose={()=>setEditItem(null)}
+          onSave={(fields:any)=>{updateStockItem(editItem.id,fields);setEditItem(null);}}/>}
+        {showReceipt&&<ReceiptModal data={showReceipt} onClose={()=>setShowReceipt(null)}/>}
+      </div>
     </div>
   );
 }
