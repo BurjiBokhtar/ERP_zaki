@@ -1334,6 +1334,8 @@ async function fileToBase64(file: File, maxW=800, maxH=600, quality=0.7): Promis
 
 function SetupPanel({store}:any) {
   const {projects,addProject,archiveProject,restoreProject,getApts,updateProject,saveAptLayout,deleteProject,removeApt,addApt}=store;
+  const { currentUser: setupUser } = useAuthStore();
+  const isAdmin = setupUser?.role === "admin";
   const [step, setStep] = useState<"form"|"grid">("form");
   const [form,setForm]=useState<any>({
     name:"",location:"Душанбе",floors:9,sections:4,blocks:1,entrances:1,
@@ -1756,6 +1758,30 @@ function SetupPanel({store}:any) {
                 <div className="flex gap-1 flex-shrink-0 flex-wrap">
                   <button onClick={()=>setEditProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:border-gray-300">✏️</button>
                   <button onClick={()=>setManageProject(p)} className="text-[10px] px-2.5 py-1 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50">🏢 Хонаҳо</button>
+                  {isAdmin&&(
+                    <button onClick={()=>{
+                      const newName = window.prompt(`Номи лоиҳаи нав (нусха аз «${p.name}»):`, `${p.name} — нусха`);
+                      if(!newName?.trim()) return;
+                      addProject({
+                        name: newName.trim(),
+                        location: p.location,
+                        floors: p.floors,
+                        sections: p.sections,
+                        blocks: p.blocks??1,
+                        blockNames: p.blockNames,
+                        icon: p.icon,
+                        pricePerSqm: p.pricePerSqm,
+                        description: p.description??'',
+                        completionDate: p.completionDate??'',
+                        aptLayout: p.aptLayout,
+                        status: 'active',
+                        photoFacade: null,
+                        photoFloorPlan: null,
+                      });
+                    }} className="text-[10px] px-2.5 py-1 rounded-lg border border-purple-200 text-purple-600 hover:bg-purple-50" title="Нусхабардорӣ (танҳо сохтор, бидуни мизоҷон)">
+                      📋 Нусха
+                    </button>
+                  )}
                   <button onClick={()=>(!p.status||p.status==="active")?archiveProject(p.id):restoreProject(p.id)}
                     className={`text-[10px] px-2.5 py-1 rounded-lg border ${(!p.status||p.status==="active")?"border-gray-200 text-gray-500 hover:border-amber-200 hover:text-amber-600":"border-green-200 text-green-700"}`}>
                     {(!p.status||p.status==="active")?"📦 Бойгонӣ":"✅ Барқарор"}
