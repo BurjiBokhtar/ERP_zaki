@@ -364,8 +364,18 @@ function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
 
   const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
 
-  // Get recipe for selected grade
-  const recipe = RECIPE_KG[form.productType] ?? RECIPE_KG["Бетон М300"];
+  // Get recipe for selected grade - check store recipes first, then hardcoded
+  const storeRecipe = (recipes||[]).find((r:any)=>{
+    const g = r.grade?.startsWith("Бетон") ? r.grade : "Бетон "+(r.grade||"");
+    return g === form.productType;
+  });
+  const recipe = RECIPE_KG[form.productType] ?? (storeRecipe ? {
+    m1: storeRecipe.cement||0,
+    m2: storeRecipe.sand||0,
+    m3: storeRecipe.gravel||0,
+    m4: storeRecipe.additive||0,
+    m5: storeRecipe.water||0,
+  } : RECIPE_KG["Бетон М300"]);
 
   // Calculate consumption per material using recipe + density conversion
   const calcConsumption = (matId:string) => {
@@ -414,7 +424,7 @@ function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
         <div className="grid grid-cols-2 gap-3">
           <div><label className="text-[11px] text-gray-400 block mb-1">Навъи бетон</label>
             <select className={inp} value={form.productType} onChange={e=>ff("productType")(e.target.value)}>
-              {Object.keys(RECIPE_KG).map(g=><option key={g}>{g}</option>)}
+              {[...Object.keys(RECIPE_KG), ...(recipes||[]).filter((r:any)=>r.grade&&!RECIPE_KG[r.grade]&&!RECIPE_KG["Бетон "+r.grade]).map((r:any)=>r.grade.startsWith("Бетон")?r.grade:"Бетон "+r.grade)].map(g=><option key={g}>{g}</option>)}
             </select></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Ҳаҷми умумӣ (м³)</label>
             <input type="number" min="1" className={inp} value={form.volumeM3} onChange={e=>ff("volumeM3")(+e.target.value)}/></div>
@@ -429,7 +439,7 @@ function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
             {form.destinationType==="project"?(
               <select className={inp} value={form.destination} onChange={e=>ff("destination")(e.target.value)}>
                 <option value="">Интихоб кунед</option>
-                {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>(
+                {projects.filter((p:any)=>p.status==="active").map((p:any)=>(
                   <option key={p.id} value={p.name}>{p.icon} {p.name}</option>
                 ))}
               </select>
