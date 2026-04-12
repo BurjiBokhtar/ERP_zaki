@@ -234,7 +234,7 @@ export default function CrmPage() {
         </div>
 
         {tab==="chess"   && proj && <ChessPanel proj={proj} apts={apts} selApt={selApt} onSelect={(a: any)=>{setSelApt(a);setTimeout(()=>document.getElementById("apt-panel")?.scrollIntoView({behavior:"smooth",block:"nearest"}),100);}} store={store} canEdit={canEdit} userName={authUser?.name??""} />}
-        {tab==="clients" && <ClientsPanel apts={apts} payments={payments} store={store} />}
+        {tab==="clients" && <ClientsPanel apts={apts} payments={payments} store={store} contracts={store.contracts} proj={proj} />}
         {tab==="setup"   && <SetupPanel store={store} />}
       </div>
     </div>
@@ -343,7 +343,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                   const hasDebt=apt.status==="sold"&&paid<total;
                   const paidPct=total>0?Math.round(paid/total*100):0;
                   return (
-                    <div key={si}
+                    <div key={`${si}-${apt.status}`}
                       className={`w-[72px] h-[58px] rounded-[6px] cursor-pointer flex flex-col items-center justify-center gap-0.5 transition-all hover:scale-105 hover:z-10 relative flex-shrink-0 ${dim} ${sel}`}
                       style={APT_STYLE[apt.status]||APT_STYLE.free}
                       onClick={()=>onSelect(apt)}
@@ -724,8 +724,8 @@ function ContractForm({apt,store,onSaved}:any) {
   const proj=projects.find((p:any)=>p.id===apt.projectId);
   const [customPps,setCustomPps]=useState(apt.pricePerSqm);
   const [showPriceEdit,setShowPriceEdit]=useState(false);
-  const effectivePps=customPps||apt.pricePerSqm;
-  const total=apt.area*effectivePps;
+  const effectivePps=(customPps>0?customPps:null)||apt.pricePerSqm||0;
+  const total=apt.area*(effectivePps||0);
   const [form,setForm]=useState({
     name:"",dob:"",pass:"",passOrg:"",passDate:"",phone:"",addr:"",
     currency:"TJS" as Currency,payType:"install" as any,
@@ -735,13 +735,15 @@ function ContractForm({apt,store,onSaved}:any) {
   });
   const [done,setDone]=useState(false);
   const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
-  const totalDisp=form.currency==="TJS"?total:form.currency==="USD"?Math.round(total/form.usd):Math.round(total/form.rub);
-  const downSum=Math.round(totalDisp*form.down/100);
-  const monthly=Math.round((totalDisp-downSum)/form.months);
+  const totalDisp=isNaN(total)||total<=0?0:form.currency==="TJS"?total:form.currency==="USD"?Math.round(total/(form.usd||1)):Math.round(total/(form.rub||1));
+  const downSum=totalDisp>0?Math.round(totalDisp*(form.down||0)/100):0;
+  const monthly=totalDisp>0&&form.months>0?Math.round((totalDisp-downSum)/form.months):0;
   const cnum=`ШХФМ-${form.contractDate.replace(/-/g,"").slice(2)}-${apt.number}`;
 
   const generate=()=>{
     if(!form.name.trim()){alert("Номи харидорро ворид кунед");return;}
+    if(!effectivePps||effectivePps<=0){alert("Нархи квартираро дуруст ворид кунед");return;}
+    if(!totalDisp||totalDisp<=0){alert("Маблағи умумӣ нодуруст аст. Нархро тафтиш кунед.");return;}
     // All other fields optional - don't block contract creation
     // Save custom price if changed
     if(customPps!==apt.pricePerSqm) updateApt(apt.id,{pricePerSqm:customPps});
@@ -791,7 +793,7 @@ function ContractForm({apt,store,onSaved}:any) {
           <div className="text-[11px] text-amber-800 font-semibold mb-1.5">Нархи м² тағйир кунед (скидка ё зам)</div>
           <div className="flex items-center gap-2">
             <input type="number" className="flex-1 px-2.5 py-1.5 border border-amber-200 rounded-lg text-[12px] bg-white"
-              value={customPps} onChange={e=>setCustomPps(+e.target.value)}/>
+              value={customPps} onChange={e=>{const v=+e.target.value;if(v>0)setCustomPps(v);}} min="1"/>
             <span className="text-[11px] text-gray-500">TJS/м²</span>
             <button onClick={()=>setShowPriceEdit(false)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px]">✓</button>
           </div>
@@ -1221,10 +1223,68 @@ function ReceiptView({apt,pay,store,onBack}:any) {
 /* ══════════════════════════════════════════
    CLIENTS PANEL
 ══════════════════════════════════════════ */
-function ClientsPanel({apts,payments,store}:any) {
+function ClientsPanel({apts,payments,store,contracts,proj}:any) {
   const [search,setSearch]=useState("");
   const clients=apts.filter((a:any)=>a.client&&a.client.toLowerCase().includes(search.toLowerCase()));
 
+  // ── Full sales report ──────────────────────────────────────
+  const exportSalesReport=()=>{
+    const rows: (string|number)[][] = [];
+    clients.forEach((a:any)=>{
+      const contract = contracts?.[a.id];
+      const pays = payments[a.id]??[];
+      const totalContract = contract?.totalTJS ?? aptTotalPrice(a.area,a.pricePerSqm);
+      const totalPaid = pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
+      const debt = Math.max(0, totalContract-totalPaid);
+      const pct = totalContract>0?Math.round(totalPaid/totalContract*100):0;
+      const contractDate = contract?.contractDate??a.contractDate??"";
+      const payType = contract?.paymentType==="install"?"Қисм-қисм":
+                      contract?.paymentType==="full"?"Пурра":
+                      contract?.paymentType==="mortgage"?"Ипотека":"—";
+      const downPct = contract?.downPaymentPct??"";
+      const months  = contract?.installmentMonths??"";
+
+      // One row per client with all payments listed
+      const paysList = pays.map((p:any,i:number)=>
+        `${i+1}. ${p.date} — ${p.sumTJS.toLocaleString("ru")} TJS (${p.method})`
+      ).join(" | ");
+
+      rows.push([
+        a.client??"-",
+        a.clientPhone??"",
+        a.clientPassport??"",
+        a.number,
+        `${a.area}м²`,
+        a.floor,
+        proj?.name??"-",
+        contractDate,
+        payType,
+        downPct?`${downPct}%`:"",
+        months?`${months} моҳ`:"",
+        totalContract,
+        totalPaid,
+        debt,
+        `${pct}%`,
+        paysList||"—",
+        STATUS_TJ[a.status]??"",
+      ]);
+    });
+
+    exportToExcel({
+      sheetName:"Ҳисоботи фурӯш",
+      headers:[
+        "Мизоҷ","Телефон","Паспорт",
+        "Кв №","Майдон","Ошёна","Объект",
+        "Санаи шартнома","Намуди пардохт","Пешпардохт","Мӯҳлат",
+        "Нарх TJS","Пардохта TJS","Қарз TJS","%-пардохт",
+        "Пардохтҳо","Ҳолат"
+      ],
+      colWidths:[25,15,14,7,8,7,18,14,14,10,10,16,16,16,10,50,10],
+      rows,
+    }, `hisob-furush-${today()}.xlsx`);
+  };
+
+  // ── Simple client list export (existing) ──────────────────
   const exportCSV=()=>{
     const rows: (string|number)[][] = clients.map((a:any)=>{
       const t=aptTotalPrice(a.area,a.pricePerSqm);
@@ -1255,9 +1315,18 @@ function ClientsPanel({apts,payments,store}:any) {
       <div className="flex gap-3 mb-4">
         <input className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white"
           placeholder="Ҷустуҷӯи мизоҷ..." value={search} onChange={e=>setSearch(e.target.value)}/>
-        <button onClick={exportCSV} className="px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 flex items-center gap-2">
-          📊 CSV / Excel
-        </button>
+        <div className="flex gap-2">
+          <button onClick={exportCSV}
+            className="px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 flex items-center gap-2"
+            title="Рӯйхати мизоҷон (оддӣ)">
+            📋 Рӯйхат
+          </button>
+          <button onClick={exportSalesReport}
+            className="px-4 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] hover:bg-gray-800 flex items-center gap-2"
+            title="Ҳисоботи пурра: шартнома, пардохтҳо, қарз">
+            📊 Ҳисоботи фурӯш
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-3 mb-4">
         {[
