@@ -747,7 +747,7 @@ function ContractForm({apt,store,onSaved}:any) {
     // All other fields optional - don't block contract creation
     // Save custom price if changed
     if(customPps!==apt.pricePerSqm) updateApt(apt.id,{pricePerSqm:customPps});
-    saveContract({
+    const contractData = {
       id:cnum,aptId:apt.id,projectId:apt.projectId,
       clientName:form.name,clientDob:form.dob,clientPassport:form.pass,
       clientPassportOrg:form.passOrg,clientPassportDate:form.passDate,
@@ -758,7 +758,9 @@ function ContractForm({apt,store,onSaved}:any) {
       totalTJS:total,totalDisplay:totalDisp,
       currencyLabel:form.currency==="TJS"?"сомонӣ":form.currency==="USD"?"доллар":"рубл",
       currencyCode:form.currency,status:"active",
-    });
+    };
+    saveContract(contractData);
+    // saveContract already calls updateApt(status:sold) synchronously
     setDone(true);
   };
 
@@ -793,7 +795,16 @@ function ContractForm({apt,store,onSaved}:any) {
           <div className="text-[11px] text-amber-800 font-semibold mb-1.5">Нархи м² тағйир кунед (скидка ё зам)</div>
           <div className="flex items-center gap-2">
             <input type="number" className="flex-1 px-2.5 py-1.5 border border-amber-200 rounded-lg text-[12px] bg-white"
-              value={customPps} onChange={e=>{const v=+e.target.value;if(v>0)setCustomPps(v);}} min="1"/>
+              value={customPps||""} 
+              onChange={e=>{
+                const v=+e.target.value;
+                setCustomPps(v); // allow 0 while typing, effectivePps guards against it
+              }}
+              onBlur={e=>{
+                // On blur: reset to original if empty/invalid
+                if(!+e.target.value||+e.target.value<=0) setCustomPps(apt.pricePerSqm);
+              }}
+              min="1" placeholder={String(apt.pricePerSqm)}/>
             <span className="text-[11px] text-gray-500">TJS/м²</span>
             <button onClick={()=>setShowPriceEdit(false)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-[11px]">✓</button>
           </div>
@@ -854,12 +865,49 @@ function ContractForm({apt,store,onSaved}:any) {
                 }
               </div>
             </div>
-            <div><label className={lbl}>Мӯҳлат (моҳ)</label><input type="number" className={inp} value={form.months} onChange={e=>ff("months")(+e.target.value)}/></div>
+            <div>
+              <label className={lbl}>Мӯҳлат (моҳ)</label>
+              <input type="number" className={inp} min="1" max="360"
+                value={form.months}
+                onChange={e=>{
+                  const m=Math.max(1,+e.target.value||1);
+                  ff("months")(m);
+                  // Auto-calculate deadline: contractDate + m months
+                  if(form.contractDate){
+                    const d=new Date(form.contractDate);
+                    d.setMonth(d.getMonth()+m);
+                    ff("delivery")(d.toISOString().slice(0,10));
+                  }
+                }}/>
+              {monthly>0&&form.months>0&&(
+                <div className="text-[10px] text-blue-600 mt-1 font-medium">
+                  📅 {monthly.toLocaleString()} {form.currency}/моҳ × {form.months} моҳ
+                </div>
+              )}
+            </div>
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={lbl}>Санаи шартнома</label><input type="date" className={inp} value={form.contractDate} onChange={e=>ff("contractDate")(e.target.value)}/></div>
-          <div><label className={lbl}>Санаи таҳвил</label><input type="date" className={inp} value={form.delivery} onChange={e=>ff("delivery")(e.target.value)}/></div>
+          <div>
+              <label className={lbl}>Санаи шартнома</label>
+              <input type="date" className={inp} value={form.contractDate}
+                onChange={e=>{
+                  ff("contractDate")(e.target.value);
+                  // Re-calculate deadline when contract date changes
+                  if(e.target.value&&form.months>0){
+                    const d=new Date(e.target.value);
+                    d.setMonth(d.getMonth()+form.months);
+                    ff("delivery")(d.toISOString().slice(0,10));
+                  }
+                }}/>
+            </div>
+          <div>
+              <label className={lbl}>Санаи таҳвил</label>
+              <input type="date" className={inp} value={form.delivery}
+                onChange={e=>ff("delivery")(e.target.value)}
+                title="Автоматӣ ҳисоб мешавад, дастӣ ҳам тағйир додан мумкин"/>
+              <div className="text-[10px] text-gray-400 mt-0.5">⚡ автоматӣ аз мӯҳлат</div>
+            </div>
         </div>
         {form.currency!=="TJS"&&(
           <div className="bg-blue-50 rounded-xl px-3 py-2.5 text-[11px] text-blue-700">
