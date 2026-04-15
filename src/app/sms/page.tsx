@@ -153,7 +153,7 @@ export default function SmsPage() {
     const base = useCustom ? customText : (selTemplate?.text || "");
     return base
       .replace(/{name}/g,   apt.client || "")
-      .replace(/{phone}/g,  "+992 37 888-66-66")
+      .replace(/{phone}/g,  "+992 555557008")
       .replace(/{apt}/g,    apt.number || "")
       .replace(/{amount}/g, (lastPay?.sumTJS || 0).toLocaleString("ru"))
       .replace(/{debt}/g,   debt.toLocaleString("ru"))
