@@ -155,6 +155,7 @@ export default function SmsPage() {
 
     const base = customTpl ?? (useCustom ? customText : (selTemplate?.text || ""));
     return base
+<<<<<<< HEAD
       .replace(/{name}/g,    apt.client || "")
       .replace(/{phone}/g,   "+992 37 888-66-66")
       .replace(/{apt}/g,     apt.number || "")
@@ -164,6 +165,16 @@ export default function SmsPage() {
       .replace(/{monthly}/g, monthly.toLocaleString("ru"))
       .replace(/{date}/g,    new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
   };;
+=======
+      .replace(/{name}/g,   apt.client || "")
+      .replace(/{phone}/g,  "+992 555557008")
+      .replace(/{apt}/g,    apt.number || "")
+      .replace(/{amount}/g, (lastPay?.sumTJS || 0).toLocaleString("ru"))
+      .replace(/{debt}/g,   debt.toLocaleString("ru"))
+      .replace(/{total}/g,  total.toLocaleString("ru"))
+      .replace(/{date}/g,   new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
+  };
+>>>>>>> e933e662b3d11c11137a9fed4a32e1ea671042d9
 
   const toggleClient = (id: string) => {
     setSelClients(prev => {
