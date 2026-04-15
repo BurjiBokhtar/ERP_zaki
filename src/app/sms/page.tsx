@@ -27,20 +27,21 @@ const saveJSON = (key: string, val: any) => {
 
 const DEFAULT_TEMPLATES: Template[] = [
   { id: "t1", name: "Пардохт тасдиқ", text: "Муҳтарам {name}, пардохти {amount} TJS қабул гардид. Ташаккур!" },
-  { id: "t2", name: "Ёдрас пардохт",  text: "Муҳтарам {name}, пардохти навбатии {amount} TJS то {date}. Тамос: {phone}." },
+  { id: "t2", name: "Ёдрас пардохт",  text: "Муҳтарам {name}, пардохти навбатии {monthly} TJS то {date}. Қарзи умумӣ: {debt} TJS. Тамос: {phone}." },
   { id: "t3", name: "Шартнома тайёр", text: "Муҳтарам {name}, шартномаи хариди хонаи №{apt} тайёр аст. Офис: {phone}." },
+  { id: "t4", name: "Ёдрас автоматӣ", text: "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Қарзи умумӣ: {debt} TJS. Офис: {phone}." },
 ];
 
 // ── Format phone for payom.tj ────────────────────────────
 // payom.tj typically wants: 992XXXXXXXXX (no +, no spaces)
-// Returns digits-only format for API: 992XXXXXXXXX
+// Returns +992XXXXXXXXX format for payom.tj API
 function formatPhone(raw: string): string {
   if (!raw) return "";
   let p = raw.replace(/\D/g, "");
   if (p.startsWith("00")) p = p.slice(2);
   if (p.startsWith("0"))  p = "992" + p.slice(1);
   if (p.length === 9)     p = "992" + p;
-  return p; // 992XXXXXXXXX for API
+  return "+" + p; // payom.tj requires +992XXXXXXXXX
 }
 
 // Returns display format: +992 XX XXX-XXXX
@@ -142,24 +143,27 @@ export default function SmsPage() {
 
   const selTemplate = templates.find(t => t.id === tmplId) || templates[0];
 
-  const buildText = (apt: any): string => {
+  const buildText = (apt: any, customTpl?: string): string => {
     const pays  = (payments[apt.id] || []);
     const paid  = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
     const cont  = contracts?.[apt.id];
     const total = cont?.totalTJS || (apt.area * apt.pricePerSqm) || 0;
     const debt  = Math.max(0, total - paid);
     const lastPay = pays.at(-1);
+    const months = cont?.installmentMonths || 1;
+    const monthly = cont ? Math.round((total - (total * (cont.downPaymentPct||30)/100)) / months) : 0;
 
-    const base = useCustom ? customText : (selTemplate?.text || "");
+    const base = customTpl ?? (useCustom ? customText : (selTemplate?.text || ""));
     return base
-      .replace(/{name}/g,   apt.client || "")
-      .replace(/{phone}/g,  "+992 37 888-66-66")
-      .replace(/{apt}/g,    apt.number || "")
-      .replace(/{amount}/g, (lastPay?.sumTJS || 0).toLocaleString("ru"))
-      .replace(/{debt}/g,   debt.toLocaleString("ru"))
-      .replace(/{total}/g,  total.toLocaleString("ru"))
-      .replace(/{date}/g,   new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
-  };
+      .replace(/{name}/g,    apt.client || "")
+      .replace(/{phone}/g,   "+992 37 888-66-66")
+      .replace(/{apt}/g,     apt.number || "")
+      .replace(/{amount}/g,  (lastPay?.sumTJS || 0).toLocaleString("ru"))
+      .replace(/{debt}/g,    debt.toLocaleString("ru"))
+      .replace(/{total}/g,   total.toLocaleString("ru"))
+      .replace(/{monthly}/g, monthly.toLocaleString("ru"))
+      .replace(/{date}/g,    new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
+  };;
 
   const toggleClient = (id: string) => {
     setSelClients(prev => {
@@ -167,6 +171,89 @@ export default function SmsPage() {
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
+  };
+
+  // ── Auto reminder: find clients with payment due in ±3 days ──
+  const sendReminders = async () => {
+    if (!config.apiKey) { alert("API ключро дар Танзимот ворид кунед"); setTab("settings"); return; }
+
+    const today = new Date();
+    const todayDay = today.getDate(); // day of month (1-31)
+
+    // Find clients whose contract day falls within today ± 3 days AND have debt
+    const targets = clients.filter((apt: any) => {
+      const cont = contracts?.[apt.id];
+      if (!cont?.contractDate) return false;
+
+      // Get contract day of month
+      const contractDate = new Date(cont.contractDate);
+      const contractDay  = contractDate.getDate();
+
+      // Check if today is within ±3 days of contract day
+      const diff = Math.abs(todayDay - contractDay);
+      const inRange = diff <= 3 || diff >= 28; // handle month boundaries
+
+      if (!inRange) return false;
+
+      // Check if has debt
+      const pays  = (payments[apt.id] || []);
+      const paid  = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
+      const total = cont.totalTJS || (apt.area * apt.pricePerSqm) || 0;
+      const debt  = Math.max(0, total - paid);
+
+      return debt > 0;
+    });
+
+    if (targets.length === 0) {
+      alert("Имрӯз (±3 рӯз) пардохти навбатӣ надорад ё ҳамаи харидорон тоза ҳисобанд");
+      return;
+    }
+
+    // Show preview before sending
+    const preview = targets.map((a: any) => {
+      const cont = contracts?.[a.id];
+      const pays = (payments[a.id] || []);
+      const paid = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
+      const debt = Math.max(0, (cont?.totalTJS || 0) - paid);
+      return `${a.client} · кв.${a.number} · қарз: ${debt.toLocaleString("ru")} TJS`;
+    }).join("
+");
+
+    if (!window.confirm(
+      `${targets.length} нафар мизоҷ ёфт шуд:
+
+${preview}
+
+СMS фиристода шавад?`
+    )) return;
+
+    // Use reminder template (t4)
+    const reminderTpl = templates.find(t => t.id === "t4")?.text ||
+      "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Қарзи умумӣ: {debt} TJS. Офис: {phone}.";
+
+    setSending(true);
+    const newRecs: SmsRecord[] = [];
+
+    for (const apt of targets) {
+      const text = buildText(apt, reminderTpl);
+      const result = await sendSMS(apt.clientPhone, text, config);
+      newRecs.push({
+        id: `sms-${Date.now()}-${apt.id}`,
+        date: new Date().toLocaleString("ru"),
+        phone: apt.clientPhone,
+        client: apt.client,
+        text,
+        status: result.ok ? "ok" : "error",
+        error: result.error,
+      });
+      await new Promise(r => setTimeout(r, 300));
+    }
+
+    const updated = [...newRecs, ...history].slice(0, 500);
+    setHistory(updated);
+    saveJSON(HISTORY_KEY, updated);
+    setSending(false);
+    setTab("history");
   };
 
   const sendAll = async () => {
@@ -355,13 +442,24 @@ export default function SmsPage() {
 
             {/* Send button */}
             {canEdit && (
-              <button onClick={sendAll} disabled={sending || selClients.size===0}
-                className="w-full py-3 bg-[#1a1a1a] text-white rounded-2xl text-[13px] font-semibold hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
-                {sending
-                  ? "⏳ Фиристода истодааст..."
-                  : `📤 Фиристодан (${selClients.size} нафар)`
-                }
-              </button>
+              <div className="space-y-2">
+                {/* Auto reminder button */}
+                <button onClick={sendReminders} disabled={sending}
+                  className="w-full py-3 bg-blue-600 text-white rounded-2xl text-[13px] font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                  {sending ? "⏳ Фиристода истодааст..." : "🔔 Ёдрасномаи автоматӣ (±3 рӯз)"}
+                </button>
+                <div className="text-[10px] text-gray-400 text-center">
+                  Ба онҳое ки имрӯз ±3 рӯз пардохти навбатӣ доранд ва қарздоранд
+                </div>
+                {/* Manual send button */}
+                <button onClick={sendAll} disabled={sending || selClients.size===0}
+                  className="w-full py-3 bg-[#1a1a1a] text-white rounded-2xl text-[13px] font-semibold hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                  {sending
+                    ? "⏳ Фиристода истодааст..."
+                    : `📤 Фиристодани дастӣ (${selClients.size} нафар)`
+                  }
+                </button>
+              </div>
             )}
           </div>
         )}
