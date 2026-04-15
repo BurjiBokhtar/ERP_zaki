@@ -1,327 +1,583 @@
 "use client";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
-import { useSmsStore, fillTemplate } from "@/lib/smsStore";
 import { useAuthStore } from "@/lib/authStore";
-import { aptTotalPrice } from "@/lib/utils";
 
-interface QueueItem {
-  aptId: string; clientName: string; phone: string;
-  aptNum: number; projectName: string;
-  amount: number; dueLabel: string;
-  overdueDays: number; type: "due_tomorrow"|"overdue"|"due_week";
+// ── Types ──────────────────────────────────────────────────
+interface SmsConfig { apiKey: string; senderName: string; }
+interface SmsRecord {
+  id: string; date: string; phone: string; client: string;
+  text: string; status: "ok" | "error" | "pending"; error?: string;
+}
+interface Template { id: string; name: string; text: string; }
+
+const CONFIG_KEY   = "burji-sms-config-v2";
+const HISTORY_KEY  = "burji-sms-history-v2";
+const TEMPLATE_KEY = "burji-sms-templates-v2";
+
+const loadJSON = (key: string, def: any) => {
+  if (typeof window === "undefined") return def;
+  try { return JSON.parse(localStorage.getItem(key) || "null") ?? def; }
+  catch { return def; }
+};
+const saveJSON = (key: string, val: any) => {
+  if (typeof window !== "undefined") localStorage.setItem(key, JSON.stringify(val));
+};
+
+const DEFAULT_TEMPLATES: Template[] = [
+  { id: "t1", name: "Пардохт тасдиқ", text: "Муҳтарам {name}, пардохти {amount} TJS қабул гардид. Ташаккур!" },
+  { id: "t2", name: "Ёдрас пардохт",  text: "Муҳтарам {name}, пардохти навбатии {amount} TJS то {date}. Тамос: {phone}." },
+  { id: "t3", name: "Шартнома тайёр", text: "Муҳтарам {name}, шартномаи хариди хонаи №{apt} тайёр аст. Офис: {phone}." },
+];
+
+// ── Format phone for payom.tj ────────────────────────────
+// payom.tj typically wants: 992XXXXXXXXX (no +, no spaces)
+// Returns digits-only format for API: 992XXXXXXXXX
+function formatPhone(raw: string): string {
+  if (!raw) return "";
+  let p = raw.replace(/\D/g, "");
+  if (p.startsWith("00")) p = p.slice(2);
+  if (p.startsWith("0"))  p = "992" + p.slice(1);
+  if (p.length === 9)     p = "992" + p;
+  return p; // 992XXXXXXXXX for API
 }
 
-export default function SmsPage() {
-  const [tab, setTab]     = useState<"queue"|"history"|"templates"|"settings">("queue");
-  const [sending, setSending] = useState<Set<string>>(new Set());
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { useStore.persist.rehydrate();
-    setMounted(true); useSmsStore.persist.rehydrate(); }, []);
+// Returns display format: +992 XX XXX-XXXX
+function displayPhone(raw: string): string {
+  if (!raw) return "";
+  const p = formatPhone(raw);
+  if (p.length === 12 && p.startsWith("992")) {
+    return `+992 ${p.slice(3,5)} ${p.slice(5,8)}-${p.slice(8,12)}`;
+  }
+  return raw.startsWith("+") ? raw : `+${p}`;
+}
 
-  const { projects, getApts, payments, contracts = {} } = useStore();
-  const { messages, templates, apiKey, senderName, isConfigured,
-          setApiConfig, sendSms, updateTemplate, saveTemplate } = useSmsStore();
-  const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
-  if (!mounted) return null;
-  if (!isLoggedIn) { return null; }
-  if (!hasAccess("sms","view")) return (
-    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-4">
+// ── Send SMS via payom.tj ─────────────────────────────────
+async function sendSMS(
+  phone: string, text: string, config: SmsConfig
+): Promise<{ ok: boolean; error?: string; raw?: any }> {
+  const formattedPhone = formatPhone(phone);
+  // payom.tj API format (based on their endpoint)
+  const body = {
+    phone:      formattedPhone,
+    text:       text,
+    sender:     config.senderName || "BurjiBohtar",
+    // alternative field names some providers use:
+    to:         formattedPhone,
+    message:    text,
+    from:       config.senderName || "BurjiBohtar",
+    recipient:  formattedPhone,
+    senderName: config.senderName || "BurjiBohtar",
+  };
+
+  try {
+    const res = await fetch("https://gateway.payom.tj/api/message", {
+      method:  "POST",
+      headers: {
+        "Content-Type":  "application/json",
+        "Authorization": `Bearer ${config.apiKey.trim()}`,
+        "Accept":        "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    const raw = await res.json().catch(() => ({ status: res.status }));
+    if (res.ok) return { ok: true, raw };
+    return {
+      ok: false,
+      error: raw?.message || raw?.error || raw?.detail || `HTTP ${res.status}`,
+      raw,
+    };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || "Хатои шабака" };
+  }
+}
+
+// ── Main Page ─────────────────────────────────────────────
+export default function SmsPage() {
+  const [mounted, setMounted]       = useState(false);
+  const [tab, setTab]               = useState<"queue"|"history"|"templates"|"settings">("queue");
+  const [config, setConfig]         = useState<SmsConfig>({ apiKey: "", senderName: "BurjiBohtar" });
+  const [history, setHistory]       = useState<SmsRecord[]>([]);
+  const [templates, setTemplates]   = useState<Template[]>(DEFAULT_TEMPLATES);
+  const [sending, setSending]       = useState(false);
+  const [selClients, setSelClients] = useState<Set<string>>(new Set());
+  const [tmplId, setTmplId]         = useState("t1");
+  const [customText, setCustomText] = useState("");
+  const [useCustom, setUseCustom]   = useState(false);
+  const [search, setSearch]         = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+
+  // Config: apiKey saved
+  const [cfgKey, setCfgKey]         = useState("");
+  const [cfgSender, setCfgSender]   = useState("BurjiBohtar");
+
+  useEffect(() => {
+    useAuthStore.persist.rehydrate();
+    useStore.persist.rehydrate();
+    const cfg = loadJSON(CONFIG_KEY, { apiKey: "", senderName: "BurjiBohtar" });
+    setConfig(cfg);
+    setCfgKey(cfg.apiKey || "");
+    setCfgSender(cfg.senderName || "BurjiBohtar");
+    setHistory(loadJSON(HISTORY_KEY, []));
+    setTemplates(loadJSON(TEMPLATE_KEY, DEFAULT_TEMPLATES));
+    setMounted(true);
+  }, []);
+
+  const { isLoggedIn, hasAccess, currentUser } = useAuthStore();
+  const { payments, contracts } = useStore();
+  const allApts = Object.values(useStore.getState().aptsByProject || {}).flat() as any[];
+
+  if (!mounted || !isLoggedIn) return null;
+  if (!hasAccess("sms", "view")) return (
+    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-3">
       <div className="text-4xl">🔒</div>
       <div className="text-[15px] font-semibold">Дастрасӣ маҳдуд</div>
-      <div className="text-[12px] text-gray-400">SMS — дастрасӣ нест</div>
     </div>
   );
 
-  // ── Build real queue from contracts + payments ──
-  const today = new Date(); today.setHours(0,0,0,0);
-  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
-  const nextWeek  = new Date(today); nextWeek.setDate(nextWeek.getDate()+7);
+  const canEdit = hasAccess("sms", "edit");
 
-  const queue: QueueItem[] = [];
-
-  projects.filter(p=>p.status==="active").forEach(proj => {
-    getApts(proj.id).filter(a=>a.status==="sold"&&a.client&&a.clientPhone).forEach(apt => {
-      const contract = contracts?.[apt.id];
-      const pays     = payments[apt.id] ?? [];
-      const total    = aptTotalPrice(apt.area, apt.pricePerSqm);
-      const paid     = pays.reduce((s,p)=>s+p.sumTJS,0);
-      const debt     = total - paid;
-      if (debt <= 0) return;
-
-      // Calculate expected next payment date
-      let nextDue: Date | null = null;
-      let nextAmount = 0;
-      let overdDays  = 0;
-
-      if (contract?.paymentType === "install" && contract.installmentMonths > 0) {
-        const start    = new Date(contract.contractDate);
-        const monthly  = Math.round((contract.totalDisplay - Math.round(contract.totalDisplay*(contract.downPaymentPct/100))) / contract.installmentMonths);
-        const monthsPaid = pays.length;
-        nextDue    = new Date(start);
-        nextDue.setMonth(nextDue.getMonth() + monthsPaid + 1);
-        nextDue.setHours(0,0,0,0);
-        nextAmount = monthly;
-        overdDays  = Math.max(0, Math.floor((today.getTime() - nextDue.getTime()) / 86400000));
-      } else {
-        // No schedule — just show if has debt
-        if (debt > 0) {
-          nextDue    = new Date(today);
-          nextAmount = Math.round(debt);
-          overdDays  = 30; // assume overdue
-        }
-      }
-
-      if (!nextDue) return;
-
-      const diff = Math.floor((nextDue.getTime() - today.getTime()) / 86400000);
-
-      let type: QueueItem["type"] | null = null;
-      let dueLabel = "";
-      if (overdDays > 0) { type = "overdue"; dueLabel = `${overdDays} рӯз таъхир`; }
-      else if (diff === 1) { type = "due_tomorrow"; dueLabel = "Фардо"; }
-      else if (diff >= 0 && diff <= 7) { type = "due_week"; dueLabel = `${diff} рӯз дигар`; }
-
-      if (type) {
-        queue.push({ aptId:apt.id, clientName:apt.client!, phone:apt.clientPhone!,
-          aptNum:apt.number, projectName:proj.name,
-          amount:nextAmount, dueLabel, overdueDays:overdDays, type });
-      }
+  // Clients with phone numbers
+  const clients = allApts
+    .filter((a: any) => a.client && a.clientPhone)
+    .filter((a: any) => {
+      if (!search) return true;
+      return (
+        a.client.toLowerCase().includes(search.toLowerCase()) ||
+        a.clientPhone.includes(search)
+      );
     });
-  });
 
-  const overdue   = queue.filter(q=>q.type==="overdue");
-  const dueTomorrow = queue.filter(q=>q.type==="due_tomorrow");
-  const dueWeek   = queue.filter(q=>q.type==="due_week");
+  const selTemplate = templates.find(t => t.id === tmplId) || templates[0];
 
-  const sendOne = async (item: QueueItem) => {
-    const triggerMap = { due_tomorrow:"payment_due", overdue:"overdue", due_week:"payment_due" } as const;
-    const tmpl = templates.find(t=>t.trigger===triggerMap[item.type]&&t.isDefault);
-    if (!tmpl) { alert("Шаблон ёфт нашуд"); return; }
-    const text = fillTemplate(tmpl.text, {
-      "ном": item.clientName, "маблағ": item.amount.toLocaleString("ru"),
-      "кв_рақам": String(item.aptNum), "лоиҳа": item.projectName,
-      "сана": item.dueLabel, "қисмпардохт": item.amount.toLocaleString("ru"),
-      "рӯз_таъхир": String(item.overdueDays),
-    });
-    setSending(s=>new Set(s).add(item.aptId));
-    await sendSms(item.phone, text, {
-      aptId:item.aptId, clientName:item.clientName, phone:item.phone,
-      trigger: item.type==="overdue"?"overdue":"payment_due",
-      createdBy: currentUser?.name??"",
-    });
-    setSending(s=>{ const n=new Set(s); n.delete(item.aptId); return n; });
+  const buildText = (apt: any): string => {
+    const pays  = (payments[apt.id] || []);
+    const paid  = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
+    const cont  = contracts?.[apt.id];
+    const total = cont?.totalTJS || (apt.area * apt.pricePerSqm) || 0;
+    const debt  = Math.max(0, total - paid);
+    const lastPay = pays.at(-1);
+
+    const base = useCustom ? customText : (selTemplate?.text || "");
+    return base
+      .replace(/{name}/g,   apt.client || "")
+      .replace(/{phone}/g,  "+992 37 888-66-66")
+      .replace(/{apt}/g,    apt.number || "")
+      .replace(/{amount}/g, (lastPay?.sumTJS || 0).toLocaleString("ru"))
+      .replace(/{debt}/g,   debt.toLocaleString("ru"))
+      .replace(/{total}/g,  total.toLocaleString("ru"))
+      .replace(/{date}/g,   new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
   };
 
-  const sendAll = async (items: QueueItem[]) => {
-    for (const item of items) await sendOne(item);
+  const toggleClient = (id: string) => {
+    setSelClients(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
   };
 
-  const wasSent = (aptId: string) =>
-    messages.some(m=>m.aptId===aptId && m.status==="sent" &&
-      new Date(m.createdAt).toDateString()===new Date().toDateString());
+  const sendAll = async () => {
+    if (!config.apiKey) { alert("API ключро дар Танзимот ворид кунед"); setTab("settings"); return; }
+    const targets = clients.filter((a: any) => selClients.has(a.id));
+    if (!targets.length) { alert("Ягон мизоҷ интихоб нашудааст"); return; }
+    if (!window.confirm(`${targets.length} нафар мизоҷ ба SMS фиристода мешавад?`)) return;
+
+    setSending(true);
+    const newRecs: SmsRecord[] = [];
+
+    for (const apt of targets) {
+      const text = buildText(apt);
+      const result = await sendSMS(apt.clientPhone, text, config);
+      const rec: SmsRecord = {
+        id: `sms-${Date.now()}-${apt.id}`,
+        date: new Date().toLocaleString("ru"),
+        phone: apt.clientPhone,
+        client: apt.client,
+        text,
+        status: result.ok ? "ok" : "error",
+        error: result.error,
+      };
+      newRecs.push(rec);
+      await new Promise(r => setTimeout(r, 300)); // rate limit
+    }
+
+    const updated = [...newRecs, ...history].slice(0, 500);
+    setHistory(updated);
+    saveJSON(HISTORY_KEY, updated);
+    setSending(false);
+    setSelClients(new Set());
+    setTab("history");
+  };
+
+  const saveConfig = () => {
+    const cfg = { apiKey: cfgKey.trim(), senderName: cfgSender.trim() || "BurjiBohtar" };
+    setConfig(cfg);
+    saveJSON(CONFIG_KEY, cfg);
+    alert("✅ Танзимот сабт шуд");
+  };
+
+  const filteredHistory = history.filter(h =>
+    (filterStatus === "all" || h.status === filterStatus) &&
+    (!search || h.client.toLowerCase().includes(search.toLowerCase()) || h.phone.includes(search))
+  );
+
+  const okCount   = history.filter(h => h.status === "ok").length;
+  const errCount  = history.filter(h => h.status === "error").length;
+  const weekCount = history.filter(h => {
+    const d = new Date(h.date);
+    return (Date.now() - d.getTime()) < 7*864e5;
+  }).length;
+
+  const inp = "w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px] focus:outline-none focus:border-gray-300";
+  const TABS = [
+    ["queue","📤 Навбат"],
+    ["history","📋 Таърих"],
+    ["templates","✏️ Шаблонҳо"],
+    ["settings","⚙️ Танзимот"],
+  ];
 
   return (
     <div className="min-h-screen bg-[#f7f7f5]">
-      <Navbar />
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <Navbar/>
+      <div className="max-w-4xl mx-auto px-4 py-5">
+
+        {/* Header */}
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
-            <h1 className="text-[18px] font-semibold">SMS Огоҳиҳо</h1>
-            <p className="text-[12px] text-gray-400 mt-0.5">
-              {isConfigured ? "✅ payom.tj пайваст" : "⚠️ Демо режим — API ключ лозим аст"}
-            </p>
+            <h1 className="text-[18px] font-semibold">💬 SMS</h1>
+            <p className="text-[12px] text-gray-400 mt-0.5">payom.tj · {config.senderName}</p>
           </div>
-          {queue.length>0 && tab==="queue" && (
-            <button onClick={()=>sendAll(queue.filter(q=>!wasSent(q.aptId)))}
-              className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">
-              Ба ҳамааш SMS ({queue.filter(q=>!wasSent(q.aptId)).length})
-            </button>
-          )}
+          <div className="flex gap-2">
+            {!config.apiKey && (
+              <div className="px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-700">
+                ⚠️ API ключ танзим нашудааст
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* KPI */}
+        {/* Stats */}
         <div className="grid grid-cols-3 gap-3 mb-5">
           {[
-            {lbl:"Таъхир",      val:overdue.length,    c:"text-red-600",   bg:"bg-red-50"},
-            {lbl:"Фардо пардохт",val:dueTomorrow.length,c:"text-amber-600", bg:"bg-amber-50"},
-            {lbl:"Ин ҳафта",   val:dueWeek.length,    c:"text-blue-600",  bg:""},
-          ].map(k=>(
-            <div key={k.lbl} className={`bg-white border border-gray-100 rounded-2xl p-4 ${k.bg}`}>
-              <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
-              <div className={`text-[24px] font-semibold ${k.c}`}>{k.val}</div>
-              <div className="text-[11px] text-gray-400">нафар</div>
+            { l: "Умумӣ фиристода", v: history.length, c: "text-gray-700" },
+            { l: "Ин ҳафта",        v: weekCount,       c: "text-blue-600" },
+            { l: "Хатогӣ",          v: errCount,        c: errCount>0?"text-red-500":"text-gray-400" },
+          ].map(s => (
+            <div key={s.l} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+              <div className="text-[10px] text-gray-400 mb-1">{s.l}</div>
+              <div className={`text-[20px] font-bold ${s.c}`}>{s.v}</div>
             </div>
           ))}
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-5 bg-gray-100 rounded-xl p-1 w-fit">
-          {[["queue","Навбат"],["history","Таърих"],["templates","Шаблонҳо"],["settings","API Танзим"]].map(([k,l])=>(
-            <button key={k} onClick={()=>setTab(k as any)}
-              className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>
-              {l}{k==="queue"&&queue.length>0?` (${queue.length})`:""}
+        <div className="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+          {TABS.map(([k,l]) => (
+            <button key={k} onClick={() => setTab(k as any)}
+              className={`px-4 py-2 rounded-lg text-[12px] font-medium transition-all ${tab===k?"bg-white shadow-sm text-[#1a1a1a]":"text-gray-500 hover:text-gray-700"}`}>
+              {l}
             </button>
           ))}
         </div>
 
-        {/* QUEUE */}
-        {tab==="queue" && (
+        {/* ── QUEUE TAB ── */}
+        {tab === "queue" && (
           <div className="space-y-4">
-            {overdue.length>0&&<QueueSection title="🔴 Таъхир" items={overdue} wasSent={wasSent} sending={sending} onSend={sendOne} onSendAll={()=>sendAll(overdue)}/>}
-            {dueTomorrow.length>0&&<QueueSection title="🟡 Фардо пардохт" items={dueTomorrow} wasSent={wasSent} sending={sending} onSend={sendOne} onSendAll={()=>sendAll(dueTomorrow)}/>}
-            {dueWeek.length>0&&<QueueSection title="🔵 Ин ҳафта" items={dueWeek} wasSent={wasSent} sending={sending} onSend={sendOne} onSendAll={()=>sendAll(dueWeek)}/>}
-            {queue.length===0&&(
-              <div className="bg-white border border-gray-100 rounded-2xl p-12 text-center text-gray-400">
-                <div className="text-3xl mb-3">✅</div>
-                <div className="text-[13px]">Ҳамаи пардохтҳо дар мӯҳлат · SMS лозим нест</div>
+            {/* Template selector */}
+            <div className="bg-white border border-gray-100 rounded-2xl p-4">
+              <div className="text-[12px] font-semibold mb-3">1. Шаблон интихоб кунед</div>
+              <div className="flex flex-col gap-2">
+                {templates.map(t => (
+                  <label key={t.id} className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${!useCustom&&tmplId===t.id?"border-[#1a1a1a] bg-gray-50":"border-gray-100 hover:border-gray-200"}`}>
+                    <input type="radio" checked={!useCustom && tmplId===t.id}
+                      onChange={() => { setTmplId(t.id); setUseCustom(false); }}
+                      className="mt-0.5"/>
+                    <div>
+                      <div className="text-[12px] font-medium">{t.name}</div>
+                      <div className="text-[11px] text-gray-400 mt-0.5">{t.text.slice(0,80)}...</div>
+                    </div>
+                  </label>
+                ))}
+                <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${useCustom?"border-[#1a1a1a] bg-gray-50":"border-gray-100 hover:border-gray-200"}`}>
+                  <input type="radio" checked={useCustom} onChange={() => setUseCustom(true)} className="mt-0.5"/>
+                  <div className="flex-1">
+                    <div className="text-[12px] font-medium">Матни худсохта</div>
+                    {useCustom && (
+                      <textarea rows={3} className={inp+" mt-2 resize-none"}
+                        value={customText} onChange={e=>setCustomText(e.target.value)}
+                        placeholder="Матнро ворид кунед... {name} {amount} {debt} {apt} {date}"/>
+                    )}
+                  </div>
+                </label>
               </div>
+              <div className="mt-3 text-[10px] text-gray-400 bg-gray-50 rounded-lg px-3 py-2">
+                Вожаҳо: <code>{"{name}"}</code> ном · <code>{"{amount}"}</code> охирин пардохт ·
+                <code>{"{debt}"}</code> қарз · <code>{"{apt}"}</code> квартира · <code>{"{date}"}</code> сана
+              </div>
+            </div>
+
+            {/* Client selector */}
+            <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-50">
+                <div className="text-[12px] font-semibold">2. Мизоҷон интихоб кунед</div>
+                <div className="flex gap-2">
+                  <button onClick={() => setSelClients(new Set(clients.map((a:any)=>a.id)))}
+                    className="text-[11px] text-blue-600 hover:underline">Ҳама</button>
+                  <button onClick={() => setSelClients(new Set())}
+                    className="text-[11px] text-gray-400 hover:underline">Тоза</button>
+                </div>
+              </div>
+              <div className="px-4 py-3 border-b border-gray-50">
+                <input className={inp} placeholder="🔍 Ҷустуҷӯ..." value={search}
+                  onChange={e=>setSearch(e.target.value)}/>
+              </div>
+              <div className="max-h-72 overflow-y-auto">
+                {clients.length === 0 && (
+                  <div className="text-center py-8 text-gray-400 text-[13px]">
+                    Мизоҷ бо рақами телефон ёфт нашуд
+                  </div>
+                )}
+                {clients.map((apt: any) => {
+                  const isSel = selClients.has(apt.id);
+                  return (
+                    <div key={apt.id} onClick={() => toggleClient(apt.id)}
+                      className={`flex items-center gap-3 px-4 py-3 border-b border-gray-50 cursor-pointer transition-colors ${isSel?"bg-blue-50":"hover:bg-gray-50"}`}>
+                      <div className={`w-4 h-4 rounded-md border-2 flex items-center justify-center flex-shrink-0 ${isSel?"bg-[#1a1a1a] border-[#1a1a1a]":"border-gray-300"}`}>
+                        {isSel && <div className="text-white text-[8px] font-bold">✓</div>}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[12px] font-medium">{apt.client}</div>
+                        <div className="text-[11px] text-gray-400">{displayPhone(apt.clientPhone)} · кв.{apt.number}</div>
+                      </div>
+                      {isSel && (
+                        <div className="text-[10px] text-gray-400 truncate max-w-[180px]">
+                          {buildText(apt).slice(0,50)}...
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Send button */}
+            {canEdit && (
+              <button onClick={sendAll} disabled={sending || selClients.size===0}
+                className="w-full py-3 bg-[#1a1a1a] text-white rounded-2xl text-[13px] font-semibold hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                {sending
+                  ? "⏳ Фиристода истодааст..."
+                  : `📤 Фиристодан (${selClients.size} нафар)`
+                }
+              </button>
             )}
           </div>
         )}
 
-        {/* HISTORY */}
-        {tab==="history" && (
-          <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-              <span className="text-[13px] font-semibold">Таърихи фиристодашуда ({messages.length})</span>
+        {/* ── HISTORY TAB ── */}
+        {tab === "history" && (
+          <div className="space-y-3">
+            <div className="flex gap-2 flex-wrap">
+              <input className={inp+" flex-1 min-w-[200px]"} placeholder="🔍 Ҷустуҷӯ..."
+                value={search} onChange={e=>setSearch(e.target.value)}/>
+              {["all","ok","error"].map(s => (
+                <button key={s} onClick={() => setFilterStatus(s)}
+                  className={`px-3 py-2 rounded-xl text-[11px] border transition-all ${filterStatus===s?"bg-[#1a1a1a] text-white border-transparent":"border-gray-100 text-gray-500 hover:border-gray-200"}`}>
+                  {s==="all"?"Ҳама":s==="ok"?"✅ Муваффақ":"❌ Хатогӣ"}
+                </button>
+              ))}
+              {history.length > 0 && (
+                <button onClick={() => { if(window.confirm("Таърих тоза карда мешавад?")) { setHistory([]); saveJSON(HISTORY_KEY,[]); }}}
+                  className="px-3 py-2 rounded-xl text-[11px] border border-red-100 text-red-400 hover:bg-red-50">
+                  🗑 Тоза
+                </button>
+              )}
             </div>
-            <table className="w-full text-[12px]">
-              <thead><tr className="border-b border-gray-100">
-                {["Сана","Мизоҷ","Телефон","Матн","Ҳолат"].map(h=>(
-                  <th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {messages.length===0&&<tr><td colSpan={5} className="text-center py-8 text-gray-400">Таърих холӣ аст</td></tr>}
-                {messages.map(m=>(
-                  <tr key={m.id} className="border-b border-gray-50 hover:bg-gray-50">
-                    <td className="py-2.5 px-4 text-gray-500 whitespace-nowrap text-[11px]">
-                      {new Date(m.createdAt).toLocaleDateString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
-                    </td>
-                    <td className="py-2.5 px-4 font-medium">{m.clientName}</td>
-                    <td className="py-2.5 px-4 text-gray-500">{m.phone}</td>
-                    <td className="py-2.5 px-4 text-gray-500 max-w-xs truncate">{m.text}</td>
-                    <td className="py-2.5 px-4">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                        m.status==="sent"?"bg-green-50 text-green-700":
-                        m.status==="failed"?"bg-red-50 text-red-700":"bg-amber-50 text-amber-700"}`}>
-                        {m.status==="sent"?"Фиристода шуд":m.status==="failed"?"Хатогӣ":"Дар интизор"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+            <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-50 flex items-center justify-between">
+                <span className="text-[12px] font-semibold">
+                  Таърихи фиристодашуда ({filteredHistory.length})
+                </span>
+                <div className="flex gap-3 text-[11px]">
+                  <span className="text-green-600">✅ {okCount}</span>
+                  <span className="text-red-500">❌ {errCount}</span>
+                </div>
+              </div>
+              {filteredHistory.length === 0 ? (
+                <div className="text-center py-12 text-gray-400">
+                  <div className="text-3xl mb-2">📭</div>
+                  <div className="text-[13px]">Таърих холӣ аст</div>
+                </div>
+              ) : (
+                <table className="w-full text-[12px]">
+                  <thead>
+                    <tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
+                      <th className="text-left px-4 py-2.5">Сана</th>
+                      <th className="text-left px-4 py-2.5">Мизоҷ</th>
+                      <th className="text-left px-4 py-2.5">Телефон</th>
+                      <th className="text-left px-4 py-2.5">Матн</th>
+                      <th className="text-right px-4 py-2.5">Ҳолат</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredHistory.map((h,i) => (
+                      <tr key={h.id} className={`border-b border-gray-50 ${i%2===1?"bg-gray-50/30":""}`}>
+                        <td className="px-4 py-3 text-gray-400 whitespace-nowrap">{h.date}</td>
+                        <td className="px-4 py-3 font-medium">{h.client}</td>
+                        <td className="px-4 py-3 text-gray-500">{displayPhone(h.phone)}</td>
+                        <td className="px-4 py-3 text-gray-500 max-w-[220px] truncate" title={h.text}>{h.text}</td>
+                        <td className="px-4 py-3 text-right">
+                          {h.status === "ok"
+                            ? <span className="text-green-600 font-medium">✅ Муваффақ</span>
+                            : <span className="text-red-500 font-medium" title={h.error}>❌ Хатогӣ</span>
+                          }
+                          {h.error && (
+                            <div className="text-[9px] text-red-400 mt-0.5">{h.error.slice(0,40)}</div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         )}
 
-        {/* TEMPLATES */}
-        {tab==="templates" && (
+        {/* ── TEMPLATES TAB ── */}
+        {tab === "templates" && (
           <div className="space-y-3">
-            {templates.map(t=>(
+            {templates.map((t,i) => (
               <div key={t.id} className="bg-white border border-gray-100 rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-[13px] font-semibold">{t.name}</div>
-                  {t.isDefault&&<span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">Стандарт</span>}
+                <div className="flex items-center gap-2 mb-2">
+                  <input className={inp+" flex-1"} value={t.name}
+                    onChange={e => {
+                      const updated = templates.map((x,j) => j===i ? {...x,name:e.target.value} : x);
+                      setTemplates(updated); saveJSON(TEMPLATE_KEY, updated);
+                    }}/>
+                  {templates.length > 1 && (
+                    <button onClick={() => {
+                      const updated = templates.filter((_,j)=>j!==i);
+                      setTemplates(updated); saveJSON(TEMPLATE_KEY,updated);
+                    }} className="px-3 py-2 border border-red-100 text-red-400 rounded-xl text-[11px] hover:bg-red-50">✕</button>
+                  )}
                 </div>
-                <textarea className="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[12px] resize-none" rows={3}
-                  value={t.text} onChange={e=>updateTemplate(t.id,e.target.value)}/>
-                <div className="text-[10px] text-gray-400 mt-1">{t.text.length} аломат</div>
+                <textarea rows={3} className={inp+" resize-none"} value={t.text}
+                  onChange={e => {
+                    const updated = templates.map((x,j) => j===i ? {...x,text:e.target.value} : x);
+                    setTemplates(updated); saveJSON(TEMPLATE_KEY,updated);
+                  }}/>
+                <div className="text-[10px] text-gray-400 mt-1">
+                  {t.text.length} белгӣ · вожаҳо: {"{name} {amount} {debt} {apt} {date}"}
+                </div>
               </div>
             ))}
-            <div className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl p-4 text-[12px] text-gray-500">
-              <div className="font-medium mb-2">Тағирёбандаҳо:</div>
-              <div className="flex flex-wrap gap-2">
-                {["{ном}","{маблағ}","{кв_рақам}","{лоиҳа}","{сана}","{қисмпардохт}","{рӯз_таъхир}"].map(v=>(
-                  <span key={v} className="px-2 py-0.5 bg-white border border-gray-200 rounded-lg font-mono text-[11px]">{v}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* API SETTINGS */}
-        {tab==="settings" && (
-          <ApiSettings apiKey={apiKey} senderName={senderName} isConfigured={isConfigured} setApiConfig={setApiConfig}/>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function QueueSection({title,items,wasSent,sending,onSend,onSendAll}:any) {
-  return (
-    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-        <span className="text-[13px] font-semibold">{title} · {items.length} нафар</span>
-        <button onClick={onSendAll}
-          className="text-[11px] px-3 py-1.5 bg-[#1a1a1a] text-white rounded-lg hover:bg-gray-800">
-          Ба ҳамааш →
-        </button>
-      </div>
-      {items.map((item:any)=>{
-        const sent=wasSent(item.aptId);
-        const inProgress=sending.has(item.aptId);
-        return (
-          <div key={item.aptId} className="flex items-center gap-3 px-5 py-3 border-b border-gray-50 last:border-0">
-            <div className={`w-2 h-2 rounded-full flex-shrink-0 ${item.type==="overdue"?"bg-red-500":item.type==="due_tomorrow"?"bg-amber-400":"bg-blue-400"}`}/>
-            <div className="flex-1 min-w-0">
-              <div className="text-[12px] font-medium">{item.clientName}</div>
-              <div className="text-[11px] text-gray-400">
-                кв.{item.aptNum} · {item.projectName} · {item.phone}
-              </div>
-            </div>
-            <div className="text-right flex-shrink-0">
-              <div className="text-[12px] font-semibold">{item.amount.toLocaleString()} TJS</div>
-              <div className={`text-[10px] font-medium ${item.type==="overdue"?"text-red-600":"text-amber-600"}`}>{item.dueLabel}</div>
-            </div>
-            <button
-              disabled={sent||inProgress}
-              onClick={()=>onSend(item)}
-              className={`flex-shrink-0 text-[11px] px-3 py-1.5 rounded-lg font-medium transition-all ${
-                sent?"bg-green-50 text-green-700 cursor-default":
-                inProgress?"bg-gray-100 text-gray-400 cursor-wait":
-                "bg-[#1a1a1a] text-white hover:bg-gray-800"}`}>
-              {sent?"✓ Фиристода":inProgress?"...":"SMS →"}
+            <button onClick={() => {
+              const newT: Template = { id: `t${Date.now()}`, name: "Шаблони нав", text: "Муҳтарам {name}," };
+              const updated = [...templates, newT];
+              setTemplates(updated); saveJSON(TEMPLATE_KEY, updated);
+            }} className="w-full py-2.5 border border-dashed border-gray-200 rounded-2xl text-[12px] text-gray-400 hover:border-gray-300 hover:text-gray-500">
+              + Шаблони нав илова кардан
             </button>
           </div>
-        );
-      })}
+        )}
+
+        {/* ── SETTINGS TAB ── */}
+        {tab === "settings" && (
+          <div className="bg-white border border-gray-100 rounded-2xl p-5 space-y-4">
+            <div className="text-[13px] font-semibold">API — payom.tj</div>
+
+            <div className="bg-gray-50 rounded-xl px-4 py-3 text-[11px] font-mono text-gray-500 space-y-1">
+              <div>POST https://gateway.payom.tj/api/message</div>
+              <div>Authorization: Bearer <span className="text-amber-600">API_KEY</span></div>
+              <div className="text-[10px] text-gray-400 mt-1 font-sans">
+                Рақами телефон: автоматӣ ба формати 992XXXXXXXXX табдил мешавад
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] text-gray-400 block mb-1">API Ключ (Bearer Token)*</label>
+              <input type="password" className={inp} value={cfgKey}
+                onChange={e=>setCfgKey(e.target.value)}
+                placeholder="API ключро ворид кунед..."/>
+            </div>
+
+            <div>
+              <label className="text-[11px] text-gray-400 block mb-1">senderName (имени отправителя)</label>
+              <input className={inp} value={cfgSender} onChange={e=>setCfgSender(e.target.value)}
+                placeholder="BurjiBohtar"/>
+              <div className="text-[10px] text-gray-400 mt-1">
+                Бояд дар payom.tj сабт шуда бошад
+              </div>
+            </div>
+
+            <button onClick={saveConfig}
+              className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+              💾 Сабт кардан
+            </button>
+
+            {/* Test SMS */}
+            <div className="border-t border-gray-100 pt-4">
+              <div className="text-[12px] font-medium mb-2">SMS озмоишӣ</div>
+              <TestSMS config={{ apiKey: cfgKey, senderName: cfgSender }}/>
+            </div>
+
+            {/* Error help */}
+            <div className="border-t border-gray-100 pt-4">
+              <div className="text-[11px] font-medium text-gray-500 mb-2">Агар хатогӣ бошад:</div>
+              <div className="space-y-1.5 text-[11px] text-gray-400">
+                <div>• API ключро аз кабинети payom.tj нав гиред</div>
+                <div>• senderName бояд дар payom.tj тасдиқ шуда бошад</div>
+                <div>• Рақамро бо +992 ё 992 ворид кунед — худкор иваз мешавад</div>
+                <div>• Ба payom.tj занг занед: барои тасдиқи senderName</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
     </div>
   );
 }
 
-function ApiSettings({apiKey,senderName,isConfigured,setApiConfig}:any) {
-  const [key,setKey]=useState(apiKey);
-  const [sender,setSender]=useState(senderName);
-  const [saved,setSaved]=useState(false);
-  const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[12px]";
+// ── Test SMS Component ────────────────────────────────────
+function TestSMS({ config }: { config: SmsConfig }) {
+  const [phone, setPhone]   = useState("");
+  const [text, setText]     = useState("Тест SMS аз Бурҷи Бохтар");
+  const [result, setResult] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+
+  const inp = "w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+
+  const test = async () => {
+    if (!config.apiKey) { setResult("❌ Аввал API ключро ворид кунед"); return; }
+    if (!phone) { setResult("❌ Рақами телефонро ворид кунед"); return; }
+    setLoading(true); setResult("");
+    const res = await sendSMS(phone, text, config);
+    setResult(res.ok
+      ? `✅ Муваффақ фиристода шуд! (${formatPhone(phone)})`
+      : `❌ Хатогӣ: ${res.error} | Raw: ${JSON.stringify(res.raw)}`
+    );
+    setLoading(false);
+  };
+
   return (
-    <div className="max-w-lg">
-      <div className="bg-white border border-gray-100 rounded-2xl p-5">
-        <div className="text-[14px] font-semibold mb-4">API — payom.tj</div>
-        <div className="bg-gray-50 rounded-xl p-3 mb-4 font-mono text-[11px] text-gray-600">
-          POST https://gateway.payom.tj/api/message<br/>
-          Authorization: Bearer <span className="text-amber-600">API_KEY</span>
+    <div className="space-y-2">
+      <input className={inp} value={phone} onChange={e=>setPhone(e.target.value)}
+        placeholder="+992 90 XXX-XX-XX"/>
+      <input className={inp} value={text} onChange={e=>setText(e.target.value)}/>
+      <button onClick={test} disabled={loading}
+        className="w-full py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 disabled:opacity-40">
+        {loading ? "⏳ Фиристода истодааст..." : "📤 Тест фиристодан"}
+      </button>
+      {result && (
+        <div className={`text-[11px] px-3 py-2 rounded-lg ${result.startsWith("✅")?"bg-green-50 text-green-700":"bg-red-50 text-red-600"}`}>
+          {result}
         </div>
-        <div className="space-y-3">
-          <div><label className="text-[11px] text-gray-400 block mb-1">API Ключ (Bearer Token)</label>
-            <input type="password" className={inp} value={key} onChange={e=>setKey(e.target.value)} placeholder="Ключро ин ҷо ворид кунед"/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">senderName</label>
-            <input className={inp} value={sender} onChange={e=>setSender(e.target.value)} placeholder="BurjiBohtar"/></div>
-        </div>
-        <button onClick={()=>{setApiConfig(key,sender);setSaved(true);setTimeout(()=>setSaved(false),2000);}}
-          className={`mt-4 px-5 py-2.5 rounded-xl text-[12px] font-medium transition-all ${saved?"bg-green-50 text-green-700":"bg-[#1a1a1a] text-white hover:bg-gray-800"}`}>
-          {saved?"✓ Сабт шуд":"Сабт кардан"}
-        </button>
-        {!isConfigured&&(
-          <div className="mt-3 text-[11px] text-amber-600 bg-amber-50 rounded-xl px-3 py-2">
-            ⚠️ API ключ нест — SMS дар демо режим кор мекунад (реалан нафиристода мешавад)
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

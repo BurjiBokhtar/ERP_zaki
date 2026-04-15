@@ -12,6 +12,24 @@ import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
 const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
+
+// Format phone to +992 XX XXX-XXXX
+const formatPhone = (raw?: string): string => {
+  if (!raw) return "";
+  let p = raw.replace(/\D/g, ""); // digits only
+  if (p.startsWith("00")) p = p.slice(2);
+  if (p.startsWith("0"))  p = "992" + p.slice(1);
+  if (p.length === 9)     p = "992" + p;
+  if (p.length === 12 && p.startsWith("992")) {
+    // +992 XX XXX-XXXX
+    return `+992 ${p.slice(3,5)} ${p.slice(5,8)}-${p.slice(8,12)}`;
+  }
+  if (p.length === 11 && p.startsWith("7")) {
+    return `+7 (${p.slice(1,4)}) ${p.slice(4,7)}-${p.slice(7,9)}-${p.slice(9,11)}`;
+  }
+  // fallback: return original with + if starts with country code
+  return raw.startsWith("+") ? raw : `+${p}`;
+};
 // Use inline styles - NOT className strings - so Tailwind purge cannot remove them
 const APT_STYLE: Record<string, React.CSSProperties> = {
   free: { background:"#dcfce7", color:"#15803d", border:"1px solid #86efac" },
@@ -526,7 +544,7 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
         <div className="px-4 pt-3 pb-2">
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
             <div className="text-[11px] text-amber-700 font-semibold mb-1">⚠️ Маълумоти мизоҷ боқӣ мондааст</div>
-            <div className="text-[10px] text-amber-600 mb-2">{apt.client} · {apt.clientPhone||"—"}</div>
+            <div className="text-[10px] text-amber-600 mb-2">{apt.client} · {formatPhone(apt.clientPhone)||"—"}</div>
             <div className="flex gap-2">
               <button onClick={()=>{
                 if(window.confirm(`Ҳамаи маълумоти «${apt.client}» ва пардохтҳои ӯро ҳазф кунам?
@@ -944,7 +962,7 @@ function ContractView({contract,apt,store}:any) {
       <div className="flex flex-col gap-2">
         {[
           ["Харидор",     contract.clientName],
-          ["Телефон",     contract.clientPhone||"—"],
+          ["Телефон",     formatPhone(contract.clientPhone)||"—"],
           ["Шиноснома",   contract.clientPassport||"—"],
           ["Санаи шарт.", contract.contractDate],
           ["Санаи таҳвил",contract.deliveryDate],
@@ -1054,7 +1072,7 @@ function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
       ):(
         <div className="flex flex-col gap-1">
           {[
-            ["Ном",apt.client??"—"],["Телефон",apt.clientPhone??"—"],
+            ["Ном",apt.client??"—"],["Телефон",formatPhone(apt.clientPhone)??"—"],
             ["Суроға",apt.clientAddress??"—"],["Шиноснома",apt.clientPassport??"—"],
             ["Шартнома №",contract?.id??"—"],["Санаи шарт.",contract?.contractDate??"—"],
           ].map(([k,v])=>(
@@ -1125,7 +1143,7 @@ function HistoryTab({apt}:{apt:Apartment}) {
         <div className="bg-blue-50 rounded-xl p-3 mt-2">
           <div className="text-[12px] font-semibold text-blue-800">Соҳиби кунунӣ</div>
           <div className="text-[12px] mt-1">{apt.client}</div>
-          <div className="text-[11px] text-gray-500">{apt.clientPhone??""}</div>
+          <div className="text-[11px] text-gray-500">{formatPhone(apt.clientPhone)??""}</div>
         </div>
       )}
     </div>
@@ -1299,7 +1317,7 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
 
       rows.push([
         a.client??"-",
-        a.clientPhone??"",
+        formatPhone(a.clientPhone),
         a.clientPassport??"",
         a.number,
         `${a.area}м²`,
@@ -1338,7 +1356,7 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
       const t=aptTotalPrice(a.area,a.pricePerSqm);
       const p=(payments[a.id]??[]).reduce((s:number,py:any)=>s+py.sumTJS,0);
       return [
-        a.client??"-", a.clientPhone??"", a.number,
+        a.client??"-", formatPhone(a.clientPhone), a.number,
         a.area, a.floor, STATUS_TJ[a.status],
         t, p, Math.max(0,t-p)
       ];
@@ -1401,7 +1419,7 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
                 <div className="w-9 h-9 rounded-full bg-[#1a1a1a] text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">{ini}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] font-semibold">{a.client}</div>
-                  <div className="text-[11px] text-gray-400">{a.clientPhone??"—"} · кв.{a.number} · {a.area}м²</div>
+                  <div className="text-[11px] text-gray-400">{formatPhone(a.clientPhone)??"—"} · кв.{a.number} · {a.area}м²</div>
                 </div>
                 <div className="text-right">
                   <div className="text-[12px] font-semibold">{p.toLocaleString()} TJS</div>
