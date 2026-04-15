@@ -59,34 +59,24 @@ async function sendSMS(
 ): Promise<{ ok: boolean; error?: string; raw?: any }> {
   const formattedPhone = formatPhone(phone);
   // payom.tj API format (based on their endpoint)
-  const body = {
-    phone:      formattedPhone,
-    text:       text,
-    sender:     config.senderName || "BurjiBohtar",
-    // alternative field names some providers use:
-    to:         formattedPhone,
-    message:    text,
-    from:       config.senderName || "BurjiBohtar",
-    recipient:  formattedPhone,
-    senderName: config.senderName || "BurjiBohtar",
-  };
-
   try {
-    const res = await fetch("https://gateway.payom.tj/api/message", {
+    // Use Next.js API route as proxy (avoids CORS)
+    const res = await fetch("/api/sms", {
       method:  "POST",
-      headers: {
-        "Content-Type":  "application/json",
-        "Authorization": `Bearer ${config.apiKey.trim()}`,
-        "Accept":        "application/json",
-      },
-      body: JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone:  formattedPhone,
+        text:   text,
+        sender: config.senderName || "BurjiBohtar",
+        apiKey: config.apiKey.trim(),
+      }),
     });
 
     const raw = await res.json().catch(() => ({ status: res.status }));
-    if (res.ok) return { ok: true, raw };
+    if (raw.ok) return { ok: true, raw };
     return {
       ok: false,
-      error: raw?.message || raw?.error || raw?.detail || `HTTP ${res.status}`,
+      error: raw?.error || raw?.data?.message || `HTTP ${res.status}`,
       raw,
     };
   } catch (e: any) {
