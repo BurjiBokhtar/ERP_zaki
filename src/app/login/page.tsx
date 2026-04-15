@@ -174,26 +174,6 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-
-        {/* Demo hint */}
-        <div className="mt-4 bg-white border border-gray-100 rounded-2xl px-4 py-3">
-          <div className="text-[11px] font-medium text-gray-500 mb-2">Демо ҳисобҳо:</div>
-          <div className="space-y-1">
-            {[
-              ["admin@burji.tj",   "admin123",  "Админ"],
-              ["nazarova@burji.tj","ofis123",   "Офис"],
-              ["usmonov@burji.tj", "zavod123",  "Завод"],
-              ["rahimov@burji.tj", "anbar123",  "Анбор"],
-              ["karimi@burji.tj",  "moliya123", "Молия"],
-            ].map(([e,p,r]) => (
-              <div key={e} className="flex items-center justify-between">
-                <button onClick={() => { setEmail(e); setPass(p); }}
-                  className="text-[11px] text-blue-600 hover:underline">{e}</button>
-                <span className="text-[10px] text-gray-400">{r} · {p}</span>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );
