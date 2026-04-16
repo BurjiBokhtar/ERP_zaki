@@ -16,8 +16,7 @@ const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-di
 const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";color:string}> = {
   sales:      { label:"Фурӯши хона",    type:"income",  color:"#22c55e" },
   production: { label:"Истеҳсолот",     type:"income",  color:"#f59e0b" },
-  purchase:   { label:"Харид (Анбор)",  type:"expense", color:"#3b82f6" },
-  materials:  { label:"Ашёи хом",       type:"expense", color:"#6366f1" },
+  materials:  { label:"Ашёи хом",       type:"expense", color:"#3b82f6" },
   salaries:   { label:"Маош",           type:"expense", color:"#8b5cf6" },
   transport:  { label:"Нақлиёт",        type:"expense", color:"#f97316" },
   utilities:  { label:"Коммуналӣ",      type:"expense", color:"#06b6d4" },
@@ -28,8 +27,23 @@ const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";colo
 
 // Load custom cats from localStorage
 const CUSTOM_KEY = "burji-custom-cats-v2";
-const loadCats = () => { try{ return JSON.parse(localStorage.getItem(CUSTOM_KEY)||"{}"); }catch{ return {}; } };
-const saveCats = (d:any) => { try{ localStorage.setItem(CUSTOM_KEY,JSON.stringify(d)); }catch{} };
+const loadCats = () => {
+  try {
+    // Try localStorage first (fast)
+    const local = localStorage.getItem(CUSTOM_KEY);
+    if (local) return JSON.parse(local);
+    return {};
+  } catch { return {}; }
+};
+const saveCats = (d:any) => {
+  try {
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(d));
+    // Also save to Supabase settings table for persistence
+    import("@/lib/supabase").then(({ dbUpsert }) => {
+      dbUpsert("settings", "custom-cats", { cats: d });
+    }).catch(() => {});
+  } catch {}
+};
 
 // Load custom objects from localStorage
 const OBJ_KEY = "burji-custom-objects-v1";
@@ -46,10 +60,8 @@ interface AgentAdvance  { id:string;agentId:string;date:string;amount:number;not
 
 const TABS = [
   ["ledger","📒 Дафтар"],
-  ["cashflow","💵 Cash Flow"],
   ["overview","📊 Умумӣ"],
-  ["creditors","🔴 Кредиторка"],
-  ["debtors","📋 Дебиторка"],
+  ["agents","🚚 Таъминотчиён"],
   ["salary","👥 Маош"],
   ["invoices","🧾 Счётҳо"],
   ["taxes","🏛 Андозҳо"],
@@ -70,6 +82,16 @@ export default function FinancePage() {
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
     setCustomCats(loadCats());
+    // Also try loading from Supabase (in case localStorage was cleared)
+    import("@/lib/supabase").then(({ dbGetAll }) => {
+      dbGetAll("settings").then((rows: any[]) => {
+        const catRow = rows.find((r:any) => r.id === "custom-cats" || r.data?.cats);
+        if (catRow?.data?.cats && Object.keys(catRow.data.cats).length > 0) {
+          setCustomCats(catRow.data.cats);
+          localStorage.setItem(CUSTOM_KEY, JSON.stringify(catRow.data.cats));
+        }
+      }).catch(() => {});
+    }).catch(() => {});
     setCustomObjs(loadObjs());
     const d=loadAgents();
     setAgentExp(d.e||[]); setAgentAdv(d.a||[]);
@@ -83,14 +105,14 @@ export default function FinancePage() {
     taxRecords,addTaxRecord,payTax,
     budgetItems,setBudgetItem,
     initialBalance,setInitialBalance,
-    projects,suppliers,stock,stockMovements,addStockIn,getApts,payments,contracts,
+    projects,suppliers,stock,addStockIn,
   } = useStore();
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
   // Project-level filtering (must be before early return - no conditional hooks)
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
 
-  // visibleFinanceTx MUST be before return null
+  // visibleFinanceTx MUST be before return null (used in useMemo below)
   const visibleFinanceTx2 = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
     ? financeTx.filter((t:any) => !t.projectId || finAllowedPids.includes(t.projectId))
     : financeTx;
@@ -104,7 +126,7 @@ export default function FinancePage() {
   const ALL_CATS = { ...BASE_CATS, ...customCats };
   // All objects (projects + custom)
   const ALL_OBJS = [
-    ...projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>({ id:String(p.id), label:p.name })),
+    ...projects.filter((p:any)=>p.status==="active").map((p:any)=>({ id:String(p.id), label:p.name })),
     ...customObjs.map(o=>({ id:o, label:o })),
   ];
 
@@ -150,7 +172,7 @@ export default function FinancePage() {
   const removeObj=(name:string)=>{ const u=customObjs.filter(o=>o!==name); setCustomObjs(u); saveObjs(u); };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] ">
+    <div className="min-h-screen bg-[#f7f7f5]">
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
@@ -189,10 +211,7 @@ export default function FinancePage() {
         </div>
 
         {/* ── LEDGER (main Excel-like view) ── */}
-        {tab==="cashflow"&&<CashFlowPanel financeTx={visibleFinanceTx} projects={projects} initialBalance={initialBalance}/>}
-      {tab==="creditors"&&<CreditorsPanel stockMovements={stockMovements} stock={stock} suppliers={suppliers} financeTx={visibleFinanceTx} addTx={addTx} userName={currentUser?.name??""}/>}
-      {tab==="debtors"&&<DebtorsPanel payments={payments} contracts={contracts} projects={projects} getApts={getApts}/>}
-      {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
+        {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
 
         {/* ── OVERVIEW ── */}
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
@@ -213,26 +232,7 @@ export default function FinancePage() {
         {tab==="settings"&&isAdmin&&<SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
       </div>
 
-      {showAdd&&<AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS}
-  stock={stock} suppliers={suppliers}
-  onClose={()=>setShowAdd(false)}
-  onAdd={(tx:any,stockIn?:any)=>{
-    // If purchase with stock → addStockIn handles finance tx internally
-    if(stockIn && stockIn.itemId && stockIn.qty > 0){
-      addStockIn(
-        stockIn.itemId, stockIn.qty, stockIn.price,
-        stockIn.suppId, tx.description,
-        stockIn.date, stockIn.paymentStatus, stockIn.paidAmount
-      );
-      // For debt: still record in finance as 0 (handled in store)
-      // For paid/advance: finance tx created in store
-    } else {
-      // Non-purchase: add finance tx directly
-      addTx(tx);
-    }
-    setShowAdd(false);
-  }}
-  userName={currentUser?.name??""}/>}
+      {showAdd&&<AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} onClose={()=>setShowAdd(false)} onAdd={(tx:any)=>{addTx(tx);setShowAdd(false);}} userName={currentUser?.name??""}/>}
     </div>
   );
 }
@@ -255,7 +255,7 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
     if(dateTo&&t.date>dateTo)return false;
     if(search&&!t.description?.toLowerCase().includes(search.toLowerCase()))return false;
     return true;
-  });
+  }),[financeTx,fType,fCat,fProj,dateFrom,dateTo,search]);
 
   const totalIn  = filtered.filter((t:any)=>t.type==="income").reduce((s:number,t:any)=>s+t.amountTJS,0);
   const totalOut = filtered.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0);
@@ -309,7 +309,7 @@ ${filtered.map((t:any)=>{
         </select>
         <select className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={fProj} onChange={e=>setFProj(e.target.value)}>
           <option value="all">Ҳама объект</option>
-          {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
+          {projects.filter((p:any)=>p.status==="active").map((p:any)=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
         </select>
         <input type="date" className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/>
         <input type="date" className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={dateTo} onChange={e=>setDateTo(e.target.value)}/>
@@ -319,27 +319,7 @@ ${filtered.map((t:any)=>{
           <span className="text-[11px] text-green-600 font-semibold">+{totalIn.toLocaleString()}</span>
           <span className="text-[11px] text-red-500 font-semibold">-{totalOut.toLocaleString()}</span>
           <button onClick={printLedger} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">🖨</button>
-          <button onClick={()=>exportToExcel({
-  sheetName:"Молия",
-  headers:["Сана","Навъ","Категория","Номгӯй/Тавсиф","Объект","Воҳид","Миқдор","Нарх","Маблағ TJS","Корманд"],
-  colWidths:[12,10,15,30,20,8,8,12,14,18],
-  rows:filtered.map((t:any)=>{
-    const p=projects.find((x:any)=>x.id===t.projectId);
-    const cat=ALL_CATS[t.category];
-    return[
-      t.date,
-      t.type==="income"?"Даромад":"Харҷ",
-      cat?.label??t.category,
-      t.description??"",
-      p?.name??"Умумӣ",
-      t.unit??"",
-      t.qty??0,
-      t.price??0,
-      t.type==="income"?t.amountTJS:-t.amountTJS,
-      t.createdBy??""
-    ];
-  })
-},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊 Excel</button>
+          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??'',p?.name??'',t.type==="income"?t.amountTJS:-t.amountTJS,t.createdBy??''];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
         </div>
       </div>
 
@@ -415,7 +395,7 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
         <table className="w-full text-[12px]">
           <thead><tr className="border-b border-gray-100">{["Объект","Даромад","Харҷ","Фоида","Маржа"].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
           <tbody>
-            {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=>{
+            {projects.filter((p:any)=>p.status==="active").map((p:any)=>{
               const inc=financeTx.filter((t:any)=>t.type==="income"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
               const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
               const pr=inc-exp; const m=inc>0?Math.round(pr/inc*100):0;
@@ -666,7 +646,7 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
           <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label>
             <select className={inp} value={form.projectId} onChange={e=>setForm(f=>({...f,projectId:e.target.value}))}>
               <option value="">— умумӣ —</option>
-              {projects.filter((p:any)=>(!p.status||p.status==="active")).map((p:any)=><option key={p.id} value={String(p.id)}>{p.icon} {p.name}</option>)}
+              {projects.filter((p:any)=>p.status==="active").map((p:any)=><option key={p.id} value={String(p.id)}>{p.icon} {p.name}</option>)}
             </select></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Рақами чек</label><input className={inp} value={form.receiptNote} onChange={e=>setForm(f=>({...f,receiptNote:e.target.value}))} placeholder="Чек №..."/></div>
@@ -832,620 +812,21 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
 }
 
 // ── ADD TX MODAL ──────────────────────────────────────────────
-function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,userName}:any) {
-  const [form,setForm]=useState({
-    type:"expense" as "income"|"expense",
-    category:"purchase",
-    amount:"",description:"",date:today(),
-    projectId:"",method:"Ғайринақдӣ",
-    // Stock fields (for purchase category)
-    stockItemId:"",stockQty:"",stockSuppId:"",stockPrice:"",
-    paymentStatus:"paid" as "paid"|"debt"|"advance",
-    paidAmount:"",
-  });
+function AddTxModal({projects,ALL_CATS,ALL_OBJS,onClose,onAdd,userName}:any) {
+  const [form,setForm]=useState({type:"income" as "income"|"expense",category:"sales",amount:"",description:"",date:today(),projectId:"",method:"Ғайринақдӣ"});
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
-  const ff=(k:string)=>(v:any)=>setForm((p:any)=>({...p,[k]:v}));
+  const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
   const cats=Object.entries(ALL_CATS).filter(([,v]:any)=>v.type==="both"||v.type===form.type);
-  const isPurchase = form.category==="purchase";
-  const selectedStock = stock?.find((s:any)=>s.id===form.stockItemId);
-
-  // Auto-calculate amount when stock fields change
-  const unitPrice = +form.stockPrice || selectedStock?.pricePerUnit || 0;
-  const autoAmount = isPurchase && form.stockQty && unitPrice
-    ? (+form.stockQty * unitPrice).toFixed(0)
-    : form.amount;
-
-  const save = () => {
-    const amt = isPurchase ? +(autoAmount||form.amount) : +form.amount;
-    if(!amt){alert("Маблағро ворид кунед");return;}
-    const pid = form.projectId ? +form.projectId : undefined;
-    const desc = isPurchase && selectedStock
-      ? `${selectedStock.name} ${form.stockQty}${selectedStock.unit}`
-      : form.description;
-    if(!desc){alert("Тавсифро ворид кунед");return;}
-    const tx = {
-      type:form.type, category:form.category as TxCategory,
-      amount:amt, currency:"TJS" as Currency, amountTJS:amt,
-      description:desc, date:form.date,
-      projectId:pid, createdBy:userName, method:form.method,
-    };
-    const stockIn = isPurchase && form.stockItemId && form.stockQty ? {
-      itemId: form.stockItemId,
-      qty: +form.stockQty,
-      price: (form.stockPrice > 0 ? form.stockPrice : selectedStock?.pricePerUnit) || 0,
-      suppId: form.stockSuppId,
-      date: form.date,
-      paymentStatus: form.paymentStatus || "paid",
-      paidAmount: form.paymentStatus === "advance" ? +form.paidAmount || 0 : undefined,
-    } : undefined;
-    onAdd(tx, stockIn);
-  };
-
-  return(
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
-          <span className="text-[14px] font-semibold">+ Амалиёти нав</span>
-          <button onClick={onClose} className="text-gray-400 text-xl hover:text-gray-600">✕</button>
-        </div>
-        <div className="p-5 space-y-3">
-
-          {/* Type buttons */}
-          <div className="flex gap-2">
-            {(["income","expense"] as const).map(t=>(
-              <button key={t} onClick={()=>{ff("type")(t);ff("category")(t==="income"?"sales":"purchase");}}
-                className={`flex-1 py-2.5 rounded-xl text-[12px] font-medium border transition-all ${form.type===t?t==="income"?"bg-green-50 text-green-700 border-green-200":"bg-red-50 text-red-700 border-red-200":"border-gray-100 text-gray-400 hover:bg-gray-50"}`}>
-                {t==="income"?"💰 Даромад":"💸 Харҷ / Харид"}
-              </button>
-            ))}
-          </div>
-
-          {/* Category */}
-          <div>
-            <label className="text-[11px] text-gray-400 block mb-1">Категория</label>
-            <select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>
-              {cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </div>
-
-          {/* PURCHASE: Stock fields */}
-          {isPurchase && (
-            <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
-              <div className="text-[11px] font-semibold text-blue-700 mb-1">📦 Маводи харидашуда → Анбор</div>
-              <div>
-                <label className="text-[11px] text-gray-500 block mb-1">Мол (аз Анбор)</label>
-                <select className={inp} value={form.stockItemId} onChange={e=>{ff("stockItemId")(e.target.value);}}>
-                  <option value="">— Интихоб кунед —</option>
-                  {stock?.filter((s:any)=>s.category==="concrete_raw"||s.category==="metal"||s.category==="finish"||s.category==="fuel"||s.category==="equipment"||s.category==="other").map((s:any)=>(
-                    <option key={s.id} value={s.id}>{s.icon} {s.name} · {s.currentQty} {s.unit}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[11px] text-gray-500 block mb-1">Миқдор ({selectedStock?.unit||"ягон"})</label>
-                  <input type="number" className={inp} value={form.stockQty}
-                    onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/>
-                </div>
-                <div>
-                  <label className="text-[11px] text-gray-500 block mb-1">Нарх/ягон (TJS)</label>
-                  <input type="number" className={inp}
-                    value={selectedStock?.pricePerUnit||""}
-                    placeholder={String(selectedStock?.pricePerUnit||0)}
-                    readOnly/>
-                </div>
-              </div>
-              {/* Custom price */}
-              <div>
-                <label className="text-[11px] text-gray-500 block mb-1">Нарх/ягон (TJS)</label>
-                <input type="number" className={inp}
-                  value={form.stockPrice}
-                  placeholder={String(selectedStock?.pricePerUnit||0)}
-                  onChange={e=>ff("stockPrice")(e.target.value)}/>
-              </div>
-              {form.stockQty && (
-                <div className="text-[12px] font-semibold text-blue-800 bg-white rounded-lg px-3 py-2">
-                  💰 Ҷамъ: {(+form.stockQty * (+form.stockPrice||selectedStock?.pricePerUnit||0)).toLocaleString()} TJS
-                </div>
-              )}
-              {/* Payment status */}
-              <div>
-                <label className="text-[11px] text-gray-500 block mb-1">Ҳолати пардохт</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {([["paid","✅ Пардохт шуд"],["debt","🔴 Қарз"],["advance","⬆️ Аванс"]] as const).map(([v,l])=>(
-                    <button key={v} type="button"
-                      onClick={()=>ff("paymentStatus")(v)}
-                      className={`py-1.5 rounded-lg text-[10px] font-medium border transition-all ${form.paymentStatus===v?"bg-blue-600 text-white border-blue-600":"bg-white border-gray-200 text-gray-500 hover:border-blue-300"}`}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {form.paymentStatus==="advance" && (
-                <div>
-                  <label className="text-[11px] text-gray-500 block mb-1">Аванс миқдор (TJS)</label>
-                  <input type="number" className={inp} value={form.paidAmount}
-                    onChange={e=>ff("paidAmount")(e.target.value)}
-                    placeholder="Чӣ қадар пардохт шуд?"/>
-                </div>
-              )}
-              {form.paymentStatus==="debt" && (
-                <div className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-                  ⚠️ Товар ба анбор меравад, аммо дар Кредиторка қарз зафт мешавад
-                </div>
-              )}
-              <div>
-                <label className="text-[11px] text-gray-500 block mb-1">Таъминкор</label>
-                <select className={inp} value={form.stockSuppId} onChange={e=>ff("stockSuppId")(e.target.value)}>
-                  <option value="">—</option>
-                  {suppliers?.map((s:any)=><option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-            </div>
-          )}
-
-          {/* Amount - manual for non-purchase */}
-          {!isPurchase && (
-            <div>
-              <label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label>
-              <input type="number" inputMode="numeric" className={inp} value={form.amount}
-                onChange={e=>ff("amount")(e.target.value)} placeholder="0"/>
-            </div>
-          )}
-
-          {/* Description */}
-          <div>
-            <label className="text-[11px] text-gray-400 block mb-1">
-              {isPurchase ? "Қайд (ихтиёрӣ)" : "Тавсиф*"}
-            </label>
-            <input className={inp} value={form.description}
-              onChange={e=>ff("description")(e.target.value)}
-              placeholder={isPurchase ? "Иловагӣ..." : "Тавсиф..."}/>
-          </div>
-
-          {/* Project */}
-          <div>
-            <label className="text-[11px] text-gray-400 block mb-1">Объект</label>
-            <select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}>
-              <option value="">—</option>
-              {ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-          </div>
-
-          {/* Date + Method */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[11px] text-gray-400 block mb-1">Сана</label>
-              <input type="date" className={inp} value={form.date} onChange={e=>ff("date")(e.target.value)}/>
-            </div>
-            <div>
-              <label className="text-[11px] text-gray-400 block mb-1">Усул</label>
-              <select className={inp} value={form.method} onChange={e=>ff("method")(e.target.value)}>
-                <option>Ғайринақдӣ</option><option>Нақдӣ</option><option>Бартер</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="px-5 pb-5 flex gap-2 sticky bottom-0 bg-white border-t border-gray-50 pt-3">
-          <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={save} className="flex-1 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
-            {isPurchase 
-            ? form.paymentStatus==="debt" 
-              ? "💾 Сабт → Анбор + Қарз"
-              : form.paymentStatus==="advance"
-              ? "💾 Сабт → Аванс фиристода шуд"
-              : "💾 Сабт → Анбор навсозӣ"
-            : "💾 Сабт"}
-          </button>
-        </div>
-      </div>
+  return(<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
+    <div className="flex items-center justify-between px-5 py-4 border-b"><span className="text-[14px] font-semibold">+ Амалиёти нав</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
+    <div className="p-5 space-y-3">
+      <div className="flex gap-2">{(["income","expense"] as const).map(t=>(<button key={t} onClick={()=>ff("type")(t)} className={`flex-1 py-2 rounded-xl text-[12px] font-medium border ${form.type===t?t==="income"?"bg-green-50 text-green-700 border-green-200":"bg-red-50 text-red-700 border-red-200":"border-gray-100 text-gray-500"}`}>{t==="income"?"+ Даромад":"− Харҷ"}</button>))}</div>
+      <div><label className="text-[11px] text-gray-400 block mb-1">Категория</label><select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>{cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}</select></div>
+      <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>
+      <div><label className="text-[11px] text-gray-400 block mb-1">Тавсиф</label><input className={inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder="Тавсиф..."/></div>
+      <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+      <div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>ff("date")(e.target.value)}/></div><div><label className="text-[11px] text-gray-400 block mb-1">Усул</label><select className={inp} value={form.method} onChange={e=>ff("method")(e.target.value)}><option>Ғайринақдӣ</option><option>Нақдӣ</option></select></div></div>
     </div>
-  );
-}
-
-
-/* ── Cash Flow Panel ─────────────────────────────────────── */
-function CashFlowPanel({financeTx, projects, initialBalance}:any) {
-  const CASH_FLOW_START = "2026-01-01";
-  const [viewMode, setViewMode] = useState<"monthly"|"daily">("monthly");
-  const [selMonth, setSelMonth] = useState<string|null>(null);
-
-  // Filter from start date
-  const txFiltered = financeTx.filter((t:any) => t.date >= CASH_FLOW_START);
-
-  // Group by month
-  const byMonth: Record<string, {income:number; expense:number; txs:any[]}> = {};
-  txFiltered.forEach((t:any) => {
-    const m = (t.date||"").slice(0,7);
-    if(!m) return;
-    if(!byMonth[m]) byMonth[m] = {income:0, expense:0, txs:[]};
-    if(t.type==="income") byMonth[m].income += t.amountTJS||0;
-    else byMonth[m].expense += t.amountTJS||0;
-    byMonth[m].txs.push(t);
-  });
-
-  const months = Object.keys(byMonth).sort();
-  const initBal = (initialBalance?.cash||0) + (initialBalance?.card||0);
-
-  // Running balance
-  let runBal = initBal;
-  const monthRows = months.map(m => {
-    const open = runBal;
-    runBal = runBal + byMonth[m].income - byMonth[m].expense;
-    return { month:m, open, income:byMonth[m].income, expense:byMonth[m].expense, close:runBal, txs:byMonth[m].txs };
-  });
-
-  // Daily breakdown for selected month
-  const dailyRows = selMonth ? (() => {
-    const txs = byMonth[selMonth]?.txs || [];
-    const byDay: Record<string, {income:number; expense:number}> = {};
-    txs.forEach((t:any) => {
-      const d = t.date||"";
-      if(!byDay[d]) byDay[d] = {income:0, expense:0};
-      if(t.type==="income") byDay[d].income += t.amountTJS||0;
-      else byDay[d].expense += t.amountTJS||0;
-    });
-    return Object.keys(byDay).sort().map(d => ({date:d, ...byDay[d]}));
-  })() : [];
-
-  const fmt = (n:number) => n.toLocaleString("ru");
-  const mLabel = (m:string) => {
-    const [y,mo] = m.split("-");
-    const names = ["","Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
-    return `${names[+mo]} ${y}`;
-  };
-
-  const totalIncome  = monthRows.reduce((s,r)=>s+r.income,0);
-  const totalExpense = monthRows.reduce((s,r)=>s+r.expense,0);
-  const finalBal     = initBal + totalIncome - totalExpense;
-
-  return (
-    <div className="space-y-4">
-      {/* Header stats */}
-      <div className="grid grid-cols-4 gap-3">
-        {[
-          {label:"Балансии ибтидоӣ", val:initBal, color:"text-gray-700"},
-          {label:"Умумии даромад",    val:totalIncome,  color:"text-green-600"},
-          {label:"Умумии харҷ",       val:totalExpense, color:"text-red-500"},
-          {label:"Балансии ҷорӣ",    val:finalBal,     color:finalBal>=0?"text-blue-600":"text-red-600"},
-        ].map(s=>(
-          <div key={s.label} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
-            <div className="text-[10px] text-gray-400 mb-1">{s.label}</div>
-            <div className={`text-[16px] font-bold ${s.color}`}>{fmt(s.val)} TJS</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Monthly table */}
-      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
-          <span className="text-[13px] font-semibold">Cash Flow — аз {CASH_FLOW_START}</span>
-          <span className="text-[11px] text-gray-400">{months.length} моҳ</span>
-        </div>
-        <table className="w-full text-[12px]">
-          <thead>
-            <tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
-              <th className="text-left px-4 py-2.5">Моҳ</th>
-              <th className="text-right px-4 py-2.5">Боз. баланс</th>
-              <th className="text-right px-4 py-2.5 text-green-600">Даромад</th>
-              <th className="text-right px-4 py-2.5 text-red-500">Харҷ</th>
-              <th className="text-right px-4 py-2.5">Соф</th>
-              <th className="text-right px-4 py-2.5">Баст. баланс</th>
-            </tr>
-          </thead>
-          <tbody>
-            {monthRows.length === 0 && (
-              <tr><td colSpan={6} className="text-center py-10 text-gray-400 text-[13px]">
-                Маълумот аз {CASH_FLOW_START} мавҷуд нест
-              </td></tr>
-            )}
-            {monthRows.map((r,i) => {
-              const net = r.income - r.expense;
-              const isSelected = selMonth === r.month;
-              return (
-                <React.Fragment key={r.month}>
-                  <tr
-                    className={`border-b border-gray-50 cursor-pointer transition-colors ${isSelected?"bg-blue-50":"hover:bg-gray-50"}`}
-                    onClick={()=>setSelMonth(isSelected ? null : r.month)}>
-                    <td className="px-4 py-3 font-medium">{mLabel(r.month)}</td>
-                    <td className="px-4 py-3 text-right text-gray-500">{fmt(r.open)}</td>
-                    <td className="px-4 py-3 text-right text-green-600 font-medium">+{fmt(r.income)}</td>
-                    <td className="px-4 py-3 text-right text-red-500 font-medium">−{fmt(r.expense)}</td>
-                    <td className={`px-4 py-3 text-right font-semibold ${net>=0?"text-green-600":"text-red-500"}`}>
-                      {net>=0?"+":""}{fmt(net)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold">{fmt(r.close)}</td>
-                  </tr>
-                  {/* Daily breakdown */}
-                  {isSelected && dailyRows.map(d=>(
-                    <tr key={d.date} className="bg-blue-50/50 border-b border-blue-100/50 text-[11px]">
-                      <td className="px-4 py-1.5 pl-8 text-gray-500">{d.date}</td>
-                      <td/><td className="px-4 py-1.5 text-right text-green-500">
-                        {d.income>0?`+${fmt(d.income)}`:"—"}
-                      </td>
-                      <td className="px-4 py-1.5 text-right text-red-400">
-                        {d.expense>0?`−${fmt(d.expense)}`:"—"}
-                      </td>
-                      <td className="px-4 py-1.5 text-right text-gray-600">
-                        {fmt(d.income-d.expense)}
-                      </td>
-                      <td/>
-                    </tr>
-                  ))}
-                </React.Fragment>
-              );
-            })}
-          </tbody>
-          {monthRows.length > 0 && (
-            <tfoot>
-              <tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
-                <td className="px-4 py-3">Ҷамъ</td>
-                <td className="px-4 py-3 text-right text-gray-500">{fmt(initBal)}</td>
-                <td className="px-4 py-3 text-right text-green-600">+{fmt(totalIncome)}</td>
-                <td className="px-4 py-3 text-right text-red-500">−{fmt(totalExpense)}</td>
-                <td className={`px-4 py-3 text-right ${(totalIncome-totalExpense)>=0?"text-green-600":"text-red-500"}`}>
-                  {fmt(totalIncome-totalExpense)}
-                </td>
-                <td className="px-4 py-3 text-right text-blue-600">{fmt(finalBal)}</td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
-    </div>
-  );
-}
-
-
-/* ── Creditors Panel (Кредиторка) ───────────────────────── */
-function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName}:any) {
-  // Find all debt movements
-  const debtMovements = (stockMovements||[]).filter((m:any)=>
-    m.type==="in" && m.paymentStatus==="debt"
-  );
-  const advanceMovements = (stockMovements||[]).filter((m:any)=>
-    m.type==="in" && m.paymentStatus==="advance"
-  );
-
-  const totalDebt = debtMovements.reduce((s:number,m:any)=>s+(m.totalCost||0),0);
-  const totalAdvPaid = advanceMovements.reduce((s:number,m:any)=>s+(m.paidAmount||0),0);
-  const totalAdvOwed = advanceMovements.reduce((s:number,m:any)=>s+((m.totalCost||0)-(m.paidAmount||0)),0);
-
-  const fmt = (n:number)=>n.toLocaleString("ru");
-
-  const [paying, setPaying] = React.useState<string|null>(null);
-  const [payAmt, setPayAmt] = React.useState("");
-
-  const payDebt = (mv:any) => {
-    const amt = +payAmt||mv.totalCost||0;
-    addTx({
-      date:new Date().toISOString().slice(0,10),
-      type:"expense", category:"purchase",
-      amount:amt, currency:"TJS", amountTJS:amt,
-      description:`Қарз пардохт: ${stock?.find((s:any)=>s.id===mv.itemId)?.name||mv.itemId}`,
-      createdBy:userName,
-    });
-    setPaying(null); setPayAmt("");
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          {label:"Қарзи умумӣ",     val:totalDebt,    color:"text-red-600",  bg:"bg-red-50"},
-          {label:"Аванс пардохт",   val:totalAdvPaid, color:"text-blue-600", bg:"bg-blue-50"},
-          {label:"Аванс боқимонда", val:totalAdvOwed, color:"text-amber-600",bg:"bg-amber-50"},
-        ].map(s=>(
-          <div key={s.label} className={`${s.bg} rounded-2xl px-4 py-3`}>
-            <div className="text-[10px] text-gray-500 mb-1">{s.label}</div>
-            <div className={`text-[16px] font-bold ${s.color}`}>{fmt(s.val)} TJS</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Debt list */}
-      {debtMovements.length > 0 && (
-        <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-red-600">🔴 Қарзҳо</span>
-            <span className="text-[11px] text-gray-400">{debtMovements.length} запис</span>
-          </div>
-          {debtMovements.map((mv:any)=>{
-            const item = stock?.find((s:any)=>s.id===mv.itemId);
-            const supp = suppliers?.find((s:any)=>s.id===mv.supplierId);
-            return (
-              <div key={mv.id} className="px-5 py-3.5 border-b border-gray-50 last:border-0">
-                {paying===mv.id ? (
-                  <div className="flex gap-2 items-center">
-                    <input type="number" className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]"
-                      value={payAmt} onChange={e=>setPayAmt(e.target.value)}
-                      placeholder={String(mv.totalCost||0)}/>
-                    <button onClick={()=>payDebt(mv)}
-                      className="px-4 py-2 bg-green-600 text-white rounded-xl text-[12px] font-medium">✓ Пардохт</button>
-                    <button onClick={()=>setPaying(null)}
-                      className="px-3 py-2 border border-gray-200 rounded-xl text-[12px]">✕</button>
-                  </div>
-                ):(
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[12px] font-medium">{item?.icon} {item?.name}</div>
-                      <div className="text-[11px] text-gray-400">
-                        {mv.qty} {item?.unit} · {mv.date}
-                        {supp && ` · ${supp.name}`}
-                      </div>
-                    </div>
-                    <div className="text-[13px] font-bold text-red-600">{fmt(mv.totalCost||0)} TJS</div>
-                    <button onClick={()=>{setPaying(mv.id);setPayAmt(String(mv.totalCost||0));}}
-                      className="px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-xl text-[11px] font-medium hover:bg-green-100">
-                      💳 Пардохт
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Advance list */}
-      {advanceMovements.length > 0 && (
-        <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-50">
-            <span className="text-[13px] font-semibold text-blue-600">⬆️ Авансҳо</span>
-          </div>
-          {advanceMovements.map((mv:any)=>{
-            const item = stock?.find((s:any)=>s.id===mv.itemId);
-            const supp = suppliers?.find((s:any)=>s.id===mv.supplierId);
-            const remaining = (mv.totalCost||0)-(mv.paidAmount||0);
-            return(
-              <div key={mv.id} className="px-5 py-3.5 border-b border-gray-50 last:border-0">
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[12px] font-medium">{item?.icon} {item?.name}</div>
-                    <div className="text-[11px] text-gray-400">
-                      {mv.qty} {item?.unit} · {mv.date}
-                      {supp && ` · ${supp.name}`}
-                    </div>
-                    <div className="flex gap-3 mt-1">
-                      <span className="text-[10px] text-blue-600">Пардохт: {fmt(mv.paidAmount||0)} TJS</span>
-                      <span className="text-[10px] text-amber-600">Боқимонда: {fmt(remaining)} TJS</span>
-                    </div>
-                    {/* Progress */}
-                    <div className="w-full h-1.5 bg-gray-100 rounded-full mt-1.5">
-                      <div className="h-full bg-blue-400 rounded-full"
-                        style={{width:`${Math.min(100,((mv.paidAmount||0)/(mv.totalCost||1))*100)}%`}}/>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[11px] text-gray-400">Ҷамъ</div>
-                    <div className="text-[13px] font-bold">{fmt(mv.totalCost||0)} TJS</div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {debtMovements.length===0 && advanceMovements.length===0 && (
-        <div className="text-center py-16 text-gray-400">
-          <div className="text-4xl mb-3">✅</div>
-          <div className="text-[14px]">Қарз ва авансҳо мавҷуд нест</div>
-          <div className="text-[12px] mt-1 text-gray-300">
-            Ҳангоми воридот аз Молия бо ҳолати «Қарз» ё «Аванс» ворид кунед
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ── Debtors Panel (Дебиторка) ───────────────────────────── */
-function DebtorsPanel({payments,contracts,projects,getApts}:any) {
-  const activeProjects = (projects||[]).filter((p:any)=>!p.status||p.status==="active");
-
-  // Build debtors list from apartments with outstanding balance
-  const debtors: any[] = [];
-  activeProjects.forEach((proj:any)=>{
-    const apts = getApts(proj.id)||[];
-    apts.filter((a:any)=>a.status==="sold"||a.status==="res").forEach((a:any)=>{
-      const contract = contracts?.[a.id];
-      const total = contract?.totalTJS || a.area*(a.pricePerSqm||0);
-      const paid = (payments?.[a.id]||[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
-      const debt = total - paid;
-      if(debt > 100) {
-        debtors.push({a, proj, contract, total, paid, debt});
-      }
-    });
-  });
-
-  debtors.sort((x,y)=>y.debt-x.debt);
-
-  const totalDebt = debtors.reduce((s,d)=>s+d.debt,0);
-  const fmt = (n:number)=>n.toLocaleString("ru");
-
-  return(
-    <div className="space-y-4">
-      {/* Summary */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-amber-50 rounded-2xl px-4 py-3">
-          <div className="text-[10px] text-gray-500 mb-1">Умумии дебиторка</div>
-          <div className="text-[16px] font-bold text-amber-600">{fmt(totalDebt)} TJS</div>
-        </div>
-        <div className="bg-green-50 rounded-2xl px-4 py-3">
-          <div className="text-[10px] text-gray-500 mb-1">Харидорон</div>
-          <div className="text-[16px] font-bold text-green-600">{debtors.length}</div>
-        </div>
-        <div className="bg-blue-50 rounded-2xl px-4 py-3">
-          <div className="text-[10px] text-gray-500 mb-1">Ҳисобан пардохтанд</div>
-          <div className="text-[16px] font-bold text-blue-600">
-            {debtors.length>0 ? Math.round(debtors.reduce((s,d)=>s+(d.paid/d.total*100),0)/debtors.length) : 0}%
-          </div>
-        </div>
-      </div>
-
-      {/* Debtors table */}
-      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-gray-50">
-          <span className="text-[13px] font-semibold">📋 Харидоронe ки қарздоранд</span>
-        </div>
-        {debtors.length===0 ? (
-          <div className="text-center py-12 text-gray-400">
-            <div className="text-3xl mb-2">✅</div>
-            <div className="text-[13px]">Ҳамаи харидорон тоза ҳисобанд</div>
-          </div>
-        ):(
-          <table className="w-full text-[12px]">
-            <thead>
-              <tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
-                <th className="text-left px-4 py-2.5">Харидор</th>
-                <th className="text-left px-4 py-2.5">Объект · Кв</th>
-                <th className="text-right px-4 py-2.5">Нарх</th>
-                <th className="text-right px-4 py-2.5 text-green-600">Пардохт</th>
-                <th className="text-right px-4 py-2.5 text-red-500">Боқимонда</th>
-                <th className="text-right px-4 py-2.5">%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {debtors.map(({a,proj,total,paid,debt},i)=>{
-                const pct = Math.round(paid/total*100);
-                return(
-                  <tr key={a.id} className={`border-b border-gray-50 hover:bg-gray-50 ${i%2===1?"bg-gray-50/30":""}`}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{a.client||"—"}</div>
-                      <div className="text-[10px] text-gray-400">{a.clientPhone||""}</div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {proj.name} · кв.{a.number}
-                    </td>
-                    <td className="px-4 py-3 text-right">{fmt(total)}</td>
-                    <td className="px-4 py-3 text-right text-green-600 font-medium">{fmt(paid)}</td>
-                    <td className="px-4 py-3 text-right text-red-500 font-bold">{fmt(debt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center gap-1 justify-end">
-                        <div className="w-12 h-1.5 bg-gray-100 rounded-full">
-                          <div className="h-full bg-green-400 rounded-full" style={{width:`${pct}%`}}/>
-                        </div>
-                        <span className="text-[10px] text-gray-500">{pct}%</span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
-                <td colSpan={3} className="px-4 py-3">Ҷамъ</td>
-                <td className="px-4 py-3 text-right text-green-600">{fmt(debtors.reduce((s,d)=>s+d.paid,0))}</td>
-                <td className="px-4 py-3 text-right text-red-500">{fmt(totalDebt)}</td>
-                <td/>
-              </tr>
-            </tfoot>
-          </table>
-        )}
-      </div>
-    </div>
-  );
+    <div className="px-5 pb-5 flex gap-2"><button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.amount||!form.description)return;const amt=+form.amount;const pid=form.projectId?+form.projectId:undefined;onAdd({type:form.type,category:form.category as TxCategory,amount:amt,currency:"TJS" as Currency,amountTJS:amt,description:form.description,date:form.date,projectId:pid,createdBy:userName,method:form.method});}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сабт</button></div>
+  </div></div>);
 }
