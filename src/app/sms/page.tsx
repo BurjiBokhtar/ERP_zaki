@@ -27,9 +27,9 @@ const saveJSON = (key: string, val: any) => {
 
 const DEFAULT_TEMPLATES: Template[] = [
   { id: "t1", name: "Пардохт тасдиқ", text: "Муҳтарам {name}, пардохти {amount} TJS қабул гардид. Ташаккур!" },
-  { id: "t2", name: "Ёдрас пардохт",  text: "Муҳтарам {name}, пардохти навбатии {monthly} TJS то {date}. Қарзи умумӣ: {debt} TJS. Тамос: {phone}." },
+  { id: "t2", name: "Ёдрас пардохт",  text: "Муҳтарам {name}, пардохти навбатии {monthly} TJS то {date}. Тамос: {phone}." },
   { id: "t3", name: "Шартнома тайёр", text: "Муҳтарам {name}, шартномаи хариди хонаи №{apt} тайёр аст. Офис: {phone}." },
-  { id: "t4", name: "Ёдрас автоматӣ", text: "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Қарзи умумӣ: {debt} TJS. Офис: {phone}." },
+  { id: "t4", name: "Ёдрас автоматӣ", text: "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Офис: {phone}." },
 ];
 
 // ── Format phone for payom.tj ────────────────────────────
@@ -155,7 +155,6 @@ export default function SmsPage() {
 
     const base = customTpl ?? (useCustom ? customText : (selTemplate?.text || ""));
     return base
-<<<<<<< HEAD
       .replace(/{name}/g,    apt.client || "")
       .replace(/{phone}/g,   "+992 37 888-66-66")
       .replace(/{apt}/g,     apt.number || "")
@@ -165,16 +164,6 @@ export default function SmsPage() {
       .replace(/{monthly}/g, monthly.toLocaleString("ru"))
       .replace(/{date}/g,    new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
   };;
-=======
-      .replace(/{name}/g,   apt.client || "")
-      .replace(/{phone}/g,  "+992 555557008")
-      .replace(/{apt}/g,    apt.number || "")
-      .replace(/{amount}/g, (lastPay?.sumTJS || 0).toLocaleString("ru"))
-      .replace(/{debt}/g,   debt.toLocaleString("ru"))
-      .replace(/{total}/g,  total.toLocaleString("ru"))
-      .replace(/{date}/g,   new Date(Date.now() + 7*864e5).toLocaleDateString("ru"));
-  };
->>>>>>> e933e662b3d11c11137a9fed4a32e1ea671042d9
 
   const toggleClient = (id: string) => {
     setSelClients(prev => {
@@ -184,76 +173,75 @@ export default function SmsPage() {
     });
   };
 
-  // ── Auto reminder: find clients with payment due in ±3 days ──
+  // ── Auto reminder: group by phone, one SMS per client ──────
   const sendReminders = async () => {
     if (!config.apiKey) { alert("API ключро дар Танзимот ворид кунед"); setTab("settings"); return; }
 
-    const today = new Date();
-    const todayDay = today.getDate(); // day of month (1-31)
+    const todayDay = new Date().getDate();
 
-    // Find clients whose contract day falls within today ± 3 days AND have debt
-    const targets = clients.filter((apt: any) => {
+    // Find apts with debt AND contract day in ±3 days
+    const qualifying = clients.filter((apt: any) => {
       const cont = contracts?.[apt.id];
       if (!cont?.contractDate) return false;
-
-      // Get contract day of month
-      const contractDate = new Date(cont.contractDate);
-      const contractDay  = contractDate.getDate();
-
-      // Check if today is within ±3 days of contract day
+      const contractDay = new Date(cont.contractDate).getDate();
       const diff = Math.abs(todayDay - contractDay);
-      const inRange = diff <= 3 || diff >= 28; // handle month boundaries
-
-      if (!inRange) return false;
-
-      // Check if has debt
-      const pays  = (payments[apt.id] || []);
-      const paid  = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
+      if (diff > 3 && diff < 28) return false;
+      const paid = (payments[apt.id] || []).reduce((s: number, p: any) => s + p.sumTJS, 0);
       const total = cont.totalTJS || (apt.area * apt.pricePerSqm) || 0;
-      const debt  = Math.max(0, total - paid);
-
-      return debt > 0;
+      return Math.max(0, total - paid) > 0;
     });
 
-    if (targets.length === 0) {
-      alert("Имрӯз (±3 рӯз) пардохти навбатӣ надорад ё ҳамаи харидорон тоза ҳисобанд");
+    if (qualifying.length === 0) {
+      alert("Имрӯз (±3 рӯз) қарздорони навбатӣ ёфт нашуд");
       return;
     }
 
-    // Show preview before sending
-    const preview = targets.map((a: any) => {
-      const cont = contracts?.[a.id];
-      const pays = (payments[a.id] || []);
-      const paid = pays.reduce((s: number, p: any) => s + p.sumTJS, 0);
-      const debt = Math.max(0, (cont?.totalTJS || 0) - paid);
-      return `${a.client} · кв.${a.number} · қарз: ${debt.toLocaleString("ru")} TJS`;
-    }).join("
-");
+    // Group by phone → one SMS per phone number
+    const byPhone: Record<string, any[]> = {};
+    qualifying.forEach((apt: any) => {
+      const phone = apt.clientPhone || "";
+      if (!phone) return;
+      if (!byPhone[phone]) byPhone[phone] = [];
+      byPhone[phone].push(apt);
+    });
+    const groups = Object.entries(byPhone);
 
-    if (!window.confirm(
-      `${targets.length} нафар мизоҷ ёфт шуд:
+    // Preview
+    const preview = groups.map(([phone, apts]) => {
+      const aptNums = apts.map((a: any) => {
+        const cont = contracts?.[a.id];
+        const total = cont?.totalTJS || 0;
+        const monthly = cont ? Math.round((total - total*(cont.downPaymentPct||30)/100) / (cont.installmentMonths||1)) : 0;
+        return `кв.${a.number} — ${monthly.toLocaleString("ru")} TJS`;
+      }).join(", ");
+      return `${apts[0].client} (${displayPhone(phone)}): ${aptNums}`;
+    }).join("\n");
 
-${preview}
-
-СMS фиристода шавад?`
-    )) return;
-
-    // Use reminder template (t4)
-    const reminderTpl = templates.find(t => t.id === "t4")?.text ||
-      "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Қарзи умумӣ: {debt} TJS. Офис: {phone}.";
+    if (!window.confirm(`${groups.length} нафар мизоҷ (${qualifying.length} хона):\n\n${preview}\n\nSMS фиристода шавад?`)) return;
 
     setSending(true);
     const newRecs: SmsRecord[] = [];
+    const reminderTpl = templates.find(t => t.id === "t4")?.text ||
+      "Муҳтарам {name}, пардохти моҳонаи хонаи №{apt} — {monthly} TJS. Офис: {phone}.";
 
-    for (const apt of targets) {
-      const text = buildText(apt, reminderTpl);
-      const result = await sendSMS(apt.clientPhone, text, config);
+    for (const [phone, apts] of groups) {
+      let text = "";
+      if (apts.length === 1) {
+        text = buildText(apts[0], reminderTpl);
+      } else {
+        const aptLines = apts.map((a: any) => {
+          const cont = contracts?.[a.id];
+          const total = cont?.totalTJS || 0;
+          const monthly = cont ? Math.round((total - total*(cont.downPaymentPct||30)/100) / (cont.installmentMonths||1)) : 0;
+          return `хона №${a.number}: ${monthly.toLocaleString("ru")} TJS`;
+        }).join(", ");
+        text = `Муҳтарам ${apts[0].client}, пардохти моҳона: ${aptLines}. Офис: +992 37 888-66-66.`;
+      }
+      const result = await sendSMS(phone, text, config);
       newRecs.push({
-        id: `sms-${Date.now()}-${apt.id}`,
+        id: `sms-${Date.now()}-${phone}`,
         date: new Date().toLocaleString("ru"),
-        phone: apt.clientPhone,
-        client: apt.client,
-        text,
+        phone, client: apts[0].client, text,
         status: result.ok ? "ok" : "error",
         error: result.error,
       });
@@ -261,12 +249,9 @@ ${preview}
     }
 
     const updated = [...newRecs, ...history].slice(0, 500);
-    setHistory(updated);
-    saveJSON(HISTORY_KEY, updated);
-    setSending(false);
-    setTab("history");
+    setHistory(updated); saveJSON(HISTORY_KEY, updated);
+    setSending(false); setTab("history");
   };
-
   const sendAll = async () => {
     if (!config.apiKey) { alert("API ключро дар Танзимот ворид кунед"); setTab("settings"); return; }
     const targets = clients.filter((a: any) => selClients.has(a.id));

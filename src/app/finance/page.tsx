@@ -255,7 +255,7 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
     if(dateTo&&t.date>dateTo)return false;
     if(search&&!t.description?.toLowerCase().includes(search.toLowerCase()))return false;
     return true;
-  }),[financeTx,fType,fCat,fProj,dateFrom,dateTo,search]);
+  });
 
   const totalIn  = filtered.filter((t:any)=>t.type==="income").reduce((s:number,t:any)=>s+t.amountTJS,0);
   const totalOut = filtered.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0);
