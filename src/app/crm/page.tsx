@@ -109,11 +109,9 @@ function printReceiptDual(apt:any, pay:any, store:any, single=false) {
       </div>
     </div>`;
 
-  const iframe = document.createElement("iframe");
-  iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
-  document.body.appendChild(iframe);
-  const doc = iframe.contentWindow?.document;
-  if(!doc) return;
+  const w = window.open("", "_blank", "width=800,height=600");
+  if(!w){ alert("Браузер popup-ро блок кард. Иҷозат диҳед."); return; }
+  const doc = w.document;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     @page{size:A4;margin:8mm}
     body{margin:0;padding:0;background:#fff;}
@@ -127,20 +125,16 @@ function printReceiptDual(apt:any, pay:any, store:any, single=false) {
   doc.open(); doc.write(html); doc.close();
   // Wait for logo to load
   setTimeout(()=>{
-    iframe.contentWindow?.print();
-    setTimeout(()=>document.body.removeChild(iframe),2000);
-  },600);
+    w.print();
+  },300);
 }
 
 function printElement(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  // Use hidden iframe - no page reload needed
-  const iframe = document.createElement("iframe");
-  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
-  document.body.appendChild(iframe);
-  const doc = iframe.contentWindow?.document;
-  if (!doc) return;
+  const w = window.open("", "_blank", "width=900,height=700");
+  if (!w) { alert("Браузер popup-ро блок кард. Иҷозат диҳед."); return; }
+  const doc = w.document;
   doc.open();
   doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     @page{size:A4;margin:12mm}
@@ -153,10 +147,7 @@ function printElement(id: string) {
     .no-print{display:none!important;}
   </style></head><body>${el.outerHTML}</body></html>`);
   doc.close();
-  setTimeout(() => {
-    iframe.contentWindow?.print();
-    setTimeout(() => document.body.removeChild(iframe), 1000);
-  }, 300);
+  setTimeout(() => { w.print(); }, 300);
 }
 
 export default function CrmPage() {
@@ -1017,17 +1008,12 @@ function renderAndPrintContract(contract:any, apt:any, proj:any) {
     projectLocation:    proj?.location ?? COMPANY.city,
   });
 
-  // Use hidden iframe to avoid popup blocker
-  const iframe = document.createElement("iframe");
-  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
-  document.body.appendChild(iframe);
-  const doc = iframe.contentWindow?.document;
-  if (!doc) { alert("Браузер блокировал печать. Разрешите всплывающие окна."); return; }
+  // Use window.open for reliable printing
+  const w = window.open("", "_blank", "width=900,height=700");
+  if (!w) { alert("Браузер popup-ро блок кард. Лутфан иҷозат диҳед."); return; }
+  const doc = w.document;
   doc.open(); doc.write(html); doc.close();
-  setTimeout(() => {
-    iframe.contentWindow?.print();
-    setTimeout(() => document.body.removeChild(iframe), 2000);
-  }, 500);
+  setTimeout(() => { w.print(); }, 300);
 }
 
 /* ── Client Info Tab ── */
