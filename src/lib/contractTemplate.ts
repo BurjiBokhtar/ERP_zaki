@@ -1,312 +1,180 @@
 // src/lib/contractTemplate.ts
 
 export interface ContractData {
-  clientName: string;
-  clientPassport?: string;
-  clientPassportOrg?: string;
+  clientName:          string;
+  clientPassport?:     string;
+  clientPassportOrg?:  string;
   clientPassportDate?: string;
-  clientDob?: string;
-  clientAddress?: string;
-  clientPhone?: string;
-  aptNumber: string | number;
-  floor?: string | number;
-  section?: string | number;
-  area: number;
-  rooms: string | number;
-  totalPrice: number;
-  currency?: string;
-  pricePerSqm?: number;
-  paymentType?: string;
-  downPct?: number;
-  months?: number;
-  downSum?: number;
-  monthly?: number;
-  contractDate?: string;
-  deliveryDate?: string;
-  contractId?: string;
-  projectName?: string;
-  projectLocation?: string;
+  clientDob?:          string;
+  clientAddress?:      string;
+  clientPhone?:        string;
+  aptNumber:           string | number;
+  floor?:              string | number;
+  section?:            string | number;
+  area:                number;
+  rooms:               string | number;
+  totalPrice:          number;
+  currency?:           string;
+  pricePerSqm?:        number;
+  paymentType?:        string;
+  downPct?:            number;
+  months?:             number;
+  downSum?:            number;
+  monthly?:            number;
+  contractDate?:       string;
+  deliveryDate?:       string;
+  contractId?:         string;
+  projectName?:        string;
+  projectLocation?:    string;
 }
 
-
-function numToWordsTJ(n: number): string {
-  n = Math.round(n);
-  if (n === 0) return "сифр";
-  const ones = ["","як","ду","се","чор","панҷ","шаш","ҳафт","ҳашт","нӯҳ","даҳ","ёздаҳ","дувоздаҳ","сездаҳ","чордаҳ","понздаҳ","шонздаҳ","ҳабдаҳ","ҳаждаҳ","нӯздаҳ"];
-  const tens = ["","","бист","си","чил","панҷоҳ","шаст","ҳафтод","ҳаштод","навад"];
-  const huns = ["","сад","дусад","сесад","чорсад","панҷсад","шашсад","ҳафтсад","ҳаштсад","нӯҳсад"];
+function n2w(n: number): string {
+  n = Math.round(Math.abs(n));
+  if (!n) return "сифр сомонӣ";
+  const o = ["","як","ду","се","чор","панҷ","шаш","ҳафт","ҳашт","нӯҳ","даҳ","ёздаҳ","дувоздаҳ","сездаҳ","чордаҳ","понздаҳ","шонздаҳ","ҳабдаҳ","ҳаждаҳ","нӯздаҳ"];
+  const t = ["","","бист","си","чил","панҷоҳ","шаст","ҳафтод","ҳаштод","навад"];
+  const h = ["","сад","дусад","сесад","чорсад","панҷсад","шашсад","ҳафтсад","ҳаштсад","нӯҳсад"];
   function b(x: number): string {
-    let r = ""; const h = Math.floor(x/100), rem = x%100;
-    if (h) r += huns[h] + " ";
-    if (rem < 20) r += ones[rem];
-    else { r += tens[Math.floor(rem/10)]; if (rem%10) r += " у " + ones[rem%10]; }
+    let r = "";
+    const hh = Math.floor(x / 100);
+    const rem = x % 100;
+    if (hh) r += h[hh] + " ";
+    if (rem < 20) r += o[rem];
+    else { r += t[Math.floor(rem / 10)]; if (rem % 10) r += " у " + o[rem % 10]; }
     return r.trim();
   }
   let res = "";
-  const M = Math.floor(n/1e6), K = Math.floor((n%1e6)/1000), R = n%1000;
+  const M = Math.floor(n / 1000000);
+  const K = Math.floor((n % 1000000) / 1000);
+  const R = n % 1000;
   if (M) res += b(M) + " миллион ";
   if (K) res += b(K) + " ҳазор ";
   if (R) res += b(R);
   return res.trim() + " сомонӣ";
 }
 
+function fd(s?: string): string {
+  if (!s) return "___________";
+  try {
+    const dt = new Date(s);
+    if (isNaN(dt.getTime())) return s;
+    const months = ["январ","феврал","март","апрел","май","июн","июл","август","сентябр","октябр","ноябр","декабр"];
+    return String(dt.getDate()).padStart(2,"0") + " " + months[dt.getMonth()] + " " + dt.getFullYear() + " с.";
+  } catch { return s; }
+}
+
+function fm(n: number, cur = "TJS"): string {
+  return n.toLocaleString("ru") + " " + cur;
+}
+
 export function generateContractHTML(d: ContractData): string {
+  const cur = d.currency || "TJS";
+  const total = d.totalPrice || 0;
+  const down = d.downSum || 0;
+  const mon = d.monthly || 0;
+  const pps = d.pricePerSqm || (d.area ? Math.round(total / d.area) : 0);
+  const isInstall = d.paymentType === "install";
+
   const payText = d.paymentType === "full"
     ? "пурра ҳангоми имзои шартнома"
-    : d.paymentType === "install"
-    ? `пардохти аввал ${d.downPct}% — ${(d.downSum||0).toLocaleString("ru")} ${d.currency}, боқимонда ${d.months} моҳ ҳар моҳ ${(d.monthly||0).toLocaleString("ru")} ${d.currency}`
+    : isInstall
+    ? "пардохти аввал " + (d.downPct||30) + "% — " + fm(down, cur) + ", боқимонда " + (d.months||12) + " моҳ ҳар моҳ " + fm(mon, cur)
     : "тавассути ипотекаи бонкӣ";
 
-  const totalWords = numToWordsTJ(d.totalPrice);
-  const priceWords = numToWordsTJ(d.pricePerSqm);
+  const totalWords = n2w(total);
 
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  @page { size: A4; margin: 18mm 16mm 20mm; }
-  @media print { @page { margin-top: 10mm; } }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  body { font-family: 'Times New Roman', serif; font-size: 11pt; line-height: 1.65; color: #111; background: #fff; }
+  return "<!DOCTYPE html>\n" +
+"<html>\n" +
+"<head>\n" +
+'<meta charset="utf-8">\n' +
+"<title>Шартнома</title>\n" +
+"<style>\n" +
+"@page { size: A4; margin: 15mm 15mm 15mm 20mm; }\n" +
+"@media print { html,body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }\n" +
+"* { box-sizing:border-box; margin:0; padding:0; }\n" +
+"body { font-family:'Times New Roman',Times,serif; font-size:11pt; line-height:1.6; color:#000; background:#fff; }\n" +
+".wrap { padding:0 5mm; }\n" +
+"h1 { font-size:14pt; text-align:center; font-weight:bold; margin-bottom:4px; }\n" +
+"h2 { font-size:11pt; text-align:center; font-weight:normal; margin-bottom:14px; }\n" +
+".cid { text-align:center; font-size:10pt; color:#444; margin-bottom:16px; }\n" +
+".stitle { font-size:11pt; font-weight:bold; margin:14px 0 6px; border-bottom:1px solid #000; padding-bottom:2px; }\n" +
+"p { margin:4px 0; text-align:justify; font-size:10.5pt; }\n" +
+"table.t { width:100%; border-collapse:collapse; margin:8px 0; font-size:10.5pt; }\n" +
+"table.t td { padding:3px 6px; vertical-align:top; }\n" +
+"table.t td:first-child { width:50%; color:#333; }\n" +
+"table.t td:last-child { font-weight:500; }\n" +
+"table.pt { width:100%; border-collapse:collapse; margin:8px 0; font-size:10.5pt; }\n" +
+"table.pt th,table.pt td { border:1px solid #999; padding:4px 8px; }\n" +
+"table.pt th { background:#f0f0f0; }\n" +
+".total { border:2px solid #000; padding:8px 14px; margin:10px 0; text-align:center; font-weight:bold; font-size:11pt; }\n" +
+".sigs { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:24px; font-size:10pt; }\n" +
+".sline { border-bottom:1px solid #000; margin:18px 0 4px; }\n" +
+".stamp { border:1px dashed #aaa; width:70px; height:70px; display:inline-flex; align-items:center; justify-content:center; font-size:9pt; color:#aaa; }\n" +
+"</style>\n" +
+"</head>\n" +
+"<body>\n" +
+"<div class='wrap'>\n" +
 
-  /* HEADER */
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 3px solid #1a1a1a; }
-  .logo-block { display: flex; align-items: center; gap: 12px; }
-  .logo-img { width: 70px; height: 70px; object-fit: contain; background: #1a1a1a; border-radius: 10px; }
-  .company-block { }
-  .company-name { font-size: 13pt; font-weight: 700; letter-spacing: 0.5px; color: #1a1a1a; }
-  .company-sub { font-size: 9pt; color: #555; margin-top: 2px; }
-  .company-city { font-size: 9pt; color: #888; margin-top: 1px; }
-  .contract-info { text-align: right; }
-  .contract-label { font-size: 10pt; color: #888; }
-  .contract-num { font-size: 14pt; font-weight: 700; color: #1a1a1a; }
-  .contract-date { font-size: 10pt; color: #555; margin-top: 3px; }
-  .contract-city { font-size: 10pt; color: #888; }
+"<h1>ШАРТНОМАИ ХАРИД-ФУРӮШ</h1>\n" +
+"<h2>хонаи истиқоматӣ</h2>\n" +
+"<div class='cid'>№ " + (d.contractId||"") + " · " + fd(d.contractDate) + "</div>\n" +
 
-  /* TITLE */
-  .title-block { text-align: center; margin: 18px 0 16px; }
-  .title-main { font-size: 15pt; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #1a1a1a; }
-  .title-sub { font-size: 10pt; color: #888; margin-top: 4px; letter-spacing: 0.5px; }
+"<div class='stitle'>1. ТАРАФҲОИ ШАРТНОМА</div>\n" +
+"<p><b>Фурӯшанда:</b> ҶДММ «Бурҷи Бохтар», дар асоси Оинномаи ширкат амал мекунад.</p>\n" +
+"<p><b>Харидор:</b> " + (d.clientName||"") +
+  (d.clientPassport ? ", паспорт: " + d.clientPassport : "") +
+  (d.clientPassportOrg ? ", " + d.clientPassportOrg : "") +
+  (d.clientPassportDate ? ", " + fd(d.clientPassportDate) : "") +
+  (d.clientDob ? ", т.т.: " + d.clientDob : "") +
+  (d.clientAddress ? ", суроға: " + d.clientAddress : "") +
+  (d.clientPhone ? ", тел.: " + d.clientPhone : "") + ".</p>\n" +
 
-  /* PARTIES */
-  .parties-block { background: #f8f8f8; border-left: 4px solid #1a1a1a; border-radius: 0 6px 6px 0; padding: 12px 16px; margin-bottom: 16px; font-size: 10.5pt; line-height: 1.7; }
+"<div class='stitle'>2. МАВЗӮИ ШАРТНОМА</div>\n" +
+"<table class='t'>\n" +
+"<tr><td>Лоиҳа:</td><td>" + (d.projectName||"") + "</td></tr>\n" +
+"<tr><td>Суроға:</td><td>" + (d.projectLocation||"") + "</td></tr>\n" +
+"<tr><td>Рақами хона:</td><td>№ " + d.aptNumber + "</td></tr>\n" +
+(d.floor ? "<tr><td>Ошёна:</td><td>" + d.floor + "</td></tr>\n" : "") +
+(d.section ? "<tr><td>Подъезд:</td><td>" + d.section + "</td></tr>\n" : "") +
+"<tr><td>Майдони умумӣ:</td><td>" + d.area + " м²</td></tr>\n" +
+"<tr><td>Шумораи хонаҳо:</td><td>" + d.rooms + "</td></tr>\n" +
+"<tr><td>Санаи борхат:</td><td>" + fd(d.deliveryDate) + "</td></tr>\n" +
+"</table>\n" +
 
-  /* SECTION */
-  .section { margin-bottom: 14px; }
-  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-  .section-num { width: 24px; height: 24px; background: #1a1a1a; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10pt; font-weight: 700; flex-shrink: 0; }
-  .section-title { font-size: 11.5pt; font-weight: 700; color: #1a1a1a; letter-spacing: 0.3px; }
-  .section-body { font-size: 10.5pt; line-height: 1.7; padding-left: 34px; }
-  .section-body p { margin-bottom: 4px; }
+"<div class='stitle'>3. НАРХ ВА ТАРТИБИ ПАРДОХТ</div>\n" +
+"<div class='total'>" + fm(total, cur) + "<br><span style='font-size:10pt;font-weight:normal'>(" + totalWords + ")</span></div>\n" +
 
-  /* APT TABLE */
-  .apt-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 10.5pt; }
-  .apt-table td { padding: 6px 10px; border: 0.5px solid #ddd; vertical-align: top; }
-  .apt-table td:first-child { width: 42%; background: #f4f4f4; font-weight: 600; color: #333; }
-  .apt-table .highlight-row td:first-child { background: #1a1a1a; color: #fff; }
-  .apt-table .highlight-row td:last-child { background: #f0f0f0; font-weight: 700; font-size: 11.5pt; }
+"<table class='pt'>\n" +
+"<tr><th>№</th><th>Нишондод</th><th>Маблағ</th></tr>\n" +
+"<tr><td>1</td><td>Нарх барои 1 м²</td><td>" + fm(pps, cur) + "</td></tr>\n" +
+(isInstall ?
+  "<tr><td>2</td><td>Пешпардохт (" + (d.downPct||30) + "%)</td><td>" + fm(down, cur) + "</td></tr>\n" +
+  "<tr><td>3</td><td>Боқимонда</td><td>" + fm(total - down, cur) + "</td></tr>\n" +
+  "<tr><td>4</td><td>Мӯҳлат</td><td>" + (d.months||12) + " моҳ</td></tr>\n" +
+  "<tr><td>5</td><td>Пардохти моҳона</td><td>" + fm(mon, cur) + "</td></tr>\n"
+:
+  "<tr><td>2</td><td>Намуди пардохт</td><td>Пурра (яквақта)</td></tr>\n"
+) +
+"</table>\n" +
 
-  /* FINE / PENALTY */
-  .penalty-item { display: flex; gap: 8px; margin-bottom: 6px; font-size: 10.5pt; }
-  .penalty-dot { width: 6px; height: 6px; background: #1a1a1a; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+"<div class='stitle'>4. ӮҲДАДОРИҲО</div>\n" +
+"<p>а) Фурӯшанда хонаро то " + fd(d.deliveryDate) + " ба Харидор супорад.</p>\n" +
+"<p>б) Харидор пардохтро мувофиқи тартиби муқарраршуда — " + payText + " — иҷро намояд.</p>\n" +
+"<p>в) Тарафҳо ӯҳдадоранд ба ҳамдигар дар бораи тағйироти марбут хабар диҳанд.</p>\n" +
 
-  /* APPENDIX */
-  .appendix { margin-top: 20px; padding-top: 14px; border-top: 2px solid #1a1a1a; page-break-before: auto; }
-  .appendix-title { font-size: 12pt; font-weight: 700; text-align: center; margin-bottom: 10px; letter-spacing: 1px; text-transform: uppercase; }
-  .work-list { columns: 2; column-gap: 20px; margin: 8px 0; font-size: 10pt; }
-  .work-item { display: flex; gap: 6px; margin-bottom: 5px; break-inside: avoid; }
-  .work-icon { color: #1a1a1a; font-weight: 700; flex-shrink: 0; }
+"<div class='stitle'>5. ҲАЛЛИ БАҲСҲО</div>\n" +
+"<p>Баҳсҳо тавассути музокира ва дар сурати мувофиқа нарасидан — тавассути судҳои ҶТ ҳал карда мешаванд.</p>\n" +
 
-  /* SIGNATURES */
-  .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 24px; }
-  .sig-block { }
-  .sig-title { font-size: 11pt; font-weight: 700; margin-bottom: 6px; border-bottom: 1px solid #1a1a1a; padding-bottom: 4px; }
-  .sig-detail { font-size: 9.5pt; color: #444; line-height: 1.6; margin-bottom: 12px; }
-  .sig-line { border-bottom: 1px solid #555; margin: 20px 0 4px; }
-  .sig-hint { font-size: 9pt; color: #888; }
-  .sig-date-line { border-bottom: 1px solid #555; width: 120px; margin: 16px 0 4px; }
-  .seal-box { border: 1.5px dashed #bbb; border-radius: 8px; height: 70px; display: flex; align-items: center; justify-content: center; color: #ccc; font-size: 10pt; margin-top: 14px; }
+"<div class='stitle'>6. ИМЗОИ ТАРАФҲО</div>\n" +
+"<div class='sigs'>\n" +
+"<div><p><b>ФУРӮШАНДА:</b></p><p>ҶДММ «Бурҷи Бохтар»</p><p>Директор: Сафарализода У.А.</p><p>Тел: +992 10 300-50-03</p><div class='sline'></div><p>Имзо: ______________</p><div class='stamp'>М.П.</div></div>\n" +
+"<div><p><b>ХАРИДОР:</b></p><p>" + (d.clientName||"") + "</p>" +
+  (d.clientAddress ? "<p>" + d.clientAddress + "</p>" : "") +
+  (d.clientPhone ? "<p>Тел: " + d.clientPhone + "</p>" : "") +
+  "<div class='sline'></div><p>Имзо: ______________</p></div>\n" +
+"</div>\n" +
 
-  /* FOOTER */
-  .footer { margin-top: 16px; padding-top: 8px; border-top: 0.5px solid #ddd; font-size: 9pt; color: #aaa; text-align: center; }
-
-  @media print {
-    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  }
-</style>
-</head>
-<body>
-
-<!-- HEADER -->
-<div class="header">
-  <div class="logo-block">
-    <img src="${COMPANY.logo}" class="logo-img" alt="Бурҷи Бохтар" />
-    <div class="company-block">
-      <div class="company-name">${COMPANY.name}</div>
-      <div class="company-sub">Ширкати сохтмонӣ · ИНН ${COMPANY.inn}</div>
-      <div class="company-city">${COMPANY.address}</div>
-      <div class="company-city">${COMPANY.bank}</div>
-    </div>
-  </div>
-  <div class="contract-info">
-    <div class="contract-label">Шартнома</div>
-    <div class="contract-num">№ ${d.contractId}</div>
-    <div class="contract-date">${d.contractDate}</div>
-    <div class="contract-city">${d.projectLocation}</div>
-  </div>
-</div>
-
-<!-- TITLE -->
-<div class="title-block">
-  <div class="title-main">Шартномаи ҳамкорӣ</div>
-  <div class="title-sub">${d.projectName} · ${d.projectLocation}</div>
-</div>
-
-<!-- PARTIES -->
-<div class="parties-block">
-  <strong>${COMPANY.name}</strong> дар шахсияти роҳбари ҷамъият <strong>${COMPANY.director}</strong>, ки дар асоси Оинномаи ҷамъият амал мекунад, аз як тараф, минбаъд <strong>«Фурӯшанда»</strong> ва аз тарафи дигар шаҳрванди Ҷумҳурии Тоҷикистон <strong>${d.clientName}</strong>${d.clientPassport ? `, шиноснома № ${d.clientPassport}` : ""}${d.clientPassportDate ? `, додашуда ${d.clientPassportDate}` : ""}${d.clientPassportOrg ? ` аз ҷониби ${d.clientPassportOrg}` : ""}${d.clientAddress ? `, суроға: ${d.clientAddress}` : ""}, минбаъд <strong>«Харидор»</strong>, ҳамин шартномаро бо шартҳои зерин бастанд.
-</div>
-
-<!-- SECTION 1 -->
-<div class="section">
-  <div class="section-header">
-    <div class="section-num">1</div>
-    <div class="section-title">Мақсади шартнома</div>
-  </div>
-  <div class="section-body">
-    <p>1.1. Бо мақсади вусъат бахшидани рафти сохтмони ${d.projectName}, тарафҳо уҳдадор шуданд, ки бо шартҳои манфиати мутақобила ҳамкорӣ намоянд.</p>
-    <p>1.2. «Фурӯшанда» имконият медиҳад, ки «Харидор» дар маблағгузории иншоот ширкат намуда, ба моликияти худ хонаи зеринро ба расмият дарорад:</p>
-    <table class="apt-table">
-      <tr><td>Объект</td><td><strong>${d.projectName}</strong> · ${d.projectLocation}</td></tr>
-      <tr><td>Хонаи №</td><td><strong>${d.aptNumber}</strong></td></tr>
-      <tr><td>Ошёна / бахш</td><td>${d.floor}-ошёна · даромадгоҳи ${d.section}-ум</td></tr>
-      <tr><td>Намуд / майдон</td><td>${d.rooms}-хона · <strong>${d.area} м²</strong></td></tr>
-      <tr><td>Нарх барои 1 м²</td><td>${d.pricePerSqm.toLocaleString("ru")} ${d.currency} (${priceWords})</td></tr>
-      <tr class="highlight-row"><td>Маблағи умумӣ</td><td>${d.totalPrice.toLocaleString("ru")} ${d.currency}</td></tr>
-      <tr><td>Маблағ бо ҳарф</td><td><em>${totalWords}</em></td></tr>
-      <tr><td>Намуди пардохт</td><td>${payText}</td></tr>
-      <tr><td>Санаи борхат</td><td>${d.deliveryDate}</td></tr>
-    </table>
-  </div>
-</div>
-
-<!-- SECTION 2 -->
-<div class="section">
-  <div class="section-header">
-    <div class="section-num">2</div>
-    <div class="section-title">Уҳдадориҳои тарафҳо</div>
-  </div>
-  <div class="section-body">
-    <p><strong>2.1. «Фурӯшанда» уҳдадор мешавад:</strong></p>
-    <p>а) Корҳои сохтмониро дар мӯҳлати муқарраршуда (${d.deliveryDate}) ба анҷом расонад;</p>
-    <p>б) Баъди қабули иншоот ба баҳрабардорӣ шиносномаи техникии манзилро ба «Харидор» диҳад;</p>
-    <p>в) Ба «Харидор» дар расмиятдарорӣ ёрӣ расонад.</p>
-    <p style="margin-top:6px"><strong>2.2. «Харидор» уҳдадор мешавад:</strong></p>
-    <p>а) Маблағи умумии шартномаро тибқи тартиби пардохти муқаррарнамуда пардохт намояд;</p>
-    <p>б) Хароҷоти нотариалӣ ва бақайдгириро мустақилона иҷро намояд;</p>
-    <p>в) Аз имзои шартнома лаҳзаи пардохтро таъмин намояд.</p>
-  </div>
-</div>
-
-<!-- SECTION 3 -->
-<div class="section">
-  <div class="section-header">
-    <div class="section-num">3</div>
-    <div class="section-title">Масъулият ва чораҳои ҷаримавӣ</div>
-  </div>
-  <div class="section-body">
-    <div class="penalty-item"><div class="penalty-dot"></div><div>Таъхири пардохт аз як моҳ зиёд — ҷарима <strong>0,1%</strong> аз маблағи шартнома барои ҳар рӯзи таъхир, на зиёда аз <strong>10%</strong> маблағи умумӣ.</div></div>
-    <div class="penalty-item"><div class="penalty-dot"></div><div>Рад кардани объект баъди анҷоми сохтмон — ҷарима <strong>10%</strong> аз маблағи умумии шартнома.</div></div>
-    <div class="penalty-item"><div class="penalty-dot"></div><div>Дар сурати 2 (ду) моҳ пардохт накардан «Фурӯшанда» ҳуқуқ дорад шартномаро бекор созад ва хонаро ба дигар муштарӣ фурӯшад.</div></div>
-  </div>
-</div>
-
-<!-- SECTION 4 -->
-<div class="section">
-  <div class="section-header">
-    <div class="section-num">4</div>
-    <div class="section-title">Форс-мажор ва ҳалли баҳсҳо</div>
-  </div>
-  <div class="section-body">
-    <p>4.1. Офатҳои табии (сухтор, обхезӣ, заминҷунбӣ) тарафҳоро аз масъулият озод мекунанд ва мӯҳлатро дароз мекунанд.</p>
-    <p>4.2. Баҳсҳо аввал бо гуфтушунид ҳал мегарданд. Агар натиҷа набошад — дар <strong>Суди иқтисодии ${d.projectLocation}</strong>.</p>
-    <p>4.3. Шартнома аз лаҳзаи имзои ҳар ду тараф эътибор пайдо мекунад ва дар ду нусха тартиб дода шудааст.</p>
-  </div>
-</div>
-
-<!-- SIGNATURES -->
-<div class="signatures">
-  <div class="sig-block">
-    <div class="sig-title">«ФУРӮШАНДА»</div>
-    <div class="sig-detail">
-      <strong>${COMPANY.name}</strong><br>
-      ${COMPANY.director}<br>
-      ${COMPANY.bank}<br>
-      СТ: ${COMPANY.st}<br>
-      МФО: ${COMPANY.mfo} · К/СЧ: ${COMPANY.ks}<br>
-      ИНН: ${COMPANY.inn}<br>
-      ${COMPANY.address}
-    </div>
-    <div class="sig-line"></div>
-    <div class="sig-hint">имзо · ${COMPANY.director}</div>
-    <div class="sig-date-line"></div>
-    <div class="sig-hint">сана</div>
-    <div class="seal-box">М. П.</div>
-  </div>
-  <div class="sig-block">
-    <div class="sig-title">«ХАРИДОР»</div>
-    <div class="sig-detail">
-      <strong>${d.clientName}</strong><br>
-      ${d.clientPassport ? `Шиноснома: ${d.clientPassport}` : ""}<br>
-      ${d.clientPassportDate ? `Додашуда: ${d.clientPassportDate}` : ""}${d.clientPassportOrg ? ` · ${d.clientPassportOrg}` : ""}<br>
-      ${d.clientPhone ? `Тел: ${d.clientPhone}` : ""}<br>
-      ${d.clientAddress || ""}
-    </div>
-    <div class="sig-line"></div>
-    <div class="sig-hint">имзо · ${d.clientName}</div>
-    <div class="sig-date-line"></div>
-    <div class="sig-hint">сана</div>
-  </div>
-</div>
-
-<!-- APPENDIX -->
-<div class="appendix">
-  <div class="appendix-title">Замима — Номгӯи корҳои иҷрошаванда</div>
-  <p style="font-size:10.5pt;margin-bottom:10px;">Иншоот барои баҳрабардорӣ ва расмиятдарорӣ бо моликият пас аз анҷоми корҳои зайл омода ҳисобида мешавад:</p>
-  <div class="work-list">
-    <div class="work-item"><div class="work-icon">✦</div><div>Ороиши намо тибқи лоиҳа</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Ороиши пурраи даромадгоҳ</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Зинаҳо бо тахтасангҳо (кафел)</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Насбкунии лифт</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Таҷҳизоти рӯшноӣ дар зинапояҳо</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Ободонии гирду атрофи бино</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Майдончаи бозиҳои кӯдакона</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Насби дарҳои оҳанӣ</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Тирезаҳо аз ПВХ (Туркия)</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Пайвасти барқ то нуқтаи аввал</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Пайвасти оби корез</div></div>
-    <div class="work-item"><div class="work-icon">✦</div><div>Домафон · Интернет · WiFi</div></div>
-  </div>
-  <div class="signatures" style="margin-top:16px;">
-    <div>
-      <div style="font-size:10pt;font-weight:700;margin-bottom:6px;">«Фурӯшанда»</div>
-      <div class="sig-line"></div>
-      <div class="sig-hint">${COMPANY.director}</div>
-    </div>
-    <div>
-      <div style="font-size:10pt;font-weight:700;margin-bottom:6px;">«Харидор»</div>
-      <div class="sig-line"></div>
-      <div class="sig-hint">${d.clientName}</div>
-    </div>
-  </div>
-</div>
-
-<div class="footer">
-  ${COMPANY.name} · ИНН ${COMPANY.inn} · ${COMPANY.address} · ${COMPANY.bank} · МФО ${COMPANY.mfo} · К/СЧ ${COMPANY.ks}
-</div>
-
-</body>
-</html>`;
+"</div>\n" +
+"</body>\n" +
+"</html>";
 }
