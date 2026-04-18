@@ -48,7 +48,7 @@ function numToWordsTJ(n: number): string {
   if (K) res += b(K) + " ҳазор ";
   if (R) res += b(R);
   return res.trim() + " сомонӣ";
-}\
+}
 
 export function generateContractHTML(d: ContractData): string {
   const payText = d.paymentType === "full"
@@ -309,4 +309,4 @@ export function generateContractHTML(d: ContractData): string {
 
 </body>
 </html>`;
-}\
+}
