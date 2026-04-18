@@ -16,7 +16,8 @@ const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-di
 const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";color:string}> = {
   sales:      { label:"Фурӯши хона",    type:"income",  color:"#22c55e" },
   production: { label:"Истеҳсолот",     type:"income",  color:"#f59e0b" },
-  materials:  { label:"Ашёи хом",       type:"expense", color:"#3b82f6" },
+  purchase:   { label:"Харид (Анбор)",  type:"expense", color:"#3b82f6" },
+  materials:  { label:"Ашёи хом",       type:"expense", color:"#6366f1" },
   salaries:   { label:"Маош",           type:"expense", color:"#8b5cf6" },
   transport:  { label:"Нақлиёт",        type:"expense", color:"#f97316" },
   utilities:  { label:"Коммуналӣ",      type:"expense", color:"#06b6d4" },
@@ -60,6 +61,9 @@ interface AgentAdvance  { id:string;agentId:string;date:string;amount:number;not
 
 const TABS = [
   ["ledger","📒 Дафтар"],
+  ["cashflow","💵 Cash Flow"],
+  ["creditors","🔴 Кредиторка"],
+  ["debtors","📋 Дебиторка"],
   ["overview","📊 Умумӣ"],
   ["agents","🚚 Таъминотчиён"],
   ["salary","👥 Маош"],
@@ -105,7 +109,7 @@ export default function FinancePage() {
     taxRecords,addTaxRecord,payTax,
     budgetItems,setBudgetItem,
     initialBalance,setInitialBalance,
-    projects,suppliers,stock,addStockIn,
+    projects,suppliers,stock,stockMovements,addStockIn,getApts,payments,contracts,
   } = useStore();
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
   // Project-level filtering (must be before early return - no conditional hooks)
@@ -211,7 +215,10 @@ export default function FinancePage() {
         </div>
 
         {/* ── LEDGER (main Excel-like view) ── */}
-        {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
+        {tab==="cashflow"&&<CashFlowPanel financeTx={visibleFinanceTx2||financeTx} projects={projects} initialBalance={initialBalance}/>}
+      {tab==="creditors"&&<CreditorsPanel stockMovements={stockMovements} stock={stock} suppliers={suppliers} financeTx={financeTx} addTx={addTx} userName={currentUser?.name??""}/>}
+      {tab==="debtors"&&<DebtorsPanel payments={payments} contracts={contracts} projects={projects} getApts={getApts}/>}
+      {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
 
         {/* ── OVERVIEW ── */}
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
@@ -232,7 +239,26 @@ export default function FinancePage() {
         {tab==="settings"&&isAdmin&&<SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
       </div>
 
-      {showAdd&&<AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} onClose={()=>setShowAdd(false)} onAdd={(tx:any)=>{addTx(tx);setShowAdd(false);}} userName={currentUser?.name??""}/>}
+      {showAdd&&<AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS}
+        stock={stock} suppliers={suppliers}
+        onClose={()=>setShowAdd(false)}
+        onAdd={(tx:any,stockIn?:any)=>{
+          if(stockIn&&stockIn.itemId&&stockIn.qty>0){
+            // addStockIn(itemId, qty, price, supplierId, note)
+            addStockIn(stockIn.itemId, stockIn.qty, stockIn.price, stockIn.suppId, tx.description||"Харид");
+            // Also add finance tx for the payment
+            if(stockIn.paymentStatus !== "debt") {
+              addTx(tx);
+            } else {
+              // Debt - record as 0 amount tx with debt note
+              addTx({...tx, amount:0, amountTJS:0, description: `[Қарз] ${tx.description}`});
+            }
+          } else {
+            addTx(tx);
+          }
+          setShowAdd(false);
+        }}
+        userName={currentUser?.name??""}/>}
     </div>
   );
 }
@@ -812,21 +838,290 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
 }
 
 // ── ADD TX MODAL ──────────────────────────────────────────────
-function AddTxModal({projects,ALL_CATS,ALL_OBJS,onClose,onAdd,userName}:any) {
-  const [form,setForm]=useState({type:"income" as "income"|"expense",category:"sales",amount:"",description:"",date:today(),projectId:"",method:"Ғайринақдӣ"});
+function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,userName}:any) {
+  const [form,setForm]=useState({
+    type:"expense" as "income"|"expense",
+    category:"purchase",
+    amount:"",description:"",date:today(),
+    projectId:"",method:"Ғайринақдӣ",
+    stockItemId:"",stockQty:"",stockSuppId:"",stockPrice:"",
+    paymentStatus:"paid" as "paid"|"debt"|"advance",
+    paidAmount:"",
+  });
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
-  const ff=(k:string)=>(v:any)=>setForm(p=>({...p,[k]:v}));
+  const ff=(k:string)=>(v:any)=>setForm((p:any)=>({...p,[k]:v}));
   const cats=Object.entries(ALL_CATS).filter(([,v]:any)=>v.type==="both"||v.type===form.type);
-  return(<div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm shadow-xl">
-    <div className="flex items-center justify-between px-5 py-4 border-b"><span className="text-[14px] font-semibold">+ Амалиёти нав</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
-    <div className="p-5 space-y-3">
-      <div className="flex gap-2">{(["income","expense"] as const).map(t=>(<button key={t} onClick={()=>ff("type")(t)} className={`flex-1 py-2 rounded-xl text-[12px] font-medium border ${form.type===t?t==="income"?"bg-green-50 text-green-700 border-green-200":"bg-red-50 text-red-700 border-red-200":"border-gray-100 text-gray-500"}`}>{t==="income"?"+ Даромад":"− Харҷ"}</button>))}</div>
-      <div><label className="text-[11px] text-gray-400 block mb-1">Категория</label><select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>{cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}</select></div>
-      <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>
-      <div><label className="text-[11px] text-gray-400 block mb-1">Тавсиф</label><input className={inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder="Тавсиф..."/></div>
-      <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
-      <div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>ff("date")(e.target.value)}/></div><div><label className="text-[11px] text-gray-400 block mb-1">Усул</label><select className={inp} value={form.method} onChange={e=>ff("method")(e.target.value)}><option>Ғайринақдӣ</option><option>Нақдӣ</option></select></div></div>
+  const isPurchase = form.category==="purchase";
+  const selectedStock = stock?.find((s:any)=>s.id===form.stockItemId);
+  const unitPrice = +form.stockPrice||selectedStock?.pricePerUnit||0;
+  const autoAmount = isPurchase&&form.stockQty&&unitPrice ? (+form.stockQty*unitPrice).toFixed(0) : form.amount;
+
+  const save = () => {
+    const amt = isPurchase ? +(autoAmount||form.amount) : +form.amount;
+    if(!amt){alert("Маблағро ворид кунед");return;}
+    const desc = isPurchase&&selectedStock ? `${selectedStock.name} ${form.stockQty}${selectedStock.unit}` : form.description;
+    if(!desc){alert("Тавсифро ворид кунед");return;}
+    const pid = form.projectId ? +form.projectId : undefined;
+    const tx = {type:form.type,category:form.category as any,amount:amt,currency:"TJS" as any,amountTJS:amt,description:desc,date:form.date,projectId:pid,createdBy:userName,method:form.method};
+    const stockIn = isPurchase&&form.stockItemId&&form.stockQty ? {itemId:form.stockItemId,qty:+form.stockQty,price:unitPrice,suppId:form.stockSuppId,date:form.date,paymentStatus:form.paymentStatus,paidAmount:form.paymentStatus==="advance"?+form.paidAmount||0:undefined} : undefined;
+    onAdd(tx,stockIn);
+  };
+
+  return(
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
+          <span className="text-[14px] font-semibold">+ Амалиёти нав</span>
+          <button onClick={onClose} className="text-gray-400 text-xl hover:text-gray-600">✕</button>
+        </div>
+        <div className="p-5 space-y-3">
+          <div className="flex gap-2">
+            {(["income","expense"] as const).map(t=>(
+              <button key={t} onClick={()=>{ff("type")(t);ff("category")(t==="income"?"sales":"purchase");}}
+                className={`flex-1 py-2.5 rounded-xl text-[12px] font-medium border transition-all ${form.type===t?t==="income"?"bg-green-50 text-green-700 border-green-200":"bg-red-50 text-red-700 border-red-200":"border-gray-100 text-gray-400 hover:bg-gray-50"}`}>
+                {t==="income"?"💰 Даромад":"💸 Харҷ / Харид"}
+              </button>
+            ))}
+          </div>
+          <div>
+            <label className="text-[11px] text-gray-400 block mb-1">Категория</label>
+            <select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>
+              {cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </div>
+          {isPurchase&&(
+            <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-blue-700">📦 Маводи харидашуда → Анбор</div>
+              <select className={inp} value={form.stockItemId} onChange={e=>ff("stockItemId")(e.target.value)}>
+                <option value="">— Мол интихоб кунед —</option>
+                {stock?.map((s:any)=><option key={s.id} value={s.id}>{s.icon} {s.name} · {s.currentQty} {s.unit}</option>)}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="text-[10px] text-gray-500 block mb-1">Миқдор</label>
+                  <input type="number" className={inp} value={form.stockQty} onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/></div>
+                <div><label className="text-[10px] text-gray-500 block mb-1">Нарх/ягон</label>
+                  <input type="number" className={inp} value={form.stockPrice} onChange={e=>ff("stockPrice")(e.target.value)} placeholder={String(selectedStock?.pricePerUnit||0)}/></div>
+              </div>
+              {form.stockQty&&unitPrice>0&&<div className="text-[12px] font-semibold text-blue-800 bg-white rounded-lg px-3 py-2">💰 Ҷамъ: {(+form.stockQty*unitPrice).toLocaleString()} TJS</div>}
+              <div>
+                <label className="text-[10px] text-gray-500 block mb-1">Ҳолати пардохт</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {([["paid","✅ Пардохт"],["debt","🔴 Қарз"],["advance","⬆️ Аванс"]] as const).map(([v,l])=>(
+                    <button key={v} type="button" onClick={()=>ff("paymentStatus")(v)}
+                      className={`py-1.5 rounded-lg text-[10px] font-medium border transition-all ${form.paymentStatus===v?"bg-blue-600 text-white border-blue-600":"bg-white border-gray-200 text-gray-500"}`}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {form.paymentStatus==="advance"&&<div><label className="text-[10px] text-gray-500 block mb-1">Аванс миқдор</label><input type="number" className={inp} value={form.paidAmount} onChange={e=>ff("paidAmount")(e.target.value)} placeholder="0"/></div>}
+              {form.paymentStatus==="debt"&&<div className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2">⚠️ Товар ба анбор меравад, қарз дар Кредиторка зафт мешавад</div>}
+              <select className={inp} value={form.stockSuppId} onChange={e=>ff("stockSuppId")(e.target.value)}>
+                <option value="">— Таъминкор —</option>
+                {suppliers?.map((s:any)=><option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+          )}
+          {!isPurchase&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>}
+          <div><label className="text-[11px] text-gray-400 block mb-1">{isPurchase?"Қайд (ихтиёрӣ)":"Тавсиф*"}</label><input className={inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder={isPurchase?"Иловагӣ...":"Тавсиф..."}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+          <div className="grid grid-cols-2 gap-2">
+            <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>ff("date")(e.target.value)}/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Усул</label><select className={inp} value={form.method} onChange={e=>ff("method")(e.target.value)}><option>Ғайринақдӣ</option><option>Нақдӣ</option><option>Бартер</option></select></div>
+          </div>
+        </div>
+        <div className="px-5 pb-5 flex gap-2 sticky bottom-0 bg-white border-t border-gray-50 pt-3">
+          <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
+          <button onClick={save} className="flex-1 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+            {isPurchase?form.paymentStatus==="debt"?"💾 Сабт → Қарз":form.paymentStatus==="advance"?"💾 Аванс":"💾 Сабт → Анбор":"💾 Сабт"}
+          </button>
+        </div>
+      </div>
     </div>
-    <div className="px-5 pb-5 flex gap-2"><button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.amount||!form.description)return;const amt=+form.amount;const pid=form.projectId?+form.projectId:undefined;onAdd({type:form.type,category:form.category as TxCategory,amount:amt,currency:"TJS" as Currency,amountTJS:amt,description:form.description,date:form.date,projectId:pid,createdBy:userName,method:form.method});}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сабт</button></div>
-  </div></div>);
+  );
+}
+
+
+/* ── Cash Flow Panel ─────────────────────────────────────── */
+function CashFlowPanel({financeTx,projects,initialBalance}:any) {
+  const CASH_FLOW_START = "2026-01-01";
+  const [selMonth, setSelMonth] = useState<string|null>(null);
+  const txFiltered = (financeTx||[]).filter((t:any)=>t.date>=CASH_FLOW_START);
+  const byMonth: Record<string,{income:number;expense:number;txs:any[]}> = {};
+  txFiltered.forEach((t:any)=>{
+    const m=(t.date||"").slice(0,7); if(!m)return;
+    if(!byMonth[m])byMonth[m]={income:0,expense:0,txs:[]};
+    if(t.type==="income")byMonth[m].income+=t.amountTJS||0;
+    else byMonth[m].expense+=t.amountTJS||0;
+    byMonth[m].txs.push(t);
+  });
+  const months=Object.keys(byMonth).sort();
+  const initBal=(initialBalance?.cash||0)+(initialBalance?.card||0);
+  let runBal=initBal;
+  const monthRows=months.map(m=>{
+    const open=runBal; runBal=runBal+byMonth[m].income-byMonth[m].expense;
+    return{month:m,open,income:byMonth[m].income,expense:byMonth[m].expense,close:runBal,txs:byMonth[m].txs};
+  });
+  const totalIncome=monthRows.reduce((s,r)=>s+r.income,0);
+  const totalExpense=monthRows.reduce((s,r)=>s+r.expense,0);
+  const finalBal=initBal+totalIncome-totalExpense;
+  const fmt=(n:number)=>n.toLocaleString("ru");
+  const mLabel=(m:string)=>{const[y,mo]=m.split("-");const names=["","Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];return`${names[+mo]} ${y}`;};
+  return(
+    <div className="space-y-4">
+      <div className="grid grid-cols-4 gap-3">
+        {[{label:"Балансии ибтидоӣ",val:initBal,color:"text-gray-700"},{label:"Умумии даромад",val:totalIncome,color:"text-green-600"},{label:"Умумии харҷ",val:totalExpense,color:"text-red-500"},{label:"Балансии ҷорӣ",val:finalBal,color:finalBal>=0?"text-blue-600":"text-red-600"}].map(s=>(
+          <div key={s.label} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+            <div className="text-[10px] text-gray-400 mb-1">{s.label}</div>
+            <div className={`text-[16px] font-bold ${s.color}`}>{fmt(s.val)} TJS</div>
+          </div>
+        ))}
+      </div>
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
+          <span className="text-[13px] font-semibold">Cash Flow — аз {CASH_FLOW_START}</span>
+          <span className="text-[11px] text-gray-400">{months.length} моҳ</span>
+        </div>
+        <table className="w-full text-[12px]">
+          <thead><tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
+            <th className="text-left px-4 py-2.5">Моҳ</th>
+            <th className="text-right px-4 py-2.5">Боз. баланс</th>
+            <th className="text-right px-4 py-2.5 text-green-600">Даромад</th>
+            <th className="text-right px-4 py-2.5 text-red-500">Харҷ</th>
+            <th className="text-right px-4 py-2.5">Соф</th>
+            <th className="text-right px-4 py-2.5">Баст. баланс</th>
+          </tr></thead>
+          <tbody>
+            {monthRows.length===0&&<tr><td colSpan={6} className="text-center py-10 text-gray-400">Маълумот аз {CASH_FLOW_START} мавҷуд нест</td></tr>}
+            {monthRows.map((r)=>{
+              const net=r.income-r.expense;
+              const isSel=selMonth===r.month;
+              const dailyRows=isSel?Object.entries(r.txs.reduce((a:any,t:any)=>{const d=t.date||"";if(!a[d])a[d]={income:0,expense:0};if(t.type==="income")a[d].income+=t.amountTJS||0;else a[d].expense+=t.amountTJS||0;return a;},{})).sort(([a],[b])=>a.localeCompare(b)):[];
+              return(
+                <React.Fragment key={r.month}>
+                  <tr className={`border-b border-gray-50 cursor-pointer transition-colors ${isSel?"bg-blue-50":"hover:bg-gray-50"}`} onClick={()=>setSelMonth(isSel?null:r.month)}>
+                    <td className="px-4 py-3 font-medium">{mLabel(r.month)}</td>
+                    <td className="px-4 py-3 text-right text-gray-500">{fmt(r.open)}</td>
+                    <td className="px-4 py-3 text-right text-green-600 font-medium">+{fmt(r.income)}</td>
+                    <td className="px-4 py-3 text-right text-red-500 font-medium">−{fmt(r.expense)}</td>
+                    <td className={`px-4 py-3 text-right font-semibold ${net>=0?"text-green-600":"text-red-500"}`}>{net>=0?"+":""}{fmt(net)}</td>
+                    <td className="px-4 py-3 text-right font-bold">{fmt(r.close)}</td>
+                  </tr>
+                  {isSel&&dailyRows.map(([d,v]:any)=>(
+                    <tr key={d} className="bg-blue-50/50 border-b border-blue-100/50 text-[11px]">
+                      <td className="px-4 py-1.5 pl-8 text-gray-500">{d}</td><td/>
+                      <td className="px-4 py-1.5 text-right text-green-500">{v.income>0?`+${fmt(v.income)}`:"—"}</td>
+                      <td className="px-4 py-1.5 text-right text-red-400">{v.expense>0?`−${fmt(v.expense)}`:"—"}</td>
+                      <td className="px-4 py-1.5 text-right text-gray-600">{fmt(v.income-v.expense)}</td><td/>
+                    </tr>
+                  ))}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+          {monthRows.length>0&&<tfoot><tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
+            <td className="px-4 py-3">Ҷамъ</td>
+            <td className="px-4 py-3 text-right text-gray-500">{fmt(initBal)}</td>
+            <td className="px-4 py-3 text-right text-green-600">+{fmt(totalIncome)}</td>
+            <td className="px-4 py-3 text-right text-red-500">−{fmt(totalExpense)}</td>
+            <td className={`px-4 py-3 text-right ${(totalIncome-totalExpense)>=0?"text-green-600":"text-red-500"}`}>{fmt(totalIncome-totalExpense)}</td>
+            <td className="px-4 py-3 text-right text-blue-600">{fmt(finalBal)}</td>
+          </tr></tfoot>}
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ── Creditors Panel ─────────────────────────────────────── */
+function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName}:any) {
+  const debtMvs=(stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="debt");
+  const advMvs=(stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="advance");
+  const totalDebt=debtMvs.reduce((s:number,m:any)=>s+(m.totalCost||0),0);
+  const fmt=(n:number)=>n.toLocaleString("ru");
+  const [paying,setPaying]=React.useState<string|null>(null);
+  const [payAmt,setPayAmt]=React.useState("");
+  const payDebt=(mv:any)=>{
+    const amt=+payAmt||mv.totalCost||0;
+    addTx({date:new Date().toISOString().slice(0,10),type:"expense",category:"purchase",amount:amt,currency:"TJS",amountTJS:amt,description:`Қарз пардохт: ${stock?.find((s:any)=>s.id===mv.itemId)?.name||""}`,createdBy:userName});
+    setPaying(null);setPayAmt("");
+  };
+  return(
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        {[{label:"Қарзи умумӣ",val:totalDebt,color:"text-red-600",bg:"bg-red-50"},{label:"Авансҳо",val:advMvs.length,color:"text-blue-600",bg:"bg-blue-50"},{label:"Воридотҳо",val:debtMvs.length,color:"text-amber-600",bg:"bg-amber-50"}].map(s=>(
+          <div key={s.label} className={`${s.bg} rounded-2xl px-4 py-3`}>
+            <div className="text-[10px] text-gray-500 mb-1">{s.label}</div>
+            <div className={`text-[16px] font-bold ${s.color}`}>{typeof s.val==="number"&&s.val>100?fmt(s.val)+" TJS":s.val}</div>
+          </div>
+        ))}
+      </div>
+      {debtMvs.length>0&&<div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold text-red-600">🔴 Қарзҳо</span></div>
+        {debtMvs.map((mv:any)=>{const item=stock?.find((s:any)=>s.id===mv.itemId);const supp=suppliers?.find((s:any)=>s.id===mv.supplierId);return(
+          <div key={mv.id} className="px-5 py-3.5 border-b border-gray-50 last:border-0">
+            {paying===mv.id?(<div className="flex gap-2 items-center"><input type="number" className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={payAmt} onChange={e=>setPayAmt(e.target.value)} placeholder={String(mv.totalCost||0)}/><button onClick={()=>payDebt(mv)} className="px-4 py-2 bg-green-600 text-white rounded-xl text-[12px]">✓ Пардохт</button><button onClick={()=>setPaying(null)} className="px-3 py-2 border border-gray-200 rounded-xl text-[12px]">✕</button></div>):(
+            <div className="flex items-center gap-3"><div className="flex-1"><div className="text-[12px] font-medium">{item?.icon} {item?.name}</div><div className="text-[11px] text-gray-400">{mv.qty} {item?.unit} · {mv.date}{supp?` · ${supp.name}`:""}</div></div><div className="text-[13px] font-bold text-red-600">{fmt(mv.totalCost||0)} TJS</div><button onClick={()=>{setPaying(mv.id);setPayAmt(String(mv.totalCost||0));}} className="px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-xl text-[11px]">💳 Пардохт</button></div>)}
+          </div>
+        );})}
+      </div>}
+      {debtMvs.length===0&&advMvs.length===0&&<div className="text-center py-16 text-gray-400"><div className="text-4xl mb-3">✅</div><div className="text-[14px]">Қарз ва авансҳо мавҷуд нест</div></div>}
+    </div>
+  );
+}
+
+/* ── Debtors Panel ───────────────────────────────────────── */
+function DebtorsPanel({payments,contracts,projects,getApts}:any) {
+  const activeProjects=(projects||[]).filter((p:any)=>!p.status||p.status==="active");
+  const debtors:any[]=[];
+  activeProjects.forEach((proj:any)=>{
+    const apts=getApts?.(proj.id)||[];
+    apts.filter((a:any)=>a.status==="sold"||a.status==="res").forEach((a:any)=>{
+      const contract=contracts?.[a.id];
+      const total=contract?.totalTJS||a.area*(a.pricePerSqm||0);
+      const paid=(payments?.[a.id]||[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
+      const debt=total-paid;
+      if(debt>100)debtors.push({a,proj,total,paid,debt});
+    });
+  });
+  debtors.sort((x,y)=>y.debt-x.debt);
+  const totalDebt=debtors.reduce((s,d)=>s+d.debt,0);
+  const fmt=(n:number)=>n.toLocaleString("ru");
+  return(
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        {[{label:"Умумии дебиторка",val:fmt(totalDebt)+" TJS",color:"text-amber-600",bg:"bg-amber-50"},{label:"Харидорон",val:String(debtors.length),color:"text-green-600",bg:"bg-green-50"},{label:"Ҳисабан пардохтанд",val:debtors.length>0?Math.round(debtors.reduce((s,d)=>s+(d.paid/d.total*100),0)/debtors.length)+"%":"0%",color:"text-blue-600",bg:"bg-blue-50"}].map(s=>(
+          <div key={s.label} className={`${s.bg} rounded-2xl px-4 py-3`}><div className="text-[10px] text-gray-500 mb-1">{s.label}</div><div className={`text-[16px] font-bold ${s.color}`}>{s.val}</div></div>
+        ))}
+      </div>
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold">📋 Харидоронe ки қарздоранд</span></div>
+        {debtors.length===0?<div className="text-center py-12 text-gray-400"><div className="text-3xl mb-2">✅</div><div className="text-[13px]">Ҳамаи харидорон тоза ҳисобанд</div></div>:(
+        <table className="w-full text-[12px]">
+          <thead><tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
+            <th className="text-left px-4 py-2.5">Харидор</th><th className="text-left px-4 py-2.5">Объект · Кв</th>
+            <th className="text-right px-4 py-2.5">Нарх</th><th className="text-right px-4 py-2.5 text-green-600">Пардохт</th>
+            <th className="text-right px-4 py-2.5 text-red-500">Боқимонда</th><th className="text-right px-4 py-2.5">%</th>
+          </tr></thead>
+          <tbody>
+            {debtors.map(({a,proj,total,paid,debt},i)=>{const pct=Math.round(paid/total*100);return(
+              <tr key={a.id} className={`border-b border-gray-50 hover:bg-gray-50 ${i%2===1?"bg-gray-50/30":""}`}>
+                <td className="px-4 py-3"><div className="font-medium">{a.client||"—"}</div><div className="text-[10px] text-gray-400">{a.clientPhone||""}</div></td>
+                <td className="px-4 py-3 text-gray-500">{proj.name} · кв.{a.number}</td>
+                <td className="px-4 py-3 text-right">{fmt(total)}</td>
+                <td className="px-4 py-3 text-right text-green-600 font-medium">{fmt(paid)}</td>
+                <td className="px-4 py-3 text-right text-red-500 font-bold">{fmt(debt)}</td>
+                <td className="px-4 py-3 text-right"><div className="flex items-center gap-1 justify-end"><div className="w-12 h-1.5 bg-gray-100 rounded-full"><div className="h-full bg-green-400 rounded-full" style={{width:`${pct}%`}}/></div><span className="text-[10px] text-gray-500">{pct}%</span></div></td>
+              </tr>
+            );})}
+          </tbody>
+          <tfoot><tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
+            <td colSpan={3} className="px-4 py-3">Ҷамъ</td>
+            <td className="px-4 py-3 text-right text-green-600">{fmt(debtors.reduce((s,d)=>s+d.paid,0))}</td>
+            <td className="px-4 py-3 text-right text-red-500">{fmt(totalDebt)}</td><td/>
+          </tr></tfoot>
+        </table>)}
+      </div>
+    </div>
+  );
 }
