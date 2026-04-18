@@ -1,6 +1,6 @@
 // src/lib/contractTemplate.ts
 
-interface ContractData {
+export interface ContractData {
   clientName: string;
   clientPassport?: string;
   clientPassportOrg?: string;
@@ -8,24 +8,24 @@ interface ContractData {
   clientDob?: string;
   clientAddress?: string;
   clientPhone?: string;
-  aptNumber: number;
-  floor: number;
-  section: number;
+  aptNumber: string | number;
+  floor?: string | number;
+  section?: string | number;
   area: number;
-  rooms: string;
+  rooms: string | number;
   totalPrice: number;
-  currency: string;
-  pricePerSqm: number;
-  paymentType: string;
+  currency?: string;
+  pricePerSqm?: number;
+  paymentType?: string;
   downPct?: number;
   months?: number;
   downSum?: number;
   monthly?: number;
-  contractDate: string;
-  deliveryDate: string;
-  contractId: string;
-  projectName: string;
-  projectLocation: string;
+  contractDate?: string;
+  deliveryDate?: string;
+  contractId?: string;
+  projectName?: string;
+  projectLocation?: string;
 }
 
 
