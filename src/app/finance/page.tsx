@@ -16,7 +16,9 @@ const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-di
 const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";color:string}> = {
   sales:      { label:"Фурӯши хона",    type:"income",  color:"#22c55e" },
   production: { label:"Истеҳсолот",     type:"income",  color:"#f59e0b" },
-  Stock:      { label:"Cаҳмгузори",     type:"income",  color:"#f59e0b" },
+  investment: { label:"Саҳмгузорон",    type:"income",  color:"#a855f7" },
+  debit:      { label:"Дебит",          type:"income",  color:"#0ea5e9" },
+  credit:     { label:"Кредит",         type:"both",    color:"#f43f5e" },
   purchase:   { label:"Харид (Анбор)",  type:"expense", color:"#3b82f6" },
   materials:  { label:"Ашёи хом",       type:"expense", color:"#6366f1" },
   salaries:   { label:"Маош",           type:"expense", color:"#8b5cf6" },
