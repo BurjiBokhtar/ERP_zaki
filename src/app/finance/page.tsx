@@ -17,7 +17,7 @@ const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";colo
   sales:        { label:"Фурӯши хона",          type:"income",  color:"#22c55e" },
   production:   { label:"Истеҳсолот",            type:"income",  color:"#f59e0b" },
   Stock:        { label:"Саҳмгузорон",           type:"income",  color:"#f59e0b" },
-  investors:    { label:"Маблағи самоягузорон",  type:"income",  color:"#10b981" },
+  investors:    { label:"Маблағи сармоягузорон",  type:"income",  color:"#10b981" },
   concrete:     { label:"Фурӯши бетон",          type:"income",  color:"#64748b" },
   loan_in:      { label:"Қарз аз шаҳрвандон",   type:"income",  color:"#8b5cf6" },
   rental:       { label:"Аз ҳисоби иҷора",       type:"income",  color:"#06b6d4" },
