@@ -184,7 +184,7 @@ export function generateContractHTML(d: ContractData): string {
       <tr class="highlight-row"><td>Маблағи умумӣ</td><td>${d.totalPrice.toLocaleString("ru")} ${d.currency}</td></tr>
       <tr><td>Маблағ бо ҳарф</td><td><em>${totalWords}</em></td></tr>
       <tr><td>Намуди пардохт</td><td>${payText}</td></tr>
-      <tr><td>Санаи таҳвил</td><td>${d.deliveryDate}</td></tr>
+      <tr><td>Санаи борхат</td><td>${d.deliveryDate}</td></tr>
     </table>
   </div>
 </div>

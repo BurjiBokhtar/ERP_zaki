@@ -12,6 +12,7 @@ function getHomePage(user: any): string {
   if (role === "production") return "/production";
   if (role === "warehouse")  return "/warehouse";
   if (role === "finance")    return "/finance";
+  if (role === "agent")      return "/agent";
   const ORDER: { path: string; mod: ModuleKey }[] = [
     { path: "/production", mod: "production" },
     { path: "/warehouse",  mod: "warehouse"  },
