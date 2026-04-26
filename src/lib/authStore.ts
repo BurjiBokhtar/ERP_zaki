@@ -19,6 +19,7 @@ export interface AuthUser {
   access: Record<ModuleKey, AccessLevel>;
   allowedProjects?: number[];   // empty/undefined = all projects
   financeOnlyOwnProjects?: boolean; // only see finance of own projects
+  linkedEmployeeId?: string;    // links auth user to employee record
 }
 
 export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {
@@ -27,9 +28,8 @@ export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {
   production: { crm:"view",  production:"edit",  warehouse:"edit",  finance:"none",  tasks:"edit",  sms:"view",  log:"view",  users:"none",  settings:"none" },
   warehouse:  { crm:"view",  production:"view",  warehouse:"edit",  finance:"none",  tasks:"edit",  sms:"none",  log:"view",  users:"none",  settings:"none" },
   finance:    { crm:"view",  production:"view",  warehouse:"view",  finance:"admin", tasks:"edit",  sms:"none",  log:"view",  users:"none",  settings:"none" },
-  agent:      { crm:"none",  production:"none",  warehouse:"none",  finance:"view",  tasks:"none",  sms:"none",  log:"none",  users:"none",  settings:"none" },
-  viewer:     { crm:"view",  production:"view",  warehouse:"view",  finance:"view",  tasks:"view",  sms:"none",  log:"view",  users:"none",  settings:"none" },
   agent:      { crm:"none",  production:"none",  warehouse:"none",  finance:"none",  tasks:"none",  sms:"none",  log:"none",  users:"none",  settings:"none" },
+  viewer:     { crm:"view",  production:"view",  warehouse:"view",  finance:"view",  tasks:"view",  sms:"none",  log:"view",  users:"none",  settings:"none" },
 };
 
 const FALLBACK_ADMIN: AuthUser = {

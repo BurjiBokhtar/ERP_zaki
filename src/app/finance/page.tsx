@@ -117,9 +117,7 @@ export default function FinancePage() {
     initialBalance,setInitialBalance,
     projects,suppliers,stock,stockMovements,addStockIn,getApts,payments,contracts,
   } = useStore();
-  const { currentUser, hasAccess, isLoggedIn, users: authUsers } = useAuthStore();
-  // Agent users = users with role "agent" who are active
-  const agentUsers = authUsers.filter((u:any) => u.role === "agent" && u.isActive !== false);
+  const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
   // Project-level filtering (must be before early return - no conditional hooks)
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
@@ -232,7 +230,7 @@ export default function FinancePage() {
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
 
         {/* ── AGENTS ── */}
-        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} employees={employees} agentUsers={agentUsers} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx}/>}
+        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx}/>}
 
         {/* ── SALARY ── */}
         {tab==="salary"&&<SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
@@ -489,7 +487,7 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,employees,agentUsers,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
+function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
@@ -639,7 +637,7 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
       )}
 
       {showAddExp&&<AddExpModal agents={agents} projects={projects} currentUser={currentUser} onClose={()=>setShowAddExp(false)} onAdd={onAddExp}/>}
-      {showAddAdv&&isAdmin&&<AddAdvModal agents={agents} agentUsers={agentUsers||[]} currentUser={currentUser} onClose={()=>setShowAddAdv(false)} onAdd={onAddAdv}/>}
+      {showAddAdv&&isAdmin&&<AddAdvModal agents={agents} currentUser={currentUser} onClose={()=>setShowAddAdv(false)} onAdd={onAddAdv}/>}
       {showAddAgent&&isAdmin&&<AddAgentModal addEmployee={addEmployee} onClose={()=>setShowAddAgent(false)}/>}
     </div>
   );
@@ -691,28 +689,116 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
   );
 }
 
-function AddAdvModal({agents,agentUsers,currentUser,onClose,onAdd}:any) {
+function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
+  const {users}=useAuthStore();
+  // Show agent-role users who have linkedEmployeeId
+  const agentUsers=users.filter((u:any)=>u.role==="agent"&&u.isActive!==false);
   const [form,setForm]=useState({agentId:"",amount:"",date:today(),note:""});
   const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[13px]";
-  // Use auth users with agent role if available, fallback to employees
-  const agentList = agentUsers?.length > 0 ? agentUsers : agents;
+  // Merge: show agent users, fallback to employees
+  const options = agentUsers.length>0 ? agentUsers : agents;
   return(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-5">
-        <div className="flex items-center justify-between mb-4"><span className="text-[15px] font-semibold">💵 Аванс додан</span><button onClick={onClose} className="text-gray-
+        <div className="flex items-center justify-between mb-4"><span className="text-[15px] font-semibold">💵 Аванс додан</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
+        <div className="space-y-3">
+          <div><label className="text-[11px] text-gray-400 block mb-1">Таъминотчӣ*</label>
+            <select className={inp} value={form.agentId} onChange={e=>setForm(f=>({...f,agentId:e.target.value}))}>
+              <option value="">— интихоб —</option>
+              {options.map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}
+            </select></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ*</label>
+            <input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="10000"/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label>
+            <input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Эзоҳ</label>
+            <input className={inp} value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))}/></div>
+        </div>
+        <div className="flex gap-2 mt-4">
+          <button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button>
+          <button onClick={()=>{
+            if(!form.agentId||!form.amount)return;
+            onAdd({agentId:form.agentId,amount:+form.amount,date:form.date,note:form.note,givenBy:currentUser?.name??""});
+            onClose();
+          }} className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[13px] font-semibold">Додан</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 function AddAgentModal({addEmployee,onClose}:any) {
-  const [name,setName]=useState("");const [pos,setPos]=useState("");const [phone,setPhone]=useState("");
+  const [name,setName]=useState("");
+  const [pos,setPos]=useState("Таъминотчӣ");
+  const [phone,setPhone]=useState("");
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [done,setDone]=useState(false);
+  const [createdInfo,setCreatedInfo]=useState<any>(null);
+  const {addUser}=useAuthStore();
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
+
+  const save=async()=>{
+    if(!name||!email||!password){alert("Ном, email ва паролро ворид кунед");return;}
+    // Create employee record
+    const empId="emp"+Date.now();
+    addEmployee({id:empId,name,position:pos||"Таъминотчӣ",department:"production",
+      salaryType:"fixed",salaryAmount:0,phone,hireDate:today(),isActive:true});
+    // Create user account linked to employee
+    await addUser({name,initials:name.split(" ").map((n:string)=>n[0]).join("").slice(0,2).toUpperCase(),
+      role:"agent",email,password,phone,isActive:true,
+      access:{crm:"none",production:"none",warehouse:"none",finance:"none",
+        tasks:"none",sms:"none",log:"none",users:"none",settings:"none"},
+      linkedEmployeeId:empId,
+    });
+    setCreatedInfo({email,password,name});
+    setDone(true);
+  };
+
   return(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl p-5">
-        <div className="flex items-center justify-between mb-4"><span className="text-[14px] font-semibold">+ Таъминотчии нав</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
-        <div className="space-y-3">
-          <div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label><input className={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="Рустамов Алиҷон"/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label><input className={inp} value={pos} onChange={e=>setPos(e.target.value)} placeholder="Таъминотчӣ"/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label><input className={inp} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+992 9XX XX-XX-XX"/></div>
-        </div>
-        <div className="flex gap-2 mt-4"><button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!name)return;addEmployee({name,position:pos||"Таъминотчӣ",department:"production",salaryType:"fixed",salaryAmount:0,phone,hireDate:today(),isActive:true});onClose();}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сохтан</button></div>
+        {done?(
+          <div>
+            <div className="text-center mb-4">
+              <div className="text-3xl mb-2">✅</div>
+              <div className="text-[14px] font-semibold">{createdInfo.name} илова шуд</div>
+            </div>
+            <div className="bg-gray-50 rounded-xl p-4 text-[12px] space-y-2 mb-4">
+              <div className="flex justify-between"><span className="text-gray-400">Email:</span><span className="font-mono font-medium">{createdInfo.email}</span></div>
+              <div className="flex justify-between"><span className="text-gray-400">Парол:</span><span className="font-mono font-medium">{createdInfo.password}</span></div>
+              <div className="text-[11px] text-amber-600 mt-2">⚠️ Ин маълумотро ба таъминотчӣ диҳед</div>
+            </div>
+            <button onClick={onClose} className="w-full py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Тайёр</button>
+          </div>
+        ):(
+          <>
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[14px] font-semibold">+ Таъминотчии нав</span>
+              <button onClick={onClose} className="text-gray-400 text-xl">✕</button>
+            </div>
+            <div className="space-y-3">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label>
+                <input className={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="Рустамов Алиҷон"/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label>
+                <input className={inp} value={pos} onChange={e=>setPos(e.target.value)} placeholder="Таъминотчӣ"/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label>
+                <input className={inp} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+992 9XX XX-XX-XX"/></div>
+              <div className="border-t border-gray-100 pt-3">
+                <div className="text-[11px] font-medium text-gray-500 mb-2">🔐 Аккаунт барои вуруд</div>
+                <div className="space-y-2">
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Email*</label>
+                    <input className={inp} value={email} onChange={e=>setEmail(e.target.value)} placeholder="rustamov@burji.tj" type="email"/></div>
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Парол*</label>
+                    <input className={inp} value={password} onChange={e=>setPassword(e.target.value)} placeholder="min 6 белгӣ"/></div>
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
+              <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сохтан</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
