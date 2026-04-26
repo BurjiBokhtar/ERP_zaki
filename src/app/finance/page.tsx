@@ -512,8 +512,15 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
   const totalAdv=(agentAdv as AgentAdvance[]).reduce((s,a)=>s+a.amount,0);
   const totalExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
   const agentStats=agents.map((a:any)=>{
-    const adv=(agentAdv as AgentAdvance[]).filter(x=>x.agentId===a.id).reduce((s,x)=>s+x.amount,0);
-    const exp=(agentExp as AgentExpense[]).filter(x=>x.agentId===a.id).reduce((s,x)=>s+x.amount,0);
+    // Match by employee.id OR by linkedEmployeeId (if advance was stored by userId)
+    const {users:authUsers}=useAuthStore.getState();
+    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
+    const adv=(agentAdv as AgentAdvance[]).filter(x=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+    ).reduce((s,x)=>s+x.amount,0);
+    const exp=(agentExp as AgentExpense[]).filter(x=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+    ).reduce((s,x)=>s+x.amount,0);
     return{agent:a,adv,exp,balance:adv-exp};
   });
 

@@ -104,7 +104,11 @@ export const useAuthStore = create<AuthStore>()(
           return "wrong";
         }
         const now = Date.now();
-        set({ currentUser:user, isLoggedIn:true, wrongAttempts:0, isLockedOut:false, lastActivity:now, loginTime:now });
+        // Enforce correct access for agent role (override stored access)
+        const enforcedUser = user.role === "agent"
+          ? { ...user, access: DEFAULT_ACCESS.agent }
+          : user;
+        set({ currentUser:enforcedUser, isLoggedIn:true, wrongAttempts:0, isLockedOut:false, lastActivity:now, loginTime:now });
         return "ok";
       },
 
