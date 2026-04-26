@@ -117,7 +117,9 @@ export default function FinancePage() {
     initialBalance,setInitialBalance,
     projects,suppliers,stock,stockMovements,addStockIn,getApts,payments,contracts,
   } = useStore();
-  const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
+  const { currentUser, hasAccess, isLoggedIn, users: authUsers } = useAuthStore();
+  // Agent users = users with role "agent" who are active
+  const agentUsers = authUsers.filter((u:any) => u.role === "agent" && u.isActive !== false);
   // Project-level filtering (must be before early return - no conditional hooks)
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
@@ -230,7 +232,7 @@ export default function FinancePage() {
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
 
         {/* ── AGENTS ── */}
-        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx}/>}
+        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} employees={employees} agentUsers={agentUsers} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx}/>}
 
         {/* ── SALARY ── */}
         {tab==="salary"&&<SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
@@ -487,7 +489,7 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
+function AgentsPanel({agentExp,agentAdv,employees,agentUsers,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
@@ -637,7 +639,7 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
       )}
 
       {showAddExp&&<AddExpModal agents={agents} projects={projects} currentUser={currentUser} onClose={()=>setShowAddExp(false)} onAdd={onAddExp}/>}
-      {showAddAdv&&isAdmin&&<AddAdvModal agents={agents} currentUser={currentUser} onClose={()=>setShowAddAdv(false)} onAdd={onAddAdv}/>}
+      {showAddAdv&&isAdmin&&<AddAdvModal agents={agents} agentUsers={agentUsers||[]} currentUser={currentUser} onClose={()=>setShowAddAdv(false)} onAdd={onAddAdv}/>}
       {showAddAgent&&isAdmin&&<AddAgentModal addEmployee={addEmployee} onClose={()=>setShowAddAgent(false)}/>}
     </div>
   );
@@ -689,25 +691,15 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
   );
 }
 
-function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
+function AddAdvModal({agents,agentUsers,currentUser,onClose,onAdd}:any) {
   const [form,setForm]=useState({agentId:"",amount:"",date:today(),note:""});
   const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[13px]";
+  // Use auth users with agent role if available, fallback to employees
+  const agentList = agentUsers?.length > 0 ? agentUsers : agents;
   return(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-5">
-        <div className="flex items-center justify-between mb-4"><span className="text-[15px] font-semibold">💵 Аванс додан</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
-        <div className="space-y-3">
-          <div><label className="text-[11px] text-gray-400 block mb-1">Таъминотчӣ*</label><select className={inp} value={form.agentId} onChange={e=>setForm(f=>({...f,agentId:e.target.value}))}><option value="">— интихоб —</option>{agents.map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ*</label><input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="10000"/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Эзоҳ</label><input className={inp} value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))}/></div>
-        </div>
-        <div className="flex gap-2 mt-4"><button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button><button onClick={()=>{if(!form.agentId||!form.amount)return;onAdd({agentId:form.agentId,amount:+form.amount,date:form.date,note:form.note,givenBy:currentUser?.name??""});onClose();}} className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[13px] font-semibold">Додан</button></div>
-      </div>
-    </div>
-  );
-}
-
+        <div className="flex items-center justify-between mb-4"><span className="text-[15px] font-semibold">💵 Аванс додан</span><button onClick={onClose} className="text-gray-
 function AddAgentModal({addEmployee,onClose}:any) {
   const [name,setName]=useState("");const [pos,setPos]=useState("");const [phone,setPhone]=useState("");
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
