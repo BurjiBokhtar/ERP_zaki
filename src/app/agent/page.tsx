@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
 import { today } from "@/lib/utils";
+import { dbGetAll } from "@/lib/supabase";
 
 const CATS: Record<string,{label:string;color:string}> = {
   materials:  { label:"Ашёи хом",   color:"#8b5cf6" },
@@ -26,19 +27,12 @@ interface Expense {
 }
 
 const STORAGE_KEY = "burji-agent-expenses-v1";
-const FINANCE_AGENT_KEY = "burji-agents-v1";
 
 const loadExpenses = (): Expense[] => {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
 };
 const saveExpenses = (data: Expense[]) => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
-};
-const loadAdvances = (agentId: string): number => {
-  try {
-    const data = JSON.parse(localStorage.getItem(FINANCE_AGENT_KEY) || '{"e":[],"a":[]}');
-    return (data.a || []).filter((a:any) => a.agentId === agentId).reduce((s:number,a:any) => s+a.amount, 0);
-  } catch { return 0; }
 };
 
 type Screen = "home" | "add" | "edit";
@@ -48,6 +42,7 @@ const EMPTY_FORM = { description:"", amount:"", category:"materials", qty:"", un
 export default function AgentPage() {
   const [mounted,   setMounted]   = useState(false);
   const [expenses,  setExpenses]  = useState<Expense[]>([]);
+  const [advances,  setAdvances]  = useState(0);
   const [screen,    setScreen]    = useState<Screen>("home");
   const [editExp,   setEditExp]   = useState<Expense|null>(null);
   const [form,      setForm]      = useState(EMPTY_FORM);
@@ -63,6 +58,42 @@ export default function AgentPage() {
     setMounted(true);
   }, []);
 
+  // Load advances from Supabase when user is known
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    const myId = currentUser.id;
+    // Try Supabase first
+    dbGetAll("settings").then((rows: any[]) => {
+      const agentRow = rows.find((r:any) => r.id === "agent-advances");
+      if (agentRow?.data?.advances) {
+        const advList = agentRow.data.advances as any[];
+        const total = advList
+          .filter((a:any) => a.agentId === myId)
+          .reduce((s:number,a:any) => s + a.amount, 0);
+        setAdvances(total);
+      } else {
+        // Fallback: localStorage (same device)
+        try {
+          const data = JSON.parse(localStorage.getItem("burji-agents-v1") || '{"e":[],"a":[]}');
+          const total = (data.a || [])
+            .filter((a:any) => a.agentId === myId)
+            .reduce((s:number,a:any) => s + a.amount, 0);
+          setAdvances(total);
+        } catch {}
+      }
+    }).catch(() => {
+      // Fallback: localStorage
+      try {
+        const data = JSON.parse(localStorage.getItem("burji-agents-v1") || '{"e":[],"a":[]}');
+        const myId2 = currentUser?.id ?? "";
+        const total = (data.a || [])
+          .filter((a:any) => a.agentId === myId2)
+          .reduce((s:number,a:any) => s + a.amount, 0);
+        setAdvances(total);
+      } catch {}
+    });
+  }, [currentUser?.id]);
+
   if (!mounted || !isLoggedIn) return null;
 
   const myId      = currentUser?.id ?? "";
@@ -74,7 +105,6 @@ export default function AgentPage() {
   const todayExps = myExps.filter(e => e.date === todayStr);
   const yestExps  = myExps.filter(e => e.date === yestStr);
   const totalSpent = myExps.reduce((s,e) => s+e.amount, 0);
-  const advances  = loadAdvances(myId);
   const balance   = advances - totalSpent;
   const canEdit   = (e: Expense) => e.date === todayStr || e.date === yestStr;
 

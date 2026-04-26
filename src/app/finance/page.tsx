@@ -161,6 +161,17 @@ export default function FinancePage() {
   const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
     const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
+    // Sync to Supabase so agent can see on their device
+    import("@/lib/supabase").then(({ dbGetAll, dbUpsert }) => {
+      dbGetAll("settings").then((rows:any[]) => {
+        const existing = rows.find((r:any)=>r.id==="agent-advances");
+        const advances = existing?.data?.advances || [];
+        const updated = [...advances, n];
+        dbUpsert("settings","agent-advances",{ advances: updated });
+      }).catch(()=>{
+        dbUpsert("settings","agent-advances",{ advances: [n] });
+      });
+    }).catch(()=>{});
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
