@@ -158,13 +158,19 @@ export default function FinancePage() {
       description:`${e.createdBy}: ${e.description}`,
       projectId:e.projectId,createdBy:e.createdBy });
   };
-  const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
+  const addAgentAdv = async (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
-    const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
-    // Sync to Supabase agent_advances table
-    import("@/lib/supabase").then(({ dbUpsert }) => {
-      dbUpsert("agent_advances", n.id, n);
-    }).catch(()=>{});
+    const u=[n,...agentAdv]; setAgentAdv(u);
+    try {
+      const { dbUpsert } = await import("@/lib/supabase");
+      await dbUpsert("agent_advances", n.id, n);
+      // Reload store + update local state so UI updates immediately
+      const s=useStore.getState() as any;
+      if(s.loadAgentAdvances){
+        await s.loadAgentAdvances();
+        setAgentAdv((s.agentAdvances??[]) as AgentAdvance[]);
+      }
+    } catch(e){ console.error("addAgentAdv:", e); }
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
@@ -234,7 +240,7 @@ export default function FinancePage() {
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
 
         {/* ── AGENTS ── */}
-        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx}/>}
+        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} financeTx={financeTx} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx} usdRate={usdRate}/>}
 
         {/* ── SALARY ── */}
         {tab==="salary"&&<SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
@@ -491,13 +497,26 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
+function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
   const [showAddAgent,setShowAddAgent]=useState(false);
   const [fAgent,setFAgent]=useState("all");
   const [df,setDf]=useState(""); const [dt,setDt]=useState("");
+  const [storeAdv,setStoreAdv]=useState<any[]>([]);
+
+  // Load advances from Supabase on mount
+  useEffect(()=>{
+    const s=useStore.getState() as any;
+    if(s.loadAgentAdvances){
+      s.loadAgentAdvances().then(()=>{
+        setStoreAdv((useStore.getState() as any).agentAdvances??[]);
+      });
+    } else {
+      setStoreAdv((useStore.getState() as any).agentAdvances??[]);
+    }
+  },[]);
 
   const agents=(employees as any[]).filter((e:any)=>e.isActive!==false);
   const myId=currentUser?.id;
@@ -513,18 +532,38 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
     return true;
   });
 
-  const totalAdv=(agentAdv as AgentAdvance[]).reduce((s,a)=>s+a.amount,0);
-  const totalExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
+  // Merge Supabase advances with localStorage advances (dedup by id)
+  const allAdvances=(()=>{
+    const combined=[...storeAdv,...(agentAdv as any[])];
+    const seen=new Set<string>();
+    return combined.filter((x:any)=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});
+  })();
+  const totalAdv=allAdvances.reduce((s:number,a:any)=>s+(a.currency==="USD"?Math.round(a.amount*(usdRate||10.92)):a.amount),0);
+  // Expenses: from financeTx (Supabase) primary, agentExp (localStorage) fallback
+  const ftxExp=(financeTx||[]).filter((t:any)=>t.type==="expense"&&t.category==="agent").reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+  const localExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
+  const totalExp=Math.max(ftxExp,localExp);
   const agentStats=agents.map((a:any)=>{
-    // Match by employee.id OR by linkedEmployeeId (if advance was stored by userId)
     const {users:authUsers}=useAuthStore.getState();
-    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
-    const adv=(agentAdv as AgentAdvance[]).filter(x=>
+    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id||u.id===a.id);
+    // Advances: from allAdvances (Supabase+localStorage merged)
+    const adv=allAdvances.filter((x:any)=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+    ).reduce((s:number,x:any)=>s+(x.currency==="USD"?Math.round(x.amount*(usdRate||10.92)):x.amount),0);
+    // Expenses: from financeTx (Supabase) by agentId or name
+    const expFtx=(financeTx||[]).filter((t:any)=>
+      t.type==="expense"&&(
+        t.agentId===a.id||
+        (linkedUser&&t.agentId===linkedUser.id)||
+        t.createdBy===a.name||
+        (linkedUser&&t.createdBy===linkedUser.name)
+      )
+    ).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+    // Fallback: localStorage expenses
+    const expLocal=(agentExp as AgentExpense[]).filter(x=>
       x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
     ).reduce((s,x)=>s+x.amount,0);
-    const exp=(agentExp as AgentExpense[]).filter(x=>
-      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
-    ).reduce((s,x)=>s+x.amount,0);
+    const exp=Math.max(expFtx,expLocal);
     return{agent:a,adv,exp,balance:adv-exp};
   });
 
