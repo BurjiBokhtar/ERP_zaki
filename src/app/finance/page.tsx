@@ -109,6 +109,7 @@ export default function FinancePage() {
 
   const {
     financeTx,addTx,deleteTx,
+    usdRate,
     employees,salaryPayments,addEmployee,updateEmployee,deleteEmployee,
     generateMonthlySalaries,paySalary,updateSalaryPayment,
     invoices,addInvoice,updateInvoice,payInvoice,deleteInvoice,
@@ -149,28 +150,27 @@ export default function FinancePage() {
   const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense-agentTotal;
 
   // Agent helpers
-  const addAgentExp = (e:Omit<AgentExpense,"id">) => {
+  const addAgentExp = (e:Omit<AgentExpense,"id">&{currency?:string;amountTJS?:number;amountUSD?:number}) => {
     const n={...e,id:"exp"+Date.now()};
     const u=[n,...agentExp]; setAgentExp(u); saveAgents({e:u,a:agentAdv});
-    // Sync to main finance
+    const cur = (e as any).currency||"TJS";
+    const amtTJS = (e as any).amountTJS ?? (cur==="USD"?Math.round(e.amount*(usdRate||10.92)):e.amount);
+    const amtUSD = (e as any).amountUSD ?? (cur==="USD"?e.amount:Math.round((e.amount/(usdRate||10.92))*100)/100);
+    // Sync to main finance with agentId for cross-device tracking
     addTx({ date:e.date,type:"expense",category:"agent" as TxCategory,
-      amount:e.amount,currency:"TJS",amountTJS:e.amount,
+      amount:e.amount,currency:cur as any,amountTJS:amtTJS,amountUSD:amtUSD,
       description:`${e.createdBy}: ${e.description}`,
-      projectId:e.projectId,createdBy:e.createdBy });
+      projectId:e.projectId,createdBy:e.createdBy,
+      agentId:(e as any).agentId,
+    } as any);
   };
-  const addAgentAdv = async (a:Omit<AgentAdvance,"id">) => {
+  const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
-    const u=[n,...agentAdv]; setAgentAdv(u);
-    try {
-      const { dbUpsert } = await import("@/lib/supabase");
-      await dbUpsert("agent_advances", n.id, n);
-      // Reload store + update local state so UI updates immediately
-      const s=useStore.getState() as any;
-      if(s.loadAgentAdvances){
-        await s.loadAgentAdvances();
-        setAgentAdv((s.agentAdvances??[]) as AgentAdvance[]);
-      }
-    } catch(e){ console.error("addAgentAdv:", e); }
+    const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
+    // Sync to Supabase agent_advances table
+    import("@/lib/supabase").then(({ dbUpsert }) => {
+      dbUpsert("agent_advances", n.id, n);
+    }).catch(()=>{});
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
@@ -394,7 +394,8 @@ ${filtered.map((t:any)=>{
                   <td className="py-2 px-3 max-w-[180px] truncate">{t.description}</td>
                   <td className="py-2 px-3 text-gray-500 text-[11px]">{proj?.name??""}</td>
                   <td className={`py-2 px-3 font-semibold whitespace-nowrap ${t.type==="income"?"text-green-600":"text-red-600"}`}>
-                    {t.type==="income"?"+":"-"}{t.amountTJS.toLocaleString()}
+                    {t.type==="income"?"+":"-"}{(t.amountTJS||t.amount||0).toLocaleString()}
+                    {t.currency==="USD"&&<span className="text-[10px] text-gray-400 ml-1">(${t.amount})</span>}
                   </td>
                   <td className="py-2 px-3 text-gray-400 text-[11px] whitespace-nowrap">{t.createdBy}</td>
                   <td className="py-2 px-3">
@@ -497,26 +498,13 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
+function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
   const [showAddAgent,setShowAddAgent]=useState(false);
   const [fAgent,setFAgent]=useState("all");
   const [df,setDf]=useState(""); const [dt,setDt]=useState("");
-  const [storeAdv,setStoreAdv]=useState<any[]>([]);
-
-  // Load advances from Supabase on mount
-  useEffect(()=>{
-    const s=useStore.getState() as any;
-    if(s.loadAgentAdvances){
-      s.loadAgentAdvances().then(()=>{
-        setStoreAdv((useStore.getState() as any).agentAdvances??[]);
-      });
-    } else {
-      setStoreAdv((useStore.getState() as any).agentAdvances??[]);
-    }
-  },[]);
 
   const agents=(employees as any[]).filter((e:any)=>e.isActive!==false);
   const myId=currentUser?.id;
@@ -532,38 +520,18 @@ function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,can
     return true;
   });
 
-  // Merge Supabase advances with localStorage advances (dedup by id)
-  const allAdvances=(()=>{
-    const combined=[...storeAdv,...(agentAdv as any[])];
-    const seen=new Set<string>();
-    return combined.filter((x:any)=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});
-  })();
-  const totalAdv=allAdvances.reduce((s:number,a:any)=>s+(a.currency==="USD"?Math.round(a.amount*(usdRate||10.92)):a.amount),0);
-  // Expenses: from financeTx (Supabase) primary, agentExp (localStorage) fallback
-  const ftxExp=(financeTx||[]).filter((t:any)=>t.type==="expense"&&t.category==="agent").reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
-  const localExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
-  const totalExp=Math.max(ftxExp,localExp);
+  const totalAdv=(agentAdv as AgentAdvance[]).reduce((s,a)=>s+a.amount,0);
+  const totalExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
   const agentStats=agents.map((a:any)=>{
+    // Match by employee.id OR by linkedEmployeeId (if advance was stored by userId)
     const {users:authUsers}=useAuthStore.getState();
-    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id||u.id===a.id);
-    // Advances: from allAdvances (Supabase+localStorage merged)
-    const adv=allAdvances.filter((x:any)=>
-      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
-    ).reduce((s:number,x:any)=>s+(x.currency==="USD"?Math.round(x.amount*(usdRate||10.92)):x.amount),0);
-    // Expenses: from financeTx (Supabase) by agentId or name
-    const expFtx=(financeTx||[]).filter((t:any)=>
-      t.type==="expense"&&(
-        t.agentId===a.id||
-        (linkedUser&&t.agentId===linkedUser.id)||
-        t.createdBy===a.name||
-        (linkedUser&&t.createdBy===linkedUser.name)
-      )
-    ).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
-    // Fallback: localStorage expenses
-    const expLocal=(agentExp as AgentExpense[]).filter(x=>
+    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
+    const adv=(agentAdv as AgentAdvance[]).filter(x=>
       x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
     ).reduce((s,x)=>s+x.amount,0);
-    const exp=Math.max(expFtx,expLocal);
+    const exp=(agentExp as AgentExpense[]).filter(x=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+    ).reduce((s,x)=>s+x.amount,0);
     return{agent:a,adv,exp,balance:adv-exp};
   });
 
@@ -694,7 +662,8 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
 }
 
 function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
-  const [form,setForm]=useState({agentId:currentUser?.id??"",description:"",amount:"",projectId:"",date:today(),receiptNote:"",qty:"",unit:"",unitPrice:""});
+  const {usdRate} = useStore();
+  const [form,setForm]=useState({agentId:currentUser?.id??"",description:"",amount:"",currency:"TJS",projectId:"",date:today(),receiptNote:"",qty:"",unit:"",unitPrice:""});
   const [err,setErr]=useState("");
   const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[13px]";
   const auto=+form.qty>0&&+form.unitPrice>0?+form.qty*+form.unitPrice:null;
@@ -702,7 +671,9 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
     if(!form.agentId||!form.description){setErr("Ҳамаи майдонҳоро пур кунед");return;}
     const amount=auto??+form.amount;
     if(!amount){setErr("Маблағ ворид кунед");return;}
-    onAdd({agentId:form.agentId,description:form.description,amount,projectId:form.projectId?+form.projectId:undefined,date:form.date,category:"agent",unit:form.unit,qty:+form.qty||undefined,unitPrice:+form.unitPrice||undefined,receiptNote:form.receiptNote,createdBy:currentUser?.name??""});
+    const amountTJS = form.currency==="USD" ? Math.round(amount*(usdRate||10.92)) : amount;
+    const amountUSD = form.currency==="USD" ? amount : Math.round((amount/(usdRate||10.92))*100)/100;
+    onAdd({agentId:form.agentId,description:form.description,amount,currency:form.currency,amountTJS,amountUSD,projectId:form.projectId?+form.projectId:undefined,date:form.date,category:"agent",unit:form.unit,qty:+form.qty||undefined,unitPrice:+form.unitPrice||undefined,receiptNote:form.receiptNote,createdBy:currentUser?.name??""});
     onClose();
   };
   return(
@@ -723,8 +694,20 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
             <div><label className="text-[11px] text-gray-400 block mb-1">Воҳид</label><input className={inp} value={form.unit} onChange={e=>setForm(f=>({...f,unit:e.target.value}))} placeholder="т,м²..."/></div>
             <div><label className="text-[11px] text-gray-400 block mb-1">Нарх/воҳид</label><input type="number" inputMode="numeric" className={inp} value={form.unitPrice} onChange={e=>setForm(f=>({...f,unitPrice:e.target.value}))} placeholder="0"/></div>
           </div>
-          {auto&&<div className="bg-blue-50 rounded-xl px-3 py-2 text-[12px] text-blue-700">Автоматӣ: {auto.toLocaleString()} TJS</div>}
-          {!auto&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="0"/></div>}
+          {/* Currency selector */}
+          <div><label className="text-[11px] text-gray-400 block mb-1">Валюта</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(["TJS","USD"] as const).map(cur=>(
+                <button key={cur} type="button" onClick={()=>setForm(f=>({...f,currency:cur}))}
+                  className={`py-2 rounded-xl text-[12px] font-medium border transition-all ${form.currency===cur?"bg-[#1a1a1a] text-white border-[#1a1a1a]":"border-gray-200 text-gray-500"}`}>{cur}</button>
+              ))}
+            </div>
+          </div>
+          {auto&&<div className="bg-blue-50 rounded-xl px-3 py-2 text-[12px] text-blue-700">Автоматӣ: {auto.toLocaleString()} {form.currency}{form.currency==="USD"?` ≈ ${Math.round(auto*(usdRate||10.92)).toLocaleString()} TJS`:""}</div>}
+          {!auto&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ ({form.currency})*</label>
+            <input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="0"/>
+            {form.currency==="USD"&&form.amount&&<div className="text-[11px] text-gray-400 mt-1">≈ {Math.round(+form.amount*(usdRate||10.92)).toLocaleString()} TJS</div>}
+          </div>}
           <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label>
             <select className={inp} value={form.projectId} onChange={e=>setForm(f=>({...f,projectId:e.target.value}))}>
               <option value="">— умумӣ —</option>
@@ -980,9 +963,11 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
 
 // ── ADD TX MODAL ──────────────────────────────────────────────
 function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,userName}:any) {
+  const {usdRate} = useStore();
   const [form,setForm]=useState({
     type:"expense" as "income"|"expense",
     category:"purchase",
+    currency:"TJS",
     amount:"",description:"",date:today(),
     projectId:"",method:"Ғайринақдӣ",
     stockItemId:"",stockQty:"",stockSuppId:"",stockPrice:"",
@@ -1003,7 +988,10 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
     const desc = isPurchase&&selectedStock ? `${selectedStock.name} ${form.stockQty}${selectedStock.unit}` : form.description;
     if(!desc){alert("Тавсифро ворид кунед");return;}
     const pid = form.projectId ? +form.projectId : undefined;
-    const tx = {type:form.type,category:form.category as any,amount:amt,currency:"TJS" as any,amountTJS:amt,description:desc,date:form.date,projectId:pid,createdBy:userName,method:form.method};
+    const cur = (form as any).currency||"TJS";
+    const amtTJS = cur==="USD" ? Math.round(amt*(usdRate||10.92)) : amt;
+    const amtUSD = cur==="USD" ? amt : Math.round((amt/(usdRate||10.92))*100)/100;
+    const tx = {type:form.type,category:form.category as any,amount:amt,currency:cur as any,amountTJS:amtTJS,amountUSD:amtUSD,description:desc,date:form.date,projectId:pid,createdBy:userName,method:form.method};
     const stockIn = isPurchase&&form.stockItemId&&form.stockQty ? {itemId:form.stockItemId,qty:+form.stockQty,price:unitPrice,suppId:form.stockSuppId,date:form.date,paymentStatus:form.paymentStatus,paidAmount:form.paymentStatus==="advance"?+form.paidAmount||0:undefined} : undefined;
     onAdd(tx,stockIn);
   };
@@ -1063,7 +1051,22 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
               </select>
             </div>
           )}
-          {!isPurchase&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>}
+          {!isPurchase&&(
+            <div className="space-y-2">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Валюта</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["TJS","USD"] as const).map(cur=>(
+                    <button key={cur} type="button" onClick={()=>ff("currency")(cur)}
+                      className={`py-2 rounded-xl text-[12px] font-medium border transition-all ${(form as any).currency===cur?"bg-[#1a1a1a] text-white":"border-gray-200 text-gray-500"}`}>{cur}</button>
+                  ))}
+                </div>
+              </div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ ({(form as any).currency||"TJS"})*</label>
+                <input type="number" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/>
+                {(form as any).currency==="USD"&&form.amount&&<div className="text-[11px] text-gray-400 mt-1">≈ {Math.round(+form.amount*(usdRate||10.92)).toLocaleString()} TJS</div>}
+              </div>
+            </div>
+          )}
           <div><label className="text-[11px] text-gray-400 block mb-1">{isPurchase?"Қайд (ихтиёрӣ)":"Тавсиф*"}</label><input className={inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder={isPurchase?"Иловагӣ...":"Тавсиф..."}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
           <div className="grid grid-cols-2 gap-2">
