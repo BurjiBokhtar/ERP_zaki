@@ -474,7 +474,18 @@ export const useStore = create<ErpStore>()(
       // ── Finance ───────────────────────────────────────────
       financeTx: [],
       addTx: (tx) => {
-        const newTx={...tx,id:"f"+Date.now()+Math.random().toString(36).slice(2,5)};
+        const { usdRate } = get();
+        // Auto-calculate amountTJS and amountUSD based on currency
+        let amountTJS = tx.amountTJS ?? tx.amount;
+        let amountUSD = (tx as any).amountUSD ?? 0;
+        if (tx.currency === "USD") {
+          amountTJS = Math.round(tx.amount * usdRate);
+          amountUSD = tx.amount;
+        } else if (tx.currency === "TJS") {
+          amountTJS = tx.amount;
+          amountUSD = usdRate > 0 ? Math.round((tx.amount / usdRate) * 100) / 100 : 0;
+        }
+        const newTx = { ...tx, id:"f"+Date.now()+Math.random().toString(36).slice(2,5), amountTJS, amountUSD };
         set(s=>({financeTx:[newTx,...s.financeTx]}));
         // Persist to DB in background
         dbUpsert("finance_tx",newTx.id,newTx).catch(e=>console.error("addTx DB error:",e));
@@ -604,6 +615,28 @@ export const useStore = create<ErpStore>()(
       },
 
       // ── DB Sync ───────────────────────────────────────────
+      // ── Agent Advances ────────────────────────────────────
+      agentAdvances: [] as any[],
+      addAgentAdvance: async (adv: any) => {
+        const newAdv = { ...adv, id: "adv"+Date.now() };
+        set((s:any) => ({ agentAdvances: [newAdv, ...(s.agentAdvances||[])] }));
+        await dbUpsert("agent_advances", newAdv.id, newAdv);
+      },
+      loadAgentAdvances: async () => {
+        const rows = await dbGetAll("agent_advances");
+        const advances = rows.map((r:any) => r.data ?? r);
+        set({ agentAdvances: advances } as any);
+        // Also save to localStorage for offline fallback
+        try {
+          const byAgent: Record<string,any[]> = {};
+          advances.forEach((a:any) => {
+            if (!byAgent[a.agentId]) byAgent[a.agentId] = [];
+            byAgent[a.agentId].push(a);
+          });
+          localStorage.setItem("burji-agents-v1", JSON.stringify({ e:[], a:advances }));
+        } catch {}
+      },
+
       loadFromDB: async () => {
         if (!isConfigured) { console.log("Supabase not configured — using localStorage"); return; }
         set({ _loading: true });
@@ -616,6 +649,7 @@ export const useStore = create<ErpStore>()(
           ] = await Promise.all([
             dbGetAll("projects"), dbGetAll("apartments"), dbGetAll("payments"), dbGetAll("contracts"),
             dbGetAll("stock"), dbGetAll("stock_movements"), dbGetAll("batches"), dbGetAll("finance_tx"),
+            dbGetAll("agent_advances"),
             dbGetAll("employees"), dbGetAll("salary_payments"), dbGetAll("invoices"), dbGetAll("suppliers"),
             dbGetAll("tax_records"), dbGetAll("tasks"), dbGetAll("budget_items"), dbGetAll("logs"),
           ]);
@@ -663,6 +697,10 @@ export const useStore = create<ErpStore>()(
           // No auto-sync needed - addPayment already creates financeTx via addTx
           // Using stable ids prevents duplicates
           const allFinanceTx = extract(financeTx);
+          const agentAdvData = rows[rows.length-1] ?? [];
+          const allAgentAdv = extract(agentAdvData);
+          // Sync to localStorage for offline use
+          try { localStorage.setItem("burji-agents-v1", JSON.stringify({ e:[], a:allAgentAdv })); } catch {}
 
           set({
             projects:       projectsData,
@@ -674,6 +712,7 @@ export const useStore = create<ErpStore>()(
             stockMovements: extract(stockMov),
             batches:        extract(batches),
             financeTx:      allFinanceTx,
+            agentAdvances:  allAgentAdv,
             employees:      extract(employees),
             salaryPayments: extract(salaryPays),
             invoices:       extract(invoices),

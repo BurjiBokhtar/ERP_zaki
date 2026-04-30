@@ -3,7 +3,6 @@ import React, { useState, useEffect } from "react";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
 import { today } from "@/lib/utils";
-import { dbGetAll } from "@/lib/supabase";
 
 const CATS: Record<string,{label:string;color:string}> = {
   materials:  { label:"Ашёи хом",   color:"#8b5cf6" },
@@ -15,158 +14,170 @@ const CATS: Record<string,{label:string;color:string}> = {
 };
 
 function getYesterday(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
+  const d = new Date(); d.setDate(d.getDate()-1);
+  return d.toISOString().slice(0,10);
 }
 
-interface Expense {
-  id: string; agentId: string; description: string; amount: number;
-  category: string; qty?: number; unit?: string; receiptNote?: string;
-  date: string; createdAt: string; createdBy: string; projectId?: number;
-}
-
-const STORAGE_KEY = "burji-agent-expenses-v1";
-
-const loadExpenses = (): Expense[] => {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+type Screen = "home"|"add"|"edit";
+const EMPTY_FORM = {
+  description:"", amount:"", currency:"TJS" as "TJS"|"USD",
+  category:"materials", qty:"", unit:"", receiptNote:"", projectId:"",
 };
-const saveExpenses = (data: Expense[]) => {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
-};
-
-type Screen = "home" | "add" | "edit";
-
-const EMPTY_FORM = { description:"", amount:"", category:"materials", qty:"", unit:"", receiptNote:"", projectId:"" };
 
 export default function AgentPage() {
-  const [mounted,   setMounted]   = useState(false);
-  const [expenses,  setExpenses]  = useState<Expense[]>([]);
-  const [advances,  setAdvances]  = useState(0);
-  const [screen,    setScreen]    = useState<Screen>("home");
-  const [editExp,   setEditExp]   = useState<Expense|null>(null);
-  const [form,      setForm]      = useState(EMPTY_FORM);
-  const [saved,     setSaved]     = useState(false);
+  const [mounted,  setMounted]  = useState(false);
+  const [screen,   setScreen]   = useState<Screen>("home");
+  const [editId,   setEditId]   = useState<string|null>(null);
+  const [form,     setForm]     = useState(EMPTY_FORM);
+  const [saved,    setSaved]    = useState(false);
 
   const { currentUser, isLoggedIn } = useAuthStore();
-  const { projects, addTx } = useStore();
+  const store = useStore();
+  const { projects, addTx, financeTx, usdRate } = store;
+  const agentAdvances = (store as any).agentAdvances ?? [];
+  const loadAgentAdvances = (store as any).loadAgentAdvances;
 
   useEffect(() => {
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
-    setExpenses(loadExpenses());
     setMounted(true);
   }, []);
 
-  // Load advances from Supabase when user is known
+  // Load agent advances from Supabase
   useEffect(() => {
-    if (!currentUser?.id) return;
-    const myId = currentUser.id;
-    // Try Supabase first
-    dbGetAll("settings").then((rows: any[]) => {
-      const agentRow = rows.find((r:any) => r.id === "agent-advances");
-      if (agentRow?.data?.advances) {
-        const advList = agentRow.data.advances as any[];
-        const total = advList
-          .filter((a:any) => a.agentId === myId)
-          .reduce((s:number,a:any) => s + a.amount, 0);
-        setAdvances(total);
-      } else {
-        // Fallback: localStorage (same device)
-        try {
-          const data = JSON.parse(localStorage.getItem("burji-agents-v1") || '{"e":[],"a":[]}');
-          const total = (data.a || [])
-            .filter((a:any) => a.agentId === myId)
-            .reduce((s:number,a:any) => s + a.amount, 0);
-          setAdvances(total);
-        } catch {}
-      }
-    }).catch(() => {
-      // Fallback: localStorage
-      try {
-        const data = JSON.parse(localStorage.getItem("burji-agents-v1") || '{"e":[],"a":[]}');
-        const myId2 = currentUser?.id ?? "";
-        const total = (data.a || [])
-          .filter((a:any) => a.agentId === myId2)
-          .reduce((s:number,a:any) => s + a.amount, 0);
-        setAdvances(total);
-      } catch {}
-    });
-  }, [currentUser?.id]);
+    if (mounted && loadAgentAdvances) loadAgentAdvances();
+  }, [mounted]);
 
   if (!mounted || !isLoggedIn) return null;
 
-  const myId      = currentUser?.id ?? "";
-  const myName    = currentUser?.name ?? "Таъминотчӣ";
-  const todayStr  = today();
-  const yestStr   = getYesterday();
+  const myId     = currentUser?.id ?? "";
+  const myName   = currentUser?.name ?? "Таъминотчӣ";
+  const todayStr = today();
+  const yestStr  = getYesterday();
 
-  const myExps    = expenses.filter(e => e.agentId === myId).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
-  const todayExps = myExps.filter(e => e.date === todayStr);
-  const yestExps  = myExps.filter(e => e.date === yestStr);
-  const totalSpent = myExps.reduce((s,e) => s+e.amount, 0);
-  const balance   = advances - totalSpent;
-  const canEdit   = (e: Expense) => e.date === todayStr || e.date === yestStr;
+  // My expenses from finance_tx (stored in Supabase)
+  const myExps = financeTx
+    .filter((t:any) => t.agentId === myId || t.createdBy === myName)
+    .filter((t:any) => t.type === "expense")
+    .sort((a:any,b:any) => b.date.localeCompare(a.date));
 
-  const ff = (k: string) => (v: string) => setForm(p => ({...p,[k]:v}));
+  const todayExps = myExps.filter((e:any) => e.date === todayStr);
+  const yestExps  = myExps.filter((e:any) => e.date === yestStr);
+
+  // My advances from Supabase
+  const myAdvsTJS = agentAdvances
+    .filter((a:any) => a.agentId === myId)
+    .filter((a:any) => a.currency === "TJS" || !a.currency)
+    .reduce((s:number,a:any) => s+a.amount, 0);
+  const myAdvsUSD = agentAdvances
+    .filter((a:any) => a.agentId === myId)
+    .filter((a:any) => a.currency === "USD")
+    .reduce((s:number,a:any) => s+a.amount, 0);
+
+  const spentTJS = myExps.reduce((s:number,e:any) => s+(e.amountTJS||e.amount||0), 0);
+  const spentUSD = myExps.reduce((s:number,e:any) => s+(e.amountUSD||0), 0);
+
+  const balTJS = myAdvsTJS - spentTJS;
+  const balUSD = myAdvsUSD - spentUSD;
+
+  const ff = (k:string) => (v:string) => setForm(p=>({...p,[k]:v}));
 
   const saveNew = () => {
     if (!form.description || !form.amount) { alert("Ном ва маблағро ворид кунед"); return; }
-    const exp: Expense = {
-      id: "exp-"+Date.now(), agentId: myId,
-      description: form.description, amount: +form.amount,
-      category: form.category,
-      qty: +form.qty||undefined, unit: form.unit||undefined,
-      receiptNote: form.receiptNote||undefined,
-      date: todayStr, createdAt: new Date().toISOString(), createdBy: myName,
+    const amt = +form.amount;
+    const amtTJS = form.currency==="USD" ? Math.round(amt*usdRate) : amt;
+    const amtUSD = form.currency==="USD" ? amt : Math.round((amt/usdRate)*100)/100;
+
+    addTx({
+      date: todayStr,
+      type: "expense",
+      category: form.category as any,
+      amount: amt,
+      currency: form.currency as any,
+      amountTJS: amtTJS,
+      amountUSD: amtUSD,
+      description: form.description,
       projectId: form.projectId ? +form.projectId : undefined,
-    };
-    const updated = [exp, ...expenses];
-    setExpenses(updated); saveExpenses(updated);
-    addTx({ date:todayStr, type:"expense", category:exp.category as any,
-      amount:exp.amount, currency:"TJS" as any, amountTJS:exp.amount,
-      description:`${myName}: ${exp.description}`,
-      projectId:exp.projectId, createdBy:myName });
-    setForm(EMPTY_FORM); setSaved(true);
+      createdBy: myName,
+      agentId: myId,
+      receiptNote: form.receiptNote||undefined,
+    } as any);
+
+    setForm(EMPTY_FORM);
+    setSaved(true);
     setTimeout(() => { setSaved(false); setScreen("home"); }, 800);
   };
 
   const saveEdit = () => {
-    if (!editExp || !form.description || !form.amount) return;
-    const updated = expenses.map(e => e.id===editExp.id
-      ? {...e, description:form.description, amount:+form.amount, category:form.category, receiptNote:form.receiptNote}
-      : e);
-    setExpenses(updated); saveExpenses(updated);
-    setEditExp(null); setForm(EMPTY_FORM); setScreen("home");
+    if (!editId) return;
+    const amt = +form.amount;
+    const amtTJS = form.currency==="USD" ? Math.round(amt*usdRate) : amt;
+    const amtUSD = form.currency==="USD" ? amt : Math.round((amt/usdRate)*100)/100;
+    useStore.getState().updateTx(editId, {
+      description: form.description,
+      amount: amt,
+      currency: form.currency as any,
+      amountTJS: amtTJS,
+      amountUSD: amtUSD,
+      category: form.category as any,
+      receiptNote: form.receiptNote||undefined,
+    } as any);
+    setEditId(null);
+    setForm(EMPTY_FORM);
+    setScreen("home");
   };
 
-  const openEdit = (e: Expense) => {
-    setEditExp(e);
-    setForm({ description:e.description, amount:String(e.amount), category:e.category,
-      qty:String(e.qty??""), unit:e.unit??"", receiptNote:e.receiptNote??"", projectId:String(e.projectId??"") });
+  const openEdit = (e:any) => {
+    setEditId(e.id);
+    setForm({
+      description: e.description||"",
+      amount: String(e.amount||0),
+      currency: e.currency||"TJS",
+      category: e.category||"materials",
+      qty:"", unit:"",
+      receiptNote: e.receiptNote||"",
+      projectId: String(e.projectId||""),
+    });
     setScreen("edit");
   };
 
-  // ── Shared styles ──
+  const canEdit = (e:any) => e.date===todayStr||e.date===yestStr;
+
+  // ── Styles ──
   const S = {
     page:  { minHeight:"100dvh", background:"#f5f5f3", display:"flex", flexDirection:"column" } as React.CSSProperties,
     hdr:   { background:"#fff", borderBottom:"1px solid #e5e5e5", padding:"16px 16px 12px", position:"sticky", top:0, zIndex:5 } as React.CSSProperties,
-    card:  { background:"#fff", border:"1px solid #e5e5e5", borderRadius:16, overflow:"hidden", marginBottom:10 } as React.CSSProperties,
-    inp:   { width:"100%", padding:"12px 14px", border:"1px solid #e0e0e0", borderRadius:12,
-             fontSize:16, background:"#fafafa", color:"#1a1a1a", outline:"none", WebkitAppearance:"none" } as React.CSSProperties,
+    inp:   { width:"100%", padding:"12px 14px", border:"1px solid #e0e0e0", borderRadius:12, fontSize:16, background:"#fafafa", color:"#1a1a1a", outline:"none", WebkitAppearance:"none" as any },
     label: { fontSize:13, color:"#666", display:"block", marginBottom:6 } as React.CSSProperties,
     field: { marginBottom:16 } as React.CSSProperties,
-    btn:   { width:"100%", padding:16, background:"#1a1a1a", color:"#fff", border:"none",
-             borderRadius:14, fontSize:16, fontWeight:500, cursor:"pointer", WebkitTapHighlightColor:"transparent" } as React.CSSProperties,
-    btnSec:{ width:"100%", padding:16, background:"#fff", color:"#1a1a1a", border:"1px solid #e0e0e0",
-             borderRadius:14, fontSize:16, cursor:"pointer", WebkitTapHighlightColor:"transparent" } as React.CSSProperties,
+    btn:   { width:"100%", padding:16, background:"#1a1a1a", color:"#fff", border:"none", borderRadius:14, fontSize:16, fontWeight:500, cursor:"pointer" } as React.CSSProperties,
+    btnSec:{ width:"100%", padding:16, background:"#fff", color:"#1a1a1a", border:"1px solid #e0e0e0", borderRadius:14, fontSize:16, cursor:"pointer" } as React.CSSProperties,
   };
 
-  // ── HOME SCREEN ──
-  if (screen === "home") return (
+  const ExpRow = ({e}:{e:any}) => (
+    <div style={{ display:"flex", alignItems:"center", padding:"13px 16px", borderBottom:"1px solid #f5f5f5" }}>
+      <div style={{ width:10, height:10, borderRadius:"50%", background:CATS[e.category]?.color??"#ccc", flexShrink:0, marginRight:12 }}/>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:14, color:"#1a1a1a", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{e.description}</div>
+        <div style={{ fontSize:12, color:"#888", marginTop:2 }}>
+          {CATS[e.category]?.label}{e.receiptNote?` · ${e.receiptNote}`:""}
+        </div>
+      </div>
+      <div style={{ textAlign:"right", marginRight:canEdit(e)?12:0 }}>
+        <div style={{ fontSize:14, fontWeight:500, color:"#dc2626" }}>
+          −{e.currency==="USD"?`$${e.amount}`:`${(e.amountTJS||e.amount||0).toLocaleString("ru")} TJS`}
+        </div>
+        {e.currency==="USD"&&<div style={{ fontSize:11, color:"#aaa" }}>≈{(e.amountTJS||0).toLocaleString("ru")} TJS</div>}
+      </div>
+      {canEdit(e)&&<button onClick={()=>openEdit(e)} style={{ padding:"6px 12px", border:"1px solid #e0e0e0", borderRadius:8, background:"#fff", fontSize:13, cursor:"pointer", color:"#666" }}>✏️</button>}
+    </div>
+  );
+
+  // ── HOME ──
+  if (screen==="home") return (
     <div style={S.page}>
       <div style={S.hdr}>
-        <div style={{ fontSize:17, fontWeight:500, color:"#1a1a1a" }}>{myName}</div>
+        <div style={{ fontSize:17, fontWeight:500 }}>{myName}</div>
         <div style={{ fontSize:13, color:"#888", marginTop:2 }}>
           {new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}
         </div>
@@ -174,73 +185,72 @@ export default function AgentPage() {
 
       <div style={{ flex:1, padding:"12px 12px 100px", overflowY:"auto" }}>
 
-        {/* Balance */}
+        {/* Balance card */}
         <div style={{ background:"#fff", border:"1px solid #e5e5e5", borderRadius:16, padding:16, marginBottom:12 }}>
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}>
-            <div style={{ background:"#f5f5f3", borderRadius:12, padding:"12px 14px" }}>
-              <div style={{ fontSize:12, color:"#888", marginBottom:4 }}>Аванс гирифта</div>
-              <div style={{ fontSize:20, fontWeight:500, color:"#1a1a1a" }}>{advances.toLocaleString("ru")}</div>
+          {/* TJS row */}
+          <div style={{ marginBottom:10 }}>
+            <div style={{ fontSize:11, color:"#888", marginBottom:6, fontWeight:500, textTransform:"uppercase", letterSpacing:"0.05em" }}>TJS</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:8 }}>
+              <div style={{ background:"#f5f5f3", borderRadius:12, padding:"10px 14px" }}>
+                <div style={{ fontSize:12, color:"#888", marginBottom:2 }}>Аванс</div>
+                <div style={{ fontSize:18, fontWeight:500 }}>{myAdvsTJS.toLocaleString("ru")}</div>
+              </div>
+              <div style={{ background:"#fff5f5", borderRadius:12, padding:"10px 14px" }}>
+                <div style={{ fontSize:12, color:"#888", marginBottom:2 }}>Харҷ</div>
+                <div style={{ fontSize:18, fontWeight:500, color:"#dc2626" }}>{spentTJS.toLocaleString("ru")}</div>
+              </div>
             </div>
-            <div style={{ background:"#fff5f5", borderRadius:12, padding:"12px 14px" }}>
-              <div style={{ fontSize:12, color:"#888", marginBottom:4 }}>Харҷ шуда</div>
-              <div style={{ fontSize:20, fontWeight:500, color:"#dc2626" }}>{totalSpent.toLocaleString("ru")}</div>
+            <div style={{ background:balTJS>=0?"#f0fdf4":"#fff5f5", borderRadius:12, padding:"10px 14px", display:"flex", justifyContent:"space-between" }}>
+              <span style={{ fontSize:13, color:balTJS>=0?"#16a34a":"#dc2626" }}>Боқимонда</span>
+              <span style={{ fontSize:18, fontWeight:500, color:balTJS>=0?"#16a34a":"#dc2626" }}>{balTJS.toLocaleString("ru")} TJS</span>
             </div>
           </div>
-          <div style={{ background: balance>=0?"#f0fdf4":"#fff5f5", borderRadius:12, padding:"12px 16px", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-            <span style={{ fontSize:14, color: balance>=0?"#16a34a":"#dc2626" }}>Боқимонда</span>
-            <span style={{ fontSize:22, fontWeight:500, color: balance>=0?"#16a34a":"#dc2626" }}>
-              {balance.toLocaleString("ru")} TJS
-            </span>
-          </div>
+
+          {/* USD row */}
+          {(myAdvsUSD>0||spentUSD>0)&&(
+            <div style={{ borderTop:"1px solid #f0f0f0", paddingTop:10 }}>
+              <div style={{ fontSize:11, color:"#888", marginBottom:6, fontWeight:500, textTransform:"uppercase", letterSpacing:"0.05em" }}>USD · 1$={usdRate} TJS</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:8 }}>
+                <div style={{ background:"#f5f5f3", borderRadius:12, padding:"10px 14px" }}>
+                  <div style={{ fontSize:12, color:"#888", marginBottom:2 }}>Аванс</div>
+                  <div style={{ fontSize:18, fontWeight:500 }}>${myAdvsUSD.toLocaleString("ru")}</div>
+                </div>
+                <div style={{ background:"#fff5f5", borderRadius:12, padding:"10px 14px" }}>
+                  <div style={{ fontSize:12, color:"#888", marginBottom:2 }}>Харҷ</div>
+                  <div style={{ fontSize:18, fontWeight:500, color:"#dc2626" }}>${spentUSD.toLocaleString("ru")}</div>
+                </div>
+              </div>
+              <div style={{ background:balUSD>=0?"#f0fdf4":"#fff5f5", borderRadius:12, padding:"10px 14px", display:"flex", justifyContent:"space-between" }}>
+                <span style={{ fontSize:13, color:balUSD>=0?"#16a34a":"#dc2626" }}>Боқимонда</span>
+                <span style={{ fontSize:18, fontWeight:500, color:balUSD>=0?"#16a34a":"#dc2626" }}>${balUSD.toLocaleString("ru")}</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Today */}
-        {todayExps.length > 0 && (
-          <div style={S.card}>
+        {todayExps.length>0&&(
+          <div style={{ background:"#fff", border:"1px solid #e5e5e5", borderRadius:16, overflow:"hidden", marginBottom:10 }}>
             <div style={{ padding:"12px 16px", borderBottom:"1px solid #f0f0f0", display:"flex", justifyContent:"space-between" }}>
               <span style={{ fontSize:14, fontWeight:500 }}>Имрӯз</span>
-              <span style={{ fontSize:13, color:"#dc2626" }}>−{todayExps.reduce((s,e)=>s+e.amount,0).toLocaleString("ru")} TJS</span>
+              <span style={{ fontSize:13, color:"#dc2626" }}>−{todayExps.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString("ru")} TJS</span>
             </div>
-            {todayExps.map((e,i) => (
-              <div key={e.id} style={{ display:"flex", alignItems:"center", padding:"13px 16px", borderBottom:i<todayExps.length-1?"1px solid #f5f5f5":"none" }}>
-                <div style={{ width:10, height:10, borderRadius:"50%", background:CATS[e.category]?.color??"#ccc", flexShrink:0, marginRight:12 }}/>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:14, color:"#1a1a1a", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{e.description}</div>
-                  <div style={{ fontSize:12, color:"#888", marginTop:2 }}>{CATS[e.category]?.label}{e.receiptNote?` · ${e.receiptNote}`:""}</div>
-                </div>
-                <span style={{ fontSize:14, fontWeight:500, color:"#dc2626", marginRight:12 }}>−{e.amount.toLocaleString("ru")}</span>
-                {canEdit(e) && (
-                  <button onClick={()=>openEdit(e)} style={{ padding:"6px 12px", border:"1px solid #e0e0e0", borderRadius:8, background:"#fff", fontSize:13, cursor:"pointer", color:"#666" }}>✏️</button>
-                )}
-              </div>
-            ))}
+            {todayExps.map((e:any)=><ExpRow key={e.id} e={e}/>)}
           </div>
         )}
 
         {/* Yesterday */}
-        {yestExps.length > 0 && (
-          <div style={S.card}>
+        {yestExps.length>0&&(
+          <div style={{ background:"#fff", border:"1px solid #e5e5e5", borderRadius:16, overflow:"hidden", marginBottom:10 }}>
             <div style={{ padding:"12px 16px", borderBottom:"1px solid #f0f0f0", display:"flex", justifyContent:"space-between" }}>
               <span style={{ fontSize:14, fontWeight:500 }}>Дирӯз</span>
-              <span style={{ fontSize:13, color:"#dc2626" }}>−{yestExps.reduce((s,e)=>s+e.amount,0).toLocaleString("ru")} TJS</span>
+              <span style={{ fontSize:13, color:"#dc2626" }}>−{yestExps.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString("ru")} TJS</span>
             </div>
-            {yestExps.map((e,i) => (
-              <div key={e.id} style={{ display:"flex", alignItems:"center", padding:"13px 16px", borderBottom:i<yestExps.length-1?"1px solid #f5f5f5":"none" }}>
-                <div style={{ width:10, height:10, borderRadius:"50%", background:CATS[e.category]?.color??"#ccc", flexShrink:0, marginRight:12 }}/>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontSize:14, color:"#1a1a1a", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{e.description}</div>
-                  <div style={{ fontSize:12, color:"#888", marginTop:2 }}>{CATS[e.category]?.label}{e.receiptNote?` · ${e.receiptNote}`:""}</div>
-                </div>
-                <span style={{ fontSize:14, fontWeight:500, color:"#dc2626", marginRight:12 }}>−{e.amount.toLocaleString("ru")}</span>
-                {canEdit(e) && (
-                  <button onClick={()=>openEdit(e)} style={{ padding:"6px 12px", border:"1px solid #e0e0e0", borderRadius:8, background:"#fff", fontSize:13, cursor:"pointer", color:"#666" }}>✏️</button>
-                )}
-              </div>
-            ))}
+            {yestExps.map((e:any)=><ExpRow key={e.id} e={e}/>)}
           </div>
         )}
 
-        {myExps.length === 0 && (
+        {myExps.length===0&&(
           <div style={{ textAlign:"center", padding:"60px 20px", color:"#888" }}>
             <div style={{ fontSize:40, marginBottom:12 }}>📋</div>
             <div style={{ fontSize:15 }}>Харҷҳо нест</div>
@@ -249,64 +259,71 @@ export default function AgentPage() {
         )}
       </div>
 
-      {/* Fixed bottom button */}
-      <div style={{ position:"fixed", bottom:0, left:0, right:0, padding:"12px 16px", paddingBottom:"max(12px, env(safe-area-inset-bottom))", background:"#fff", borderTop:"1px solid #e5e5e5" }}>
-        <button onClick={()=>{ setForm(EMPTY_FORM); setScreen("add"); }} style={S.btn}>
-          + Харҷи нав
-        </button>
+      <div style={{ position:"fixed", bottom:0, left:0, right:0, padding:"12px 16px", paddingBottom:"max(12px,env(safe-area-inset-bottom))", background:"#fff", borderTop:"1px solid #e5e5e5" }}>
+        <button onClick={()=>{setForm(EMPTY_FORM);setScreen("add");}} style={S.btn}>+ Харҷи нав</button>
       </div>
     </div>
   );
 
-  // ── ADD / EDIT SCREEN (full page, no modal) ──
-  const isEdit = screen === "edit";
+  // ── ADD / EDIT ──
+  const isEdit = screen==="edit";
   return (
     <div style={S.page}>
-      {/* Header */}
       <div style={{ ...S.hdr, display:"flex", alignItems:"center", gap:12 }}>
-        <button onClick={()=>{ setScreen("home"); setForm(EMPTY_FORM); setEditExp(null); }}
-          style={{ background:"none", border:"none", fontSize:22, cursor:"pointer", color:"#1a1a1a", padding:"0 4px", lineHeight:1 }}>
-          ←
-        </button>
-        <div style={{ fontSize:17, fontWeight:500 }}>{isEdit ? "Таҳрир" : "Харҷи нав"}</div>
+        <button onClick={()=>{setScreen("home");setForm(EMPTY_FORM);setEditId(null);}}
+          style={{ background:"none", border:"none", fontSize:22, cursor:"pointer", color:"#1a1a1a", padding:"0 4px" }}>←</button>
+        <div style={{ fontSize:17, fontWeight:500 }}>{isEdit?"Таҳрир":"Харҷи нав"}</div>
       </div>
 
       <div style={{ flex:1, overflowY:"auto", padding:"16px 16px 120px" }}>
 
         <div style={S.field}>
           <label style={S.label}>Чӣ харидем *</label>
-          <input style={S.inp} value={form.description} onChange={e=>ff("description")(e.target.value)}
-            placeholder="Арматура Ø16, цемент..." autoFocus/>
+          <input style={S.inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder="Арматура Ø16, цемент..." autoFocus/>
         </div>
 
-        {!isEdit && (
+        {/* Currency selector */}
+        <div style={{ ...S.field }}>
+          <label style={S.label}>Валюта</label>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+            {(["TJS","USD"] as const).map(cur=>(
+              <button key={cur} type="button" onClick={()=>ff("currency")(cur)} style={{
+                padding:"12px", border:`2px solid ${form.currency===cur?"#1a1a1a":"#e0e0e0"}`,
+                borderRadius:12, fontSize:15, fontWeight:500, cursor:"pointer",
+                background:form.currency===cur?"#1a1a1a":"#fff",
+                color:form.currency===cur?"#fff":"#888",
+              }}>{cur}</button>
+            ))}
+          </div>
+          {form.currency==="USD"&&<div style={{ fontSize:12, color:"#888", marginTop:6 }}>1 USD = {usdRate} TJS</div>}
+        </div>
+
+        <div style={S.field}>
+          <label style={S.label}>Маблағ ({form.currency}) *</label>
+          <input type="number" inputMode="numeric" style={S.inp} value={form.amount}
+            onChange={e=>ff("amount")(e.target.value)} placeholder="0"/>
+          {form.currency==="USD"&&form.amount&&(
+            <div style={{ fontSize:12, color:"#888", marginTop:4 }}>≈ {Math.round(+form.amount*usdRate).toLocaleString("ru")} TJS</div>
+          )}
+        </div>
+
+        {!isEdit&&(
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
-            <div>
-              <label style={S.label}>Миқдор</label>
-              <input type="number" inputMode="numeric" style={S.inp} value={form.qty}
-                onChange={e=>ff("qty")(e.target.value)} placeholder="0"/>
-            </div>
-            <div>
-              <label style={S.label}>Воҳид</label>
-              <input style={S.inp} value={form.unit} onChange={e=>ff("unit")(e.target.value)} placeholder="т, м², дона"/>
-            </div>
+            <div><label style={S.label}>Миқдор</label>
+              <input type="number" inputMode="numeric" style={S.inp} value={form.qty} onChange={e=>ff("qty")(e.target.value)} placeholder="0"/></div>
+            <div><label style={S.label}>Воҳид</label>
+              <input style={S.inp} value={form.unit} onChange={e=>ff("unit")(e.target.value)} placeholder="т, м², дона"/></div>
           </div>
         )}
 
         <div style={S.field}>
-          <label style={S.label}>Маблағ (TJS) *</label>
-          <input type="number" inputMode="numeric" style={S.inp} value={form.amount}
-            onChange={e=>ff("amount")(e.target.value)} placeholder="0"/>
-        </div>
-
-        <div style={S.field}>
           <label style={S.label}>Категория</label>
           <select style={S.inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>
-            {Object.entries(CATS).map(([k,v]) => <option key={k} value={k}>{v.label}</option>)}
+            {Object.entries(CATS).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
 
-        {!isEdit && (
+        {!isEdit&&(
           <div style={S.field}>
             <label style={S.label}>Объект</label>
             <select style={S.inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}>
@@ -322,16 +339,12 @@ export default function AgentPage() {
           <label style={S.label}>Рақами чек</label>
           <input style={S.inp} value={form.receiptNote} onChange={e=>ff("receiptNote")(e.target.value)} placeholder="Чек №..."/>
         </div>
-
       </div>
 
-      {/* Bottom buttons */}
-      <div style={{ position:"fixed", bottom:0, left:0, right:0, padding:"12px 16px", paddingBottom:"max(12px, env(safe-area-inset-bottom))", background:"#fff", borderTop:"1px solid #e5e5e5", display:"grid", gridTemplateColumns:"1fr 2fr", gap:10 }}>
-        <button onClick={()=>{ setScreen("home"); setForm(EMPTY_FORM); setEditExp(null); }} style={S.btnSec}>
-          Бекор
-        </button>
-        <button onClick={isEdit ? saveEdit : saveNew} style={{ ...S.btn, background: saved?"#16a34a":"#1a1a1a" }}>
-          {saved ? "✓ Сабт шуд!" : "Сабт кардан"}
+      <div style={{ position:"fixed", bottom:0, left:0, right:0, padding:"12px 16px", paddingBottom:"max(12px,env(safe-area-inset-bottom))", background:"#fff", borderTop:"1px solid #e5e5e5", display:"grid", gridTemplateColumns:"1fr 2fr", gap:10 }}>
+        <button onClick={()=>{setScreen("home");setForm(EMPTY_FORM);setEditId(null);}} style={S.btnSec}>Бекор</button>
+        <button onClick={isEdit?saveEdit:saveNew} style={{ ...S.btn, background:saved?"#16a34a":"#1a1a1a" }}>
+          {saved?"✓ Сабт шуд!":"Сабт кардан"}
         </button>
       </div>
     </div>
