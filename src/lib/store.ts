@@ -154,6 +154,11 @@ interface ErpStore {
   addTask: (t: Omit<Task,"id"|"createdAt">) => void;
   updateTaskStatus: (id: string, status: TaskStatus) => void;
 
+  // Agent Advances
+  agentAdvances: any[];
+  addAgentAdvance: (adv: any) => Promise<void>;
+  loadAgentAdvances: () => Promise<void>;
+
   // DB Sync
   loadFromDB: () => Promise<void>;
   saveInitialData: () => Promise<void>;
@@ -474,18 +479,7 @@ export const useStore = create<ErpStore>()(
       // ── Finance ───────────────────────────────────────────
       financeTx: [],
       addTx: (tx) => {
-        const { usdRate } = get();
-        // Auto-calculate amountTJS and amountUSD based on currency
-        let amountTJS = tx.amountTJS ?? tx.amount;
-        let amountUSD = (tx as any).amountUSD ?? 0;
-        if (tx.currency === "USD") {
-          amountTJS = Math.round(tx.amount * usdRate);
-          amountUSD = tx.amount;
-        } else if (tx.currency === "TJS") {
-          amountTJS = tx.amount;
-          amountUSD = usdRate > 0 ? Math.round((tx.amount / usdRate) * 100) / 100 : 0;
-        }
-        const newTx = { ...tx, id:"f"+Date.now()+Math.random().toString(36).slice(2,5), amountTJS, amountUSD };
+        const newTx={...tx,id:"f"+Date.now()+Math.random().toString(36).slice(2,5)};
         set(s=>({financeTx:[newTx,...s.financeTx]}));
         // Persist to DB in background
         dbUpsert("finance_tx",newTx.id,newTx).catch(e=>console.error("addTx DB error:",e));
@@ -614,9 +608,8 @@ export const useStore = create<ErpStore>()(
         if(t) dbUpsert("tasks",id,t);
       },
 
-      // ── DB Sync ───────────────────────────────────────────
       // ── Agent Advances ────────────────────────────────────
-      agentAdvances: [] as any[],
+      agentAdvances: [],
       addAgentAdvance: async (adv: any) => {
         const newAdv = { ...adv, id: "adv"+Date.now() };
         set((s:any) => ({ agentAdvances: [newAdv, ...(s.agentAdvances||[])] }));
@@ -626,17 +619,9 @@ export const useStore = create<ErpStore>()(
         const rows = await dbGetAll("agent_advances");
         const advances = rows.map((r:any) => r.data ?? r);
         set({ agentAdvances: advances } as any);
-        // Also save to localStorage for offline fallback
-        try {
-          const byAgent: Record<string,any[]> = {};
-          advances.forEach((a:any) => {
-            if (!byAgent[a.agentId]) byAgent[a.agentId] = [];
-            byAgent[a.agentId].push(a);
-          });
-          localStorage.setItem("burji-agents-v1", JSON.stringify({ e:[], a:advances }));
-        } catch {}
       },
 
+      // ── DB Sync ───────────────────────────────────────────
       loadFromDB: async () => {
         if (!isConfigured) { console.log("Supabase not configured — using localStorage"); return; }
         set({ _loading: true });
@@ -644,7 +629,7 @@ export const useStore = create<ErpStore>()(
           const [
             projects, apartments, payments, contracts,
             stock, stockMov, batches, financeTx,
-            employees, salaryPays, invoices, suppliers,
+            agentAdvRows, employees, salaryPays, invoices, suppliers,
             taxRecs, tasks, budgetItems, logsData,
           ] = await Promise.all([
             dbGetAll("projects"), dbGetAll("apartments"), dbGetAll("payments"), dbGetAll("contracts"),
@@ -695,12 +680,8 @@ export const useStore = create<ErpStore>()(
           const suppData    = extract(suppliers);
 
           // No auto-sync needed - addPayment already creates financeTx via addTx
-          // Using stable ids prevents duplicates
           const allFinanceTx = extract(financeTx);
-          const agentAdvData = rows[rows.length-1] ?? [];
-          const allAgentAdv = extract(agentAdvData);
-          // Sync to localStorage for offline use
-          try { localStorage.setItem("burji-agents-v1", JSON.stringify({ e:[], a:allAgentAdv })); } catch {}
+          const allAgentAdv = extract(agentAdvRows);
 
           set({
             projects:       projectsData,
@@ -747,6 +728,14 @@ export const useStore = create<ErpStore>()(
         }
       },
     }),
-    { name: "burji-erp-store-v1", skipHydration: true }
+    {
+      name: "burji-erp-store-v1",
+      skipHydration: true,
+      partialize: (state) => ({
+        usdRate: state.usdRate,
+        rubRate: state.rubRate,
+        initialBalance: state.initialBalance,
+      }),
+    }
   )
 );
