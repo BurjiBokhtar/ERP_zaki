@@ -144,8 +144,8 @@ export default function FinancePage() {
   // Finance stats - filter by allowed projects
   const visibleFinanceTx = visibleFinanceTx2;
 
-  const allIncome  = visibleFinanceTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
-  const allExpense = visibleFinanceTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS,0);
+  const allIncome  = visibleFinanceTx.filter(t=>t.type==="income").reduce((a,t)=>a+(t.amountTJS||t.amount||0),0);
+  const allExpense = visibleFinanceTx.filter(t=>t.type==="expense").reduce((a,t)=>a+(t.amountTJS||t.amount||0),0);
   const agentTotal = agentExp.reduce((s,e)=>s+e.amount,0);
   const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense-agentTotal;
 
@@ -299,8 +299,8 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
     return true;
   });
 
-  const totalIn  = filtered.filter((t:any)=>t.type==="income").reduce((s:number,t:any)=>s+t.amountTJS,0);
-  const totalOut = filtered.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0);
+  const totalIn  = filtered.filter((t:any)=>t.type==="income").reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+  const totalOut = filtered.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
 
   const printLedger=()=>{
     const iframe=document.createElement("iframe");
@@ -364,7 +364,7 @@ ${filtered.map((t:any)=>{
           <span className="text-[11px] text-green-600 font-semibold">+{totalIn.toLocaleString()}</span>
           <span className="text-[11px] text-red-500 font-semibold">-{totalOut.toLocaleString()}</span>
           <button onClick={printLedger} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">🖨</button>
-          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??'',p?.name??'',t.type==="income"?t.amountTJS:-t.amountTJS,t.createdBy??''];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
+          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??'',p?.name??'',t.type==="income"?(t.amountTJS||t.amount||0):-(t.amountTJS||t.amount||0),t.createdBy??''];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
         </div>
       </div>
 
@@ -420,18 +420,18 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
     const d=new Date(); d.setMonth(d.getMonth()-(5-i));
     const key=d.toISOString().slice(0,7);
     const label=d.toLocaleDateString("ru",{month:"short"});
-    const inc=financeTx.filter((t:any)=>t.type==="income"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
-    const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
+    const inc=financeTx.filter((t:any)=>t.type==="income"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+    const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
     const agt=agentExp.filter((e:any)=>e.date?.startsWith(key)).reduce((s:number,e:any)=>s+e.amount,0);
     return {label,inc,exp:exp+agt,net:inc-exp-agt};
   });
 
   const byCat = Object.entries(
     financeTx.filter((t:any)=>t.type==="expense")
-      .reduce((a:any,t:any)=>({...a,[t.category]:(a[t.category]||0)+t.amountTJS}),{})
+      .reduce((a:any,t:any)=>({...a,[t.category]:(a[t.category]||0)+(t.amountTJS||t.amount||0)}),{})
   ).sort((a:any,b:any)=>(b[1] as number)-(a[1] as number)) as [string,number][];
 
-  const totalExp = financeTx.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0) + agentExp.reduce((s:number,e:any)=>s+e.amount,0);
+  const totalExp = financeTx.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0) + agentExp.reduce((s:number,e:any)=>s+e.amount,0);
 
   return(
     <div className="flex flex-col gap-4">
@@ -442,8 +442,8 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
           <thead><tr className="border-b border-gray-100">{["Объект","Даромад","Харҷ","Фоида","Маржа"].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {projects.filter((p:any)=>p.status==="active").map((p:any)=>{
-              const inc=financeTx.filter((t:any)=>t.type==="income"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
-              const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.projectId===p.id).reduce((s:number,t:any)=>s+t.amountTJS,0);
+              const inc=financeTx.filter((t:any)=>t.type==="income"&&t.projectId===p.id).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+              const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.projectId===p.id).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
               const pr=inc-exp; const m=inc>0?Math.round(pr/inc*100):0;
               return(<tr key={p.id} className="border-b border-gray-50 hover:bg-gray-50">
                 <td className="py-2.5 px-4 font-medium">{p.icon} {p.name}</td>
@@ -1018,8 +1018,8 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
   txFiltered.forEach((t:any)=>{
     const m=(t.date||"").slice(0,7); if(!m)return;
     if(!byMonth[m])byMonth[m]={income:0,expense:0,txs:[]};
-    if(t.type==="income")byMonth[m].income+=t.amountTJS||0;
-    else byMonth[m].expense+=t.amountTJS||0;
+    if(t.type==="income")byMonth[m].income+=(t.amountTJS||t.amount||0);
+    else byMonth[m].expense+=(t.amountTJS||t.amount||0);
     byMonth[m].txs.push(t);
   });
   const months=Object.keys(byMonth).sort();
