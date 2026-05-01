@@ -43,9 +43,14 @@ export default function AgentPage() {
     setMounted(true);
   }, []);
 
-  // Load agent advances from Supabase
+  // Load fresh data from Supabase on mount
   useEffect(() => {
-    if (mounted && loadAgentAdvances) loadAgentAdvances();
+    if (!mounted) return;
+    // Load advances
+    if (loadAgentAdvances) loadAgentAdvances();
+    // Also reload all financeTx to get latest expenses
+    const s = useStore.getState() as any;
+    if (s.loadFromDB && !s._loading) s.loadFromDB();
   }, [mounted]);
 
   if (!mounted || !isLoggedIn) return null;
@@ -57,12 +62,16 @@ export default function AgentPage() {
 
   // My expenses from finance_tx (stored in Supabase)
   const myExps = financeTx
-    .filter((t:any) => t.agentId === myId || t.createdBy === myName)
-    .filter((t:any) => t.type === "expense")
-    .sort((a:any,b:any) => b.date.localeCompare(a.date));
+    .filter((t:any) => {
+      if (t.type !== "expense") return false;
+      if (t.agentId === myId) return true;
+      if (!t.agentId && t.createdBy === myName) return true;
+      return false;
+    })
+    .sort((a:any,b:any) => (b.date||"").localeCompare(a.date||""));
 
-  const todayExps = myExps.filter((e:any) => e.date === todayStr);
-  const yestExps  = myExps.filter((e:any) => e.date === yestStr);
+  const todayExps = myExps.filter((e:any) => (e.date||"").slice(0,10) === todayStr);
+  const yestExps  = myExps.filter((e:any) => (e.date||'').slice(0,10) === yestStr);
 
   // My advances from Supabase
   const myAdvsTJS = agentAdvances
@@ -74,8 +83,13 @@ export default function AgentPage() {
     .filter((a:any) => a.currency === "USD")
     .reduce((s:number,a:any) => s+a.amount, 0);
 
-  const spentTJS = myExps.reduce((s:number,e:any) => s+(e.amountTJS||e.amount||0), 0);
-  const spentUSD = myExps.reduce((s:number,e:any) => s+(e.amountUSD||0), 0);
+  // Only count TJS expenses for TJS spent, USD expenses for USD spent
+  const spentTJS = myExps
+    .filter((e:any) => e.currency !== "USD")
+    .reduce((s:number,e:any) => s+(e.amountTJS||e.amount||0), 0);
+  const spentUSD = myExps
+    .filter((e:any) => e.currency === "USD")
+    .reduce((s:number,e:any) => s+e.amount, 0);
 
   const balTJS = myAdvsTJS - spentTJS;
   const balUSD = myAdvsUSD - spentUSD;

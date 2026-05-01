@@ -479,9 +479,19 @@ export const useStore = create<ErpStore>()(
       // ── Finance ───────────────────────────────────────────
       financeTx: [],
       addTx: (tx) => {
-        const newTx={...tx,id:"f"+Date.now()+Math.random().toString(36).slice(2,5)};
+        const { usdRate } = get();
+        // Auto-calculate amountTJS and amountUSD
+        let amountTJS = (tx as any).amountTJS ?? tx.amount;
+        let amountUSD = (tx as any).amountUSD ?? 0;
+        if (tx.currency === "USD") {
+          amountTJS = Math.round(tx.amount * usdRate);
+          amountUSD = tx.amount;
+        } else {
+          amountTJS = tx.amount;
+          amountUSD = usdRate > 0 ? Math.round((tx.amount / usdRate) * 100) / 100 : 0;
+        }
+        const newTx = { ...tx, id:"f"+Date.now()+Math.random().toString(36).slice(2,5), amountTJS, amountUSD };
         set(s=>({financeTx:[newTx,...s.financeTx]}));
-        // Persist to DB in background
         dbUpsert("finance_tx",newTx.id,newTx).catch(e=>console.error("addTx DB error:",e));
       },
       deleteTx: (id) => {
