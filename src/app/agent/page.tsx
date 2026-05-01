@@ -33,7 +33,7 @@ export default function AgentPage() {
 
   const { currentUser, isLoggedIn } = useAuthStore();
   const store = useStore();
-  const { projects, addTx, financeTx, usdRate } = store;
+  const { projects, addTx, updateTx, financeTx, usdRate } = store;
   const agentAdvances = (store as any).agentAdvances ?? [];
   const loadAgentAdvances = (store as any).loadAgentAdvances;
 
@@ -113,7 +113,7 @@ export default function AgentPage() {
     const amt = +form.amount;
     const amtTJS = form.currency==="USD" ? Math.round(amt*usdRate) : amt;
     const amtUSD = form.currency==="USD" ? amt : Math.round((amt/usdRate)*100)/100;
-    useStore.getState().updateTx(editId, {
+    updateTx(editId, {
       description: form.description,
       amount: amt,
       currency: form.currency as any,
@@ -141,7 +141,7 @@ export default function AgentPage() {
     setScreen("edit");
   };
 
-  const canEdit = (e:any) => e.date===todayStr||e.date===yestStr;
+  const canEdit = (e:any) => (e.date||"").slice(0,10)===todayStr||(e.date||"").slice(0,10)===yestStr;
 
   // ── Styles ──
   const S = {
@@ -154,13 +154,17 @@ export default function AgentPage() {
     btnSec:{ width:"100%", padding:16, background:"#fff", color:"#1a1a1a", border:"1px solid #e0e0e0", borderRadius:14, fontSize:16, cursor:"pointer" } as React.CSSProperties,
   };
 
-  const ExpRow = ({e}:{e:any}) => (
-    <div style={{ display:"flex", alignItems:"center", padding:"13px 16px", borderBottom:"1px solid #f5f5f5" }}>
+  // ExpRow inline renderer (not a component to avoid closure issues)
+  const renderExpRow = (e:any) => (
+    <div key={e.id} style={{ display:"flex", alignItems:"center", padding:"13px 16px", borderBottom:"1px solid #f5f5f5" }}>
       <div style={{ width:10, height:10, borderRadius:"50%", background:CATS[e.category]?.color??"#ccc", flexShrink:0, marginRight:12 }}/>
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ fontSize:14, color:"#1a1a1a", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{e.description}</div>
         <div style={{ fontSize:12, color:"#888", marginTop:2 }}>
           {CATS[e.category]?.label}{e.receiptNote?` · ${e.receiptNote}`:""}
+          <span style={{ marginLeft:6, fontSize:10, padding:"1px 5px", borderRadius:4, fontWeight:500,
+            background:e.currency==="USD"?"#e3f2fd":"#e8f5e9",
+            color:e.currency==="USD"?"#1565c0":"#2e7d32" }}>{e.currency||"TJS"}</span>
         </div>
       </div>
       <div style={{ textAlign:"right", marginRight:canEdit(e)?12:0 }}>
@@ -169,7 +173,9 @@ export default function AgentPage() {
         </div>
         {e.currency==="USD"&&<div style={{ fontSize:11, color:"#aaa" }}>≈{(e.amountTJS||0).toLocaleString("ru")} TJS</div>}
       </div>
-      {canEdit(e)&&<button onClick={()=>openEdit(e)} style={{ padding:"6px 12px", border:"1px solid #e0e0e0", borderRadius:8, background:"#fff", fontSize:13, cursor:"pointer", color:"#666" }}>✏️</button>}
+      {canEdit(e)&&(
+        <button onClick={()=>openEdit(e)} style={{ padding:"6px 12px", border:"1px solid #e0e0e0", borderRadius:8, background:"#fff", fontSize:13, cursor:"pointer", color:"#666", flexShrink:0 }}>✏️</button>
+      )}
     </div>
   );
 
@@ -235,7 +241,7 @@ export default function AgentPage() {
               <span style={{ fontSize:14, fontWeight:500 }}>Имрӯз</span>
               <span style={{ fontSize:13, color:"#dc2626" }}>−{todayExps.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString("ru")} TJS</span>
             </div>
-            {todayExps.map((e:any)=><ExpRow key={e.id} e={e}/>)}
+            {todayExps.map((e:any)=>renderExpRow(e))}
           </div>
         )}
 
@@ -246,7 +252,7 @@ export default function AgentPage() {
               <span style={{ fontSize:14, fontWeight:500 }}>Дирӯз</span>
               <span style={{ fontSize:13, color:"#dc2626" }}>−{yestExps.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString("ru")} TJS</span>
             </div>
-            {yestExps.map((e:any)=><ExpRow key={e.id} e={e}/>)}
+            {yestExps.map((e:any)=>renderExpRow(e))}
           </div>
         )}
 
