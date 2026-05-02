@@ -57,10 +57,21 @@ const OBJ_KEY = "burji-custom-objects-v1";
 const loadObjs = ():string[] => { try{ return JSON.parse(localStorage.getItem(OBJ_KEY)||"[]"); }catch{ return []; } };
 const saveObjs = (d:string[]) => { try{ localStorage.setItem(OBJ_KEY,JSON.stringify(d)); }catch{} };
 
-// Agent data
+// Agent data — Supabase as source of truth, localStorage as cache
 const AGENT_KEY = "burji-agents-v1";
-const loadAgents = () => { try{ return JSON.parse(localStorage.getItem(AGENT_KEY)||'{"e":[],"a":[]}'); }catch{ return {e:[],a:[]}; } };
-const saveAgents = (d:any) => { try{ localStorage.setItem(AGENT_KEY,JSON.stringify(d)); }catch{} };
+const loadAgentsLocal = () => { try{ return JSON.parse(localStorage.getItem(AGENT_KEY)||'{"e":[],"a":[]}'); }catch{ return {e:[],a:[]}; } };
+const saveAgentsLocal = (d:any) => { try{ localStorage.setItem(AGENT_KEY,JSON.stringify(d)); }catch{} };
+
+const loadAgentsFromSupabase = async ():Promise<{e:any[],a:any[]}> => {
+  try {
+    const { supabase } = await import("@/lib/supabase");
+    const [expRes, advRes] = await Promise.all([
+      supabase.from("agent_expenses").select("*").order("date",{ascending:false}),
+      supabase.from("agent_advances").select("*").order("date",{ascending:false}),
+    ]);
+    return { e: expRes.data||[], a: advRes.data||[] };
+  } catch { return {e:[],a:[]}; }
+};
 
 interface AgentExpense { id:string;agentId:string;date:string;description:string;amount:number;projectId?:number;category:string;unit?:string;qty?:number;unitPrice?:number;receiptNote?:string;createdBy:string; }
 interface AgentAdvance  { id:string;agentId:string;date:string;amount:number;note?:string;givenBy:string; }
@@ -103,8 +114,17 @@ export default function FinancePage() {
       }).catch(() => {});
     }).catch(() => {});
     setCustomObjs(loadObjs());
-    const d=loadAgents();
-    setAgentExp(d.e||[]); setAgentAdv(d.a||[]);
+    // Сначала показываем из localStorage (быстро)
+    const local = loadAgentsLocal();
+    setAgentExp(local.e||[]); setAgentAdv(local.a||[]);
+    // Затем грузим из Supabase (актуально)
+    loadAgentsFromSupabase().then(remote=>{
+      if(remote.e.length>0||remote.a.length>0){
+        setAgentExp(remote.e);
+        setAgentAdv(remote.a);
+        saveAgentsLocal({e:remote.e,a:remote.a});
+      }
+    });
   },[]);
 
   const {
@@ -151,7 +171,11 @@ export default function FinancePage() {
   // Agent helpers
   const addAgentExp = (e:Omit<AgentExpense,"id">) => {
     const n={...e,id:"exp"+Date.now()};
-    const u=[n,...agentExp]; setAgentExp(u); saveAgents({e:u,a:agentAdv});
+    const u=[n,...agentExp]; setAgentExp(u); saveAgentsLocal({e:u,a:agentAdv});
+    // Sync to Supabase
+    import("@/lib/supabase").then(({supabase})=>{
+      supabase.from("agent_expenses").insert(n).then(()=>{});
+    }).catch(()=>{});
     // Sync to main finance
     addTx({ date:e.date,type:"expense",category:"agent" as TxCategory,
       amount:e.amount,currency:"TJS",amountTJS:e.amount,
@@ -160,10 +184,10 @@ export default function FinancePage() {
   };
   const addAgentAdv = async (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
-    const u=[n,...agentAdv]; setAgentAdv(u);
+    const u=[n,...agentAdv]; setAgentAdv(u); saveAgentsLocal({e:agentExp,a:u});
     try {
-      const { dbUpsert } = await import("@/lib/supabase");
-      await dbUpsert("agent_advances", n.id, n);
+      const { supabase } = await import("@/lib/supabase");
+      await supabase.from("agent_advances").insert(n);
       // Reload store advances so AgentsPanel updates immediately
       const s=useStore.getState() as any;
       if(s.loadAgentAdvances) await s.loadAgentAdvances();
@@ -171,7 +195,24 @@ export default function FinancePage() {
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
-    const u=agentExp.filter(e=>e.id!==id); setAgentExp(u); saveAgents({e:u,a:agentAdv});
+    const u=agentExp.filter(e=>e.id!==id); setAgentExp(u); saveAgentsLocal({e:u,a:agentAdv});
+    import("@/lib/supabase").then(({supabase})=>{
+      supabase.from("agent_expenses").delete().eq("id",id).then(()=>{});
+    }).catch(()=>{});
+  };
+
+  const delAgent = (agentId:string, agentName:string) => {
+    if(!isAdmin)return;
+    if(!window.confirm(`«${agentName}» ҳазф карда шавад?\nТамоми авансҳо ва харҷҳои ӯ низ нест мешаванд.`))return;
+    const newExp=agentExp.filter(e=>e.agentId!==agentId);
+    const newAdv=agentAdv.filter(a=>a.agentId!==agentId);
+    setAgentExp(newExp); setAgentAdv(newAdv);
+    saveAgentsLocal({e:newExp,a:newAdv});
+    import("@/lib/supabase").then(({supabase})=>{
+      supabase.from("agent_expenses").delete().eq("agentId",agentId).then(()=>{});
+      supabase.from("agent_advances").delete().eq("agentId",agentId).then(()=>{});
+    }).catch(()=>{});
+    deleteEmployee(agentId);
   };
 
   // Custom categories management
@@ -237,7 +278,7 @@ export default function FinancePage() {
         {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
 
         {/* ── AGENTS ── */}
-        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} financeTx={financeTx} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx} usdRate={usdRate}/>}
+        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} financeTx={financeTx} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} onDelAgent={delAgent} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx} usdRate={usdRate}/>}
 
         {/* ── SALARY ── */}
         {tab==="salary"&&<SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
@@ -494,7 +535,7 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
+function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
@@ -618,6 +659,7 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
                 <div className="flex justify-between pt-1 border-t border-gray-50"><span className="font-medium">Боқимонда:</span><span className={`font-bold ${balance>=0?"text-green-600":"text-red-600"}`}>{balance.toLocaleString()} TJS</span></div>
               </div>
               {adv>0&&<div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${pct>90?"bg-red-500":pct>70?"bg-amber-400":"bg-green-500"}`} style={{width:`${pct}%`}}/></div>}
+              {isAdmin&&<button onClick={()=>onDelAgent(agent.id,agent.name)} className="mt-2 w-full py-1.5 border border-red-100 text-red-400 rounded-xl text-[11px] hover:bg-red-50 hover:text-red-600 transition-colors">🗑 Ҳазф кардан</button>}
             </div>);
           })}
         </div>
