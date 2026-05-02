@@ -108,7 +108,7 @@ export default function FinancePage() {
   },[]);
 
   const {
-    financeTx,addTx,deleteTx,
+    financeTx,addTx,deleteTx,usdRate,
     employees,salaryPayments,addEmployee,updateEmployee,deleteEmployee,
     generateMonthlySalaries,paySalary,updateSalaryPayment,
     invoices,addInvoice,updateInvoice,payInvoice,deleteInvoice,
@@ -158,16 +158,13 @@ export default function FinancePage() {
       description:`${e.createdBy}: ${e.description}`,
       projectId:e.projectId,createdBy:e.createdBy });
   };
-  const addAgentAdv = async (a:Omit<AgentAdvance,"id">) => {
+  const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
-    const u=[n,...agentAdv]; setAgentAdv(u);
-    try {
-      const { dbUpsert } = await import("@/lib/supabase");
-      await dbUpsert("agent_advances", n.id, n);
-      // Reload store advances so AgentsPanel updates immediately
-      const s=useStore.getState() as any;
-      if(s.loadAgentAdvances) await s.loadAgentAdvances();
-    } catch(e){ console.error("addAgentAdv:", e); }
+    const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
+    // Sync to Supabase agent_advances table
+    import("@/lib/supabase").then(({ dbUpsert }) => {
+      dbUpsert("agent_advances", n.id, n);
+    }).catch(()=>{});
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
@@ -494,70 +491,40 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
+function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
   const [showAddAgent,setShowAddAgent]=useState(false);
   const [fAgent,setFAgent]=useState("all");
   const [df,setDf]=useState(""); const [dt,setDt]=useState("");
-  const [storeAdv,setStoreAdv]=useState<any[]>([]);
-
-  useEffect(()=>{
-    const s=useStore.getState() as any;
-    if(s.loadAgentAdvances){
-      s.loadAgentAdvances().then(()=>{
-        setStoreAdv((useStore.getState() as any).agentAdvances??[]);
-      });
-    } else {
-      setStoreAdv((useStore.getState() as any).agentAdvances??[]);
-    }
-  },[]);
 
   const agents=(employees as any[]).filter((e:any)=>e.isActive!==false);
   const myId=currentUser?.id;
   const isAgent=!isAdmin&&!canEdit;
   const TEN_DAYS=Date.now()-10*86400000;
-  // Use financeTx for expenses (synced via Supabase from /agent page)
-  const ftxExp=(financeTx||[]).filter((t:any)=>t.type==="expense"&&t.agentId);
   const visibleExp=isAgent
-    ? ftxExp.filter((t:any)=>t.agentId===myId&&(t.date||"").slice(0,10)>=(new Date(Date.now()-10*86400000).toISOString().slice(0,10)))
-    : ftxExp;
-  const filtered=visibleExp.filter((t:any)=>{
-    if(fAgent!=="all"&&t.agentId!==fAgent&&t.createdBy!==agents.find((a:any)=>a.id===fAgent)?.name)return false;
-    if(df&&(t.date||"").slice(0,10)<df)return false;
-    if(dt&&(t.date||"").slice(0,10)>dt)return false;
+    ?(agentExp as AgentExpense[]).filter(e=>e.agentId===myId&&new Date(e.date).getTime()>=TEN_DAYS)
+    :(agentExp as AgentExpense[]);
+  const filtered=(visibleExp as AgentExpense[]).filter(e=>{
+    if(fAgent!=="all"&&e.agentId!==fAgent)return false;
+    if(df&&e.date<df)return false;
+    if(dt&&e.date>dt)return false;
     return true;
   });
 
-  // Merge advances: Supabase (storeAdv) + localStorage (agentAdv)
-  const allAdvances=(()=>{
-    const combined=[...storeAdv,...(agentAdv as any[])];
-    const seen=new Set<string>();
-    return combined.filter((x:any)=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});
-  })();
-  const totalAdv=allAdvances.reduce((s:number,a:any)=>s+(a.currency==="USD"?Math.round(a.amount*(usdRate||10.92)):a.amount),0);
-
-  // Expenses: from financeTx (Supabase) - where snabzhenets adds via /agent
-  const ftxAgentExp=(financeTx||[]).filter((t:any)=>t.type==="expense"&&t.agentId);
-  const totalExp=ftxAgentExp.reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
-
+  const totalAdv=(agentAdv as AgentAdvance[]).reduce((s,a)=>s+a.amount,0);
+  const totalExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
   const agentStats=agents.map((a:any)=>{
+    // Match by employee.id OR by linkedEmployeeId (if advance was stored by userId)
     const {users:authUsers}=useAuthStore.getState();
-    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id||u.id===a.id);
-    // Advances from Supabase+localStorage merged
-    const adv=allAdvances.filter((x:any)=>
+    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
+    const adv=(agentAdv as AgentAdvance[]).filter(x=>
       x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
-    ).reduce((s:number,x:any)=>s+(x.currency==="USD"?Math.round(x.amount*(usdRate||10.92)):x.amount),0);
-    // Expenses from financeTx (Supabase) by agentId
-    const exp=(financeTx||[]).filter((t:any)=>
-      t.type==="expense"&&(
-        t.agentId===a.id||
-        (linkedUser&&t.agentId===linkedUser.id)||
-        t.createdBy===a.name||
-        (linkedUser&&t.createdBy===linkedUser.name)
-      )
-    ).reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0);
+    ).reduce((s,x)=>s+x.amount,0);
+    const exp=(agentExp as AgentExpense[]).filter(x=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+    ).reduce((s,x)=>s+x.amount,0);
     return{agent:a,adv,exp,balance:adv-exp};
   });
 
@@ -638,33 +605,24 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
           <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100 flex justify-between">
               <span className="text-[12px] font-semibold">{filtered.length} амалиёт</span>
-              <span className="text-[12px] font-bold text-red-600">−{filtered.reduce((s:number,t:any)=>s+(t.amountTJS||t.amount||0),0).toLocaleString()} TJS</span>
+              <span className="text-[12px] font-bold text-red-600">−{filtered.reduce((s,e)=>s+e.amount,0).toLocaleString()} TJS</span>
             </div>
             <div className="divide-y divide-gray-50">
               {filtered.length===0&&<div className="text-center py-10 text-gray-400 text-[12px]">Амалиётҳо нест</div>}
-              {filtered.map((t:any)=>{
-                const a=agents.find((x:any)=>x.id===t.agentId||x.name===t.createdBy);
-                const p=(projects as any[]).find(x=>x.id===t.projectId);
-                const initials=a?.name?.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??t.createdBy?.slice(0,2)??"?";
-                return(<div key={t.id} className="px-4 py-3 flex items-start gap-3">
+              {filtered.map(e=>{
+                const a=agents.find((x:any)=>x.id===e.agentId);
+                const p=(projects as any[]).find(x=>x.id===e.projectId);
+                return(<div key={e.id} className="px-4 py-3 flex items-start gap-3">
                   <div className="w-8 h-8 rounded-xl bg-pink-50 flex items-center justify-center text-pink-600 text-[10px] font-bold flex-shrink-0 mt-0.5">
-                    {initials}
+                    {a?.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??"-"}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[12px] font-medium">{t.description}</div>
-                    <div className="text-[10px] text-gray-400">
-                      {(t.date||"").slice(0,10)} · {a?.name||t.createdBy}
-                      {p?` · ${p.name}`:""}
-                      <span className="ml-1 px-1 rounded text-[9px]" style={{background:t.currency==="USD"?"#e3f2fd":"#e8f5e9",color:t.currency==="USD"?"#1565c0":"#2e7d32"}}>{t.currency||"TJS"}</span>
-                    </div>
+                    <div className="text-[12px] font-medium">{e.description}</div>
+                    <div className="text-[10px] text-gray-400">{e.date} · {a?.name}{p?` · ${p.name}`:""}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="text-right">
-                      <div className="text-[13px] font-bold text-red-600 whitespace-nowrap">
-                        −{t.currency==="USD"?`$${t.amount}`:`${(t.amountTJS||t.amount||0).toLocaleString()} TJS`}
-                      </div>
-                      {t.currency==="USD"&&<div className="text-[10px] text-gray-400">≈{(t.amountTJS||0).toLocaleString()} TJS</div>}
-                    </div>
+                    <span className="text-[13px] font-bold text-red-600 whitespace-nowrap">−{e.amount.toLocaleString()}</span>
+                    {isAdmin&&<button onClick={()=>onDelExp(e.id)} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}
                   </div>
                 </div>);
               })}
@@ -676,19 +634,13 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
       {(!isAgent&&view==="advances")&&(
         <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
           <div className="divide-y divide-gray-50">
-            {allAdvances.length===0&&<div className="text-center py-10 text-gray-400 text-[12px]">Авансҳо нест</div>}
-            {(allAdvances as any[]).map((a:any)=>{
-              const agent=agents.find((e:any)=>e.id===a.agentId)||(useAuthStore.getState().users as any[]).find((u:any)=>u.id===a.agentId);
+            {agentAdv.length===0&&<div className="text-center py-10 text-gray-400 text-[12px]">Авансҳо нест</div>}
+            {(agentAdv as AgentAdvance[]).map(a=>{
+              const agent=agents.find((e:any)=>e.id===a.agentId);
               return(<div key={a.id} className="px-4 py-3 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-[10px] font-bold">{agent?.name?.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??"-"}</div>
-                <div className="flex-1">
-                  <div className="text-[12px] font-medium">{agent?.name??"-"}</div>
-                  <div className="text-[10px] text-gray-400">{(a.date||"").slice(0,10)} · {a.givenBy}</div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[13px] font-bold text-blue-600">+{a.currency==="USD"?`$${a.amount}`:`${a.amount.toLocaleString()} TJS`}</span>
-                  {a.currency==="USD"&&<div className="text-[10px] text-gray-400">≈{Math.round(a.amount*(usdRate||10.92)).toLocaleString()} TJS</div>}
-                </div>
+                <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-[10px] font-bold">{agent?.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??"-"}</div>
+                <div className="flex-1"><div className="text-[12px] font-medium">{agent?.name??"-"}</div><div className="text-[10px] text-gray-400">{a.date} · {a.givenBy}</div></div>
+                <span className="text-[13px] font-bold text-blue-600">+{a.amount.toLocaleString()}</span>
               </div>);
             })}
           </div>
