@@ -184,10 +184,28 @@ export default function FinancePage() {
   };
   const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
     const n={...a,id:"adv"+Date.now()};
+<<<<<<< HEAD
     const u=[n,...agentAdv]; setAgentAdv(u); saveAgentsLocal({e:agentExp,a:u});
     import("@/lib/supabase").then(({supabase})=>{
       supabase.from("agent_advances").insert(n).then(()=>{});
+=======
+<<<<<<< HEAD
+    const u=[n,...agentAdv]; setAgentAdv(u); saveAgentsLocal({e:agentExp,a:u});
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      await supabase.from("agent_advances").insert(n);
+      // Reload store advances so AgentsPanel updates immediately
+      const s=useStore.getState() as any;
+      if(s.loadAgentAdvances) await s.loadAgentAdvances();
+    } catch(e){ console.error("addAgentAdv:", e); }
+=======
+    const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
+    // Sync to Supabase agent_advances table
+    import("@/lib/supabase").then(({ dbUpsert }) => {
+      dbUpsert("agent_advances", n.id, n);
+>>>>>>> 936b77034949569b53ed9b972fa876c7ca3e4bae
     }).catch(()=>{});
+>>>>>>> 8bfb5a9053bdefa2715d5c75cf31b0eba8c43a61
   };
   const delAgentExp = (id:string) => {
     if(!isAdmin)return;
@@ -531,7 +549,15 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
+<<<<<<< HEAD
 function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
+=======
+<<<<<<< HEAD
+function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
+=======
+function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
+>>>>>>> 8bfb5a9053bdefa2715d5c75cf31b0eba8c43a61
+>>>>>>> 936b77034949569b53ed9b972fa876c7ca3e4bae
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
