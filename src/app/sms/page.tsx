@@ -107,6 +107,7 @@ export default function SmsPage() {
   useEffect(() => {
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
+    const st2 = useStore.getState(); if (!st2._dbLoaded && !st2._loading) { st2.loadFromDB(); }
     const cfg = loadJSON(CONFIG_KEY, { apiKey: "", senderName: "BurjiBohtar" });
     setConfig(cfg);
     setCfgKey(cfg.apiKey || "");

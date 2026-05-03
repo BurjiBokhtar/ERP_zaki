@@ -508,7 +508,8 @@ export const useStore = create<ErpStore>()(
       employees:[],
       salaryPayments:[],
       addEmployee:(e)=>{
-        const emp:Employee={...e,id:"emp"+Date.now()};
+        // Preserve id if provided (important for agent linking)
+        const emp:Employee={...e, id: e.id || "emp"+Date.now()};
         set(s=>({employees:[...s.employees,emp]}));
         dbUpsert("employees",emp.id,emp);
       },
@@ -640,13 +641,14 @@ export const useStore = create<ErpStore>()(
             projects, apartments, payments, contracts,
             stock, stockMov, batches, financeTx,
             agentAdvRows, employees, salaryPays, invoices, suppliers,
-            taxRecs, tasks, budgetItems, logsData,
+            taxRecs, tasks, budgetItems, logsData, shipmentsData,
           ] = await Promise.all([
             dbGetAll("projects"), dbGetAll("apartments"), dbGetAll("payments"), dbGetAll("contracts"),
             dbGetAll("stock"), dbGetAll("stock_movements"), dbGetAll("batches"), dbGetAll("finance_tx"),
             dbGetAll("agent_advances"),
             dbGetAll("employees"), dbGetAll("salary_payments"), dbGetAll("invoices"), dbGetAll("suppliers"),
             dbGetAll("tax_records"), dbGetAll("tasks"), dbGetAll("budget_items"), dbGetAll("logs"),
+            dbGetAll("shipments"),
           ]);
 
           const extract = (rows: any[]) => rows.map(r => r.data ?? r);
@@ -693,6 +695,7 @@ export const useStore = create<ErpStore>()(
           const allFinanceTx = extract(financeTx);
           const allAgentAdv = extract(agentAdvRows);
 
+          const shipmentsExtracted = extract(shipmentsData);
           set({
             projects:       projectsData,
             aptsByProject,
@@ -702,6 +705,7 @@ export const useStore = create<ErpStore>()(
             suppliers:      suppData.length > 0 ? suppData : INITIAL_SUPPLIERS as Supplier[],
             stockMovements: extract(stockMov),
             batches:        extract(batches),
+            shipments:      shipmentsExtracted.length > 0 ? shipmentsExtracted : [],
             financeTx:      allFinanceTx,
             agentAdvances:  allAgentAdv,
             employees:      extract(employees),

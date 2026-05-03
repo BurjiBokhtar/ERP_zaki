@@ -18,7 +18,10 @@ export default function TasksPage() {
   useEffect(() => {
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
-    setMounted(true);
+    // Грузим данные из Supabase, потом setMounted
+    const st = useStore.getState();
+    const done = () => setMounted(true);
+    if (!st._dbLoaded && !st._loading) { st.loadFromDB().finally(done); } else { done(); }
   }, []);
   const { tasks, addTask, updateTaskStatus, projects } = useStore();
   const { users: authUsers } = useAuthStore();

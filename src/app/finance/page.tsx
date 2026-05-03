@@ -472,25 +472,33 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
 
   const agentStats=agents.map((a:any)=>{
     const {users:authUsers}=useAuthStore.getState();
-    // linkedUser — auth-пользователь связанный с этим сотрудником
-    const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
-    // userId сохраняется как agentId в транзакциях (из agent/page.tsx: agentId=currentUser.id)
+    // Ищем auth-пользователя по linkedEmployeeId ИЛИ по имени (на случай несоответствия id)
+    const linkedUser=authUsers.find((u:any)=>
+      u.linkedEmployeeId===a.id ||
+      (u.role==="agent" && u.name===a.name)
+    );
     const userId=linkedUser?.id;
-    // empId — id сотрудника
     const empId=a.id;
-    const agentName=a.name;
+    const agentFirstName=a.name?.split(" ")[0]; // "Jamshed" из "Jamshed Rashidov"
 
-    const adv=(agentAdv as any[]).filter((x:any)=>
-      x.agentId===userId||x.agentId===empId
-    ).reduce((s:number,x:any)=>s+x.amount,0);
-
-    const exp=(agentExp as any[]).filter((x:any)=>{
-      if(userId&&x.agentId===userId) return true;
-      if(x.agentId===empId) return true;
-      if(x.createdBy===agentName) return true;
-      if(x.description?.startsWith(agentName+':')) return true;
+    // Все возможные идентификаторы этого агента
+    const matchExp=(x:any)=>{
+      if(userId && x.agentId===userId) return true;     // точное совпадение userId
+      if(x.agentId===empId) return true;                // совпадение empId
+      if(x.createdBy===a.name) return true;             // полное имя
+      if(agentFirstName && x.createdBy===agentFirstName) return true; // только имя
+      if(a.name && x.description?.startsWith(a.name+":")) return true; // "Имя: описание"
       return false;
-    }).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
+    };
+
+    const matchAdv=(x:any)=>{
+      if(userId && x.agentId===userId) return true;
+      if(x.agentId===empId) return true;
+      return false;
+    };
+
+    const adv=(agentAdv as any[]).filter(matchAdv).reduce((s:number,x:any)=>s+x.amount,0);
+    const exp=(agentExp as any[]).filter(matchExp).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
 
     return{agent:a,adv,exp,balance:adv-exp};
   });
