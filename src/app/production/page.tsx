@@ -19,10 +19,10 @@ export default function ProductionPage() {
   useEffect(()=>{
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
-    // Грузим данные из Supabase, потом setMounted
+    setMounted(true);
+    // Грузим данные из Supabase в фоне
     const st = useStore.getState();
-    const done = () => setMounted(true);
-    if (!st._dbLoaded && !st._loading) { st.loadFromDB().finally(done); } else { done(); }
+    if (!st._dbLoaded && !st._loading) { st.loadFromDB(); }
   },[]);
   const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe, addStockIn, suppliers } = useStore();
   const { currentUser, hasAccess , isLoggedIn } = useAuthStore();

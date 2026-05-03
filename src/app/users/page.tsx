@@ -60,9 +60,9 @@ export default function AdminPage() {
   useEffect(()=>{
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
+    setMounted(true);
     const st = useStore.getState();
-    const done = () => setMounted(true);
-    if (!st._dbLoaded && !st._loading) { st.loadFromDB().finally(done); } else { done(); }
+    if (!st._dbLoaded && !st._loading) { st.loadFromDB(); }
   },[]);
 
   const { users, currentUser, hasAccess, deleteUser , isLoggedIn } = useAuthStore();
