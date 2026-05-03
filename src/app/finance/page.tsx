@@ -1,15 +1,14 @@
 "use client";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
 import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
-import type { TxCategory, Currency } from "@/types";
+import type { TxCategory } from "@/types";
 
 // ── Helpers ──────────────────────────────────────────────────
 const fmtM = (n:number) => n>=1e6?(n/1e6).toFixed(2)+" М TJS":n>=1000?(n/1000).toFixed(1)+" К TJS":n.toLocaleString("ru")+" TJS";
-const fmt  = (n:number) => n.toLocaleString("ru")+" TJS";
 const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "—";
 
 // ── Base categories ───────────────────────────────────────────
@@ -32,49 +31,20 @@ const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";colo
   other:        { label:"Дигар",                 type:"both",    color:"#e2e8f0" },
 };
 
-// Load custom cats from localStorage
+// ── Custom cats ───────────────────────────────────────────────
 const CUSTOM_KEY = "burji-custom-cats-v2";
-const loadCats = () => {
-  try {
-    // Try localStorage first (fast)
-    const local = localStorage.getItem(CUSTOM_KEY);
-    if (local) return JSON.parse(local);
-    return {};
-  } catch { return {}; }
-};
+const loadCats = () => { try { const l=localStorage.getItem(CUSTOM_KEY); return l?JSON.parse(l):{}; } catch { return {}; } };
 const saveCats = (d:any) => {
   try {
     localStorage.setItem(CUSTOM_KEY, JSON.stringify(d));
-    // Also save to Supabase settings table for persistence
-    import("@/lib/supabase").then(({ dbUpsert }) => {
-      dbUpsert("settings", "custom-cats", { cats: d });
-    }).catch(() => {});
+    import("@/lib/supabase").then(({ dbUpsert }) => { dbUpsert("settings","custom-cats",{cats:d}); }).catch(()=>{});
   } catch {}
 };
 
-// Load custom objects from localStorage
+// ── Custom objects ────────────────────────────────────────────
 const OBJ_KEY = "burji-custom-objects-v1";
 const loadObjs = ():string[] => { try{ return JSON.parse(localStorage.getItem(OBJ_KEY)||"[]"); }catch{ return []; } };
 const saveObjs = (d:string[]) => { try{ localStorage.setItem(OBJ_KEY,JSON.stringify(d)); }catch{} };
-
-// Agent data — Supabase as source of truth, localStorage as cache
-const AGENT_KEY = "burji-agents-v1";
-const loadAgentsLocal = () => { try{ return JSON.parse(localStorage.getItem(AGENT_KEY)||'{"e":[],"a":[]}'); }catch{ return {e:[],a:[]}; } };
-const saveAgentsLocal = (d:any) => { try{ localStorage.setItem(AGENT_KEY,JSON.stringify(d)); }catch{} };
-
-const loadAgentsFromSupabase = async ():Promise<{e:any[],a:any[]}> => {
-  try {
-    const { supabase } = await import("@/lib/supabase");
-    const [expRes, advRes] = await Promise.all([
-      supabase.from("agent_expenses").select("*").order("date",{ascending:false}),
-      supabase.from("agent_advances").select("*").order("date",{ascending:false}),
-    ]);
-    return { e: expRes.data||[], a: advRes.data||[] };
-  } catch { return {e:[],a:[]}; }
-};
-
-interface AgentExpense { id:string;agentId:string;date:string;description:string;amount:number;projectId?:number;category:string;unit?:string;qty?:number;unitPrice?:number;receiptNote?:string;createdBy:string; }
-interface AgentAdvance  { id:string;agentId:string;date:string;amount:number;note?:string;givenBy:string; }
 
 const TABS = [
   ["ledger","📒 Дафтар"],
@@ -94,8 +64,6 @@ export default function FinancePage() {
   const [mounted,    setMounted]   = useState(false);
   const [customCats, setCustomCats]= useState<Record<string,any>>({});
   const [customObjs, setCustomObjs]= useState<string[]>([]);
-  const [agentExp,   setAgentExp]  = useState<AgentExpense[]>([]);
-  const [agentAdv,   setAgentAdv]  = useState<AgentAdvance[]>([]);
   const [showAdd,    setShowAdd]   = useState(false);
 
   useEffect(()=>{
@@ -103,48 +71,43 @@ export default function FinancePage() {
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
     setCustomCats(loadCats());
-    // Also try loading from Supabase (in case localStorage was cleared)
-    import("@/lib/supabase").then(({ dbGetAll }) => {
-      dbGetAll("settings").then((rows: any[]) => {
-        const catRow = rows.find((r:any) => r.id === "custom-cats" || r.data?.cats);
-        if (catRow?.data?.cats && Object.keys(catRow.data.cats).length > 0) {
-          setCustomCats(catRow.data.cats);
-          localStorage.setItem(CUSTOM_KEY, JSON.stringify(catRow.data.cats));
-        }
-      }).catch(() => {});
-    }).catch(() => {});
     setCustomObjs(loadObjs());
-    // Сначала показываем из localStorage (быстро)
-    const local = loadAgentsLocal();
-    setAgentExp(local.e||[]); setAgentAdv(local.a||[]);
-    // Затем грузим из Supabase (актуально)
-    loadAgentsFromSupabase().then(remote=>{
-      if(remote.e.length>0||remote.a.length>0){
-        setAgentExp(remote.e);
-        setAgentAdv(remote.a);
-        saveAgentsLocal({e:remote.e,a:remote.a});
-      }
-    });
+
+    // Load custom cats from Supabase
+    import("@/lib/supabase").then(({ dbGetAll }) => {
+      dbGetAll("settings").then((rows:any[]) => {
+        const row = rows.find((r:any)=>r.id==="custom-cats"||r.data?.cats);
+        if (row?.data?.cats && Object.keys(row.data.cats).length>0) {
+          setCustomCats(row.data.cats);
+          localStorage.setItem(CUSTOM_KEY, JSON.stringify(row.data.cats));
+        }
+      }).catch(()=>{});
+    }).catch(()=>{});
+
+    // Загрузка авансов агентов из Supabase через store
+    const s = useStore.getState() as any;
+    if (s.loadAgentAdvances) s.loadAgentAdvances();
   },[]);
 
   const {
-    financeTx,addTx,deleteTx,usdRate,
-    employees,salaryPayments,addEmployee,updateEmployee,deleteEmployee,
-    generateMonthlySalaries,paySalary,updateSalaryPayment,
-    invoices,addInvoice,updateInvoice,payInvoice,deleteInvoice,
-    taxRecords,addTaxRecord,payTax,
-    budgetItems,setBudgetItem,
-    initialBalance,setInitialBalance,
-    projects,suppliers,stock,stockMovements,addStockIn,getApts,payments,contracts,
+    financeTx, addTx, deleteTx, usdRate,
+    employees, salaryPayments, addEmployee, updateEmployee, deleteEmployee,
+    generateMonthlySalaries, paySalary, updateSalaryPayment,
+    invoices, addInvoice, updateInvoice, payInvoice, deleteInvoice,
+    taxRecords, addTaxRecord, payTax,
+    initialBalance, setInitialBalance,
+    projects, suppliers, stock, stockMovements, addStockIn,
+    getApts, payments, contracts,
+    agentAdvances,       // авансы из Supabase через store
+    addAgentAdvance,     // сохраняет в Supabase с правильной обёрткой {id,data}
   } = useStore();
+
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
-  // Project-level filtering (must be before early return - no conditional hooks)
+
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
-
-  // visibleFinanceTx MUST be before return null (used in useMemo below)
-  const visibleFinanceTx2 = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
-    ? financeTx.filter((t:any) => !t.projectId || finAllowedPids.includes(t.projectId))
+  const visibleFinanceTx = (finAllowedPids&&finAllowedPids.length>0&&financeOnlyOwn)
+    ? financeTx.filter((t:any)=>!t.projectId||finAllowedPids.includes(t.projectId))
     : financeTx;
 
   if(!mounted||!isLoggedIn) return null;
@@ -152,94 +115,68 @@ export default function FinancePage() {
   const canEdit = hasAccess("finance","edit");
   const isAdmin = hasAccess("finance","admin")||currentUser?.role==="admin";
 
-  // All categories merged
   const ALL_CATS = { ...BASE_CATS, ...customCats };
-  // All objects (projects + custom)
   const ALL_OBJS = [
-    ...projects.filter((p:any)=>p.status==="active").map((p:any)=>({ id:String(p.id), label:p.name })),
-    ...customObjs.map(o=>({ id:o, label:o })),
+    ...projects.filter((p:any)=>p.status==="active").map((p:any)=>({id:String(p.id),label:p.name})),
+    ...customObjs.map(o=>({id:o,label:o})),
   ];
 
-  // Finance stats - filter by allowed projects
-  const visibleFinanceTx = visibleFinanceTx2;
+  // Расходы агентов — читаем из financeTx (категория "agent")
+  const agentExp = visibleFinanceTx.filter((t:any)=>t.category==="agent");
 
-  const allIncome  = visibleFinanceTx.filter(t=>t.type==="income").reduce((a,t)=>a+t.amountTJS,0);
-  const allExpense = visibleFinanceTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS,0);
-  const agentTotal = agentExp.reduce((s,e)=>s+e.amount,0);
-  const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense-agentTotal;
+  const allIncome  = visibleFinanceTx.filter((t:any)=>t.type==="income").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const allExpense = visibleFinanceTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const agentTotal = agentExp.reduce((s:number,t:any)=>s+t.amountTJS,0);
+  const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense;
 
-  // Agent helpers
-  const addAgentExp = (e:Omit<AgentExpense,"id">) => {
-    const n={...e,id:"exp"+Date.now()};
-    const u=[n,...agentExp]; setAgentExp(u); saveAgentsLocal({e:u,a:agentAdv});
-    // Sync to Supabase
-    import("@/lib/supabase").then(({supabase})=>{
-      supabase.from("agent_expenses").insert(n).then(()=>{});
-    }).catch(()=>{});
-    // Sync to main finance
-    addTx({ date:e.date,type:"expense",category:"agent" as TxCategory,
-      amount:e.amount,currency:"TJS",amountTJS:e.amount,
-      description:`${e.createdBy}: ${e.description}`,
-      projectId:e.projectId,createdBy:e.createdBy });
+  // ── Agent helpers ─────────────────────────────────────────
+  const addAgentExp = (e:any) => {
+    // Сохраняем в financeTx с agentId — так читает agent/page.tsx
+    addTx({
+      date: e.date,
+      type: "expense",
+      category: "agent" as TxCategory,
+      amount: e.amount,
+      currency: "TJS",
+      amountTJS: e.amount,
+      description: `${e.createdBy}: ${e.description}`,
+      projectId: e.projectId,
+      createdBy: e.createdBy,
+      agentId: e.agentId,
+    } as any);
   };
-  const addAgentAdv = (a:Omit<AgentAdvance,"id">) => {
-    const n={...a,id:"adv"+Date.now()};
-<<<<<<< HEAD
-    const u=[n,...agentAdv]; setAgentAdv(u); saveAgentsLocal({e:agentExp,a:u});
-    import("@/lib/supabase").then(({supabase})=>{
-      supabase.from("agent_advances").insert(n).then(()=>{});
-=======
-<<<<<<< HEAD
-    const u=[n,...agentAdv]; setAgentAdv(u); saveAgentsLocal({e:agentExp,a:u});
-    try {
-      const { supabase } = await import("@/lib/supabase");
-      await supabase.from("agent_advances").insert(n);
-      // Reload store advances so AgentsPanel updates immediately
-      const s=useStore.getState() as any;
-      if(s.loadAgentAdvances) await s.loadAgentAdvances();
-    } catch(e){ console.error("addAgentAdv:", e); }
-=======
-    const u=[n,...agentAdv]; setAgentAdv(u); saveAgents({e:agentExp,a:u});
-    // Sync to Supabase agent_advances table
-    import("@/lib/supabase").then(({ dbUpsert }) => {
-      dbUpsert("agent_advances", n.id, n);
->>>>>>> 936b77034949569b53ed9b972fa876c7ca3e4bae
-    }).catch(()=>{});
->>>>>>> 8bfb5a9053bdefa2715d5c75cf31b0eba8c43a61
+
+  const addAgentAdv = (a:any) => {
+    // Используем store.addAgentAdvance — правильный формат {id, data} для Supabase
+    addAgentAdvance(a);
   };
+
   const delAgentExp = (id:string) => {
-    if(!isAdmin)return;
-    const u=agentExp.filter(e=>e.id!==id); setAgentExp(u); saveAgentsLocal({e:u,a:agentAdv});
-    import("@/lib/supabase").then(({supabase})=>{
-      supabase.from("agent_expenses").delete().eq("id",id).then(()=>{});
-    }).catch(()=>{});
+    if(!isAdmin) return;
+    deleteTx(id);
   };
 
   const delAgent = (agentId:string, agentName:string) => {
-    if(!isAdmin)return;
-    if(!window.confirm(`«${agentName}» ҳазф карда шавад?\nТамоми авансҳо ва харҷҳои ӯ низ нест мешаванд.`))return;
-    const newExp=agentExp.filter(e=>e.agentId!==agentId);
-    const newAdv=agentAdv.filter(a=>a.agentId!==agentId);
-    setAgentExp(newExp); setAgentAdv(newAdv);
-    saveAgentsLocal({e:newExp,a:newAdv});
-    import("@/lib/supabase").then(({supabase})=>{
-      supabase.from("agent_expenses").delete().eq("agentId",agentId).then(()=>{});
-      supabase.from("agent_advances").delete().eq("agentId",agentId).then(()=>{});
+    if(!isAdmin) return;
+    if(!window.confirm(`«${agentName}» ҳазф карда шавад?\nТамоми авансҳо ва харҷҳои ӯ низ нест мешаванд.`)) return;
+    // Удаляем расходы из financeTx
+    agentExp
+      .filter((t:any)=>t.agentId===agentId||t.createdBy?.includes(agentName))
+      .forEach((t:any)=>deleteTx(t.id));
+    // Удаляем авансы из Supabase
+    import("@/lib/supabase").then(({ dbDelete })=>{
+      (agentAdvances as any[])
+        .filter((a:any)=>a.agentId===agentId)
+        .forEach((a:any)=>dbDelete("agent_advances",a.id));
     }).catch(()=>{});
     deleteEmployee(agentId);
   };
 
-  // Custom categories management
+  // ── Category helpers ──────────────────────────────────────
   const addCat=(key:string,label:string,type:"income"|"expense"|"both",color:string)=>{
-    const u={...customCats,[key]:{label,type,color}};
-    setCustomCats(u); saveCats(u);
+    const u={...customCats,[key]:{label,type,color}}; setCustomCats(u); saveCats(u);
   };
-  const removeCat=(key:string)=>{
-    const u={...customCats}; delete u[key];
-    setCustomCats(u); saveCats(u);
-  };
-
-  // Custom objects management
+  const removeCat=(key:string)=>{ const u={...customCats}; delete u[key]; setCustomCats(u); saveCats(u); };
   const addObj=(name:string)=>{ const u=[...customObjs,name]; setCustomObjs(u); saveObjs(u); };
   const removeObj=(name:string)=>{ const u=customObjs.filter(o=>o!==name); setCustomObjs(u); saveObjs(u); };
 
@@ -254,18 +191,16 @@ export default function FinancePage() {
             <h1 className="text-[18px] font-semibold">💰 Молия</h1>
             <p className="text-[11px] text-gray-400 mt-0.5">{visibleFinanceTx.length} амалиёт · Баланс: <span className={totalBalance>=0?"text-green-600":"text-red-600"}>{fmtM(totalBalance)}</span></p>
           </div>
-          <div className="flex gap-2">
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Амалиёт</button>}
-          </div>
+          {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Амалиёт</button>}
         </div>
 
         {/* KPI strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
           {[
-            {l:"Даромад",   v:fmtM(allIncome),  c:"text-green-600"},
-            {l:"Харҷ",      v:fmtM(allExpense+agentTotal), c:"text-red-600"},
-            {l:"Таъминотчиён", v:fmtM(agentTotal), c:"text-pink-600"},
-            {l:"Баланс",    v:fmtM(totalBalance), c:totalBalance>=0?"text-blue-600":"text-red-600"},
+            {l:"Даромад",      v:fmtM(allIncome),    c:"text-green-600"},
+            {l:"Харҷ",         v:fmtM(allExpense),   c:"text-red-600"},
+            {l:"Таъминотчиён", v:fmtM(agentTotal),   c:"text-pink-600"},
+            {l:"Баланс",       v:fmtM(totalBalance),  c:totalBalance>=0?"text-blue-600":"text-red-600"},
           ].map(k=>(
             <div key={k.l} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
               <div className="text-[10px] text-gray-400">{k.l}</div>
@@ -282,48 +217,40 @@ export default function FinancePage() {
           ))}
         </div>
 
-        {/* ── LEDGER (main Excel-like view) ── */}
-        {tab==="cashflow"&&<CashFlowPanel financeTx={visibleFinanceTx2||financeTx} projects={projects} initialBalance={initialBalance}/>}
-      {tab==="creditors"&&<CreditorsPanel stockMovements={stockMovements} stock={stock} suppliers={suppliers} financeTx={financeTx} addTx={addTx} userName={currentUser?.name??""}/>}
-      {tab==="debtors"&&<DebtorsPanel payments={payments} contracts={contracts} projects={projects} getApts={getApts}/>}
-      {tab==="ledger"&&<LedgerPanel financeTx={visibleFinanceTx} visibleTx={visibleFinanceTx} agentExp={agentExp} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
-
-        {/* ── OVERVIEW ── */}
-        {tab==="overview"&&<OverviewPanel financeTx={financeTx} agentExp={agentExp} agentAdv={agentAdv} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
-
-        {/* ── AGENTS ── */}
-        {tab==="agents"&&<AgentsPanel agentExp={agentExp} agentAdv={agentAdv} financeTx={financeTx} employees={employees} projects={projects} isAdmin={isAdmin} canEdit={canEdit} currentUser={currentUser} onAddExp={addAgentExp} onAddAdv={addAgentAdv} onDelExp={delAgentExp} onDelAgent={delAgent} addEmployee={addEmployee} stock={stock} addStockIn={addStockIn} suppliers={suppliers} addTx={addTx} usdRate={usdRate}/>}
-
-        {/* ── SALARY ── */}
-        {tab==="salary"&&<SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
-
-        {/* ── INVOICES ── */}
-        {tab==="invoices"&&<InvoicesPanel invoices={invoices} suppliers={suppliers} projects={projects} canEdit={canEdit} addInvoice={addInvoice} updateInvoice={updateInvoice} payInvoice={payInvoice} deleteInvoice={deleteInvoice} currentUser={currentUser}/>}
-
-        {/* ── TAXES ── */}
-        {tab==="taxes"&&<TaxesPanel taxRecords={taxRecords} canEdit={canEdit} addTaxRecord={addTaxRecord} payTax={payTax}/>}
-
-        {/* ── SETTINGS ── */}
-        {tab==="settings"&&isAdmin&&<SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
+        {tab==="ledger"    && <LedgerPanel financeTx={visibleFinanceTx} ALL_CATS={ALL_CATS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
+        {tab==="cashflow"  && <CashFlowPanel financeTx={visibleFinanceTx} projects={projects} initialBalance={initialBalance}/>}
+        {tab==="creditors" && <CreditorsPanel stockMovements={stockMovements} stock={stock} suppliers={suppliers} financeTx={financeTx} addTx={addTx} userName={currentUser?.name??""}/>}
+        {tab==="debtors"   && <DebtorsPanel payments={payments} contracts={contracts} projects={projects} getApts={getApts}/>}
+        {tab==="overview"  && <OverviewPanel financeTx={financeTx} agentExp={agentExp} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
+        {tab==="agents"    && <AgentsPanel
+            agentExp={agentExp}
+            agentAdv={agentAdvances}
+            employees={employees}
+            projects={projects}
+            isAdmin={isAdmin} canEdit={canEdit}
+            currentUser={currentUser}
+            onAddExp={addAgentExp}
+            onAddAdv={addAgentAdv}
+            onDelExp={delAgentExp}
+            onDelAgent={delAgent}
+            addEmployee={addEmployee}
+            stock={stock} addStockIn={addStockIn}
+            suppliers={suppliers} addTx={addTx} usdRate={usdRate}
+          />}
+        {tab==="salary"    && <SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
+        {tab==="invoices"  && <InvoicesPanel invoices={invoices} suppliers={suppliers} projects={projects} canEdit={canEdit} addInvoice={addInvoice} updateInvoice={updateInvoice} payInvoice={payInvoice} deleteInvoice={deleteInvoice} currentUser={currentUser}/>}
+        {tab==="taxes"     && <TaxesPanel taxRecords={taxRecords} canEdit={canEdit} addTaxRecord={addTaxRecord} payTax={payTax}/>}
+        {tab==="settings"  && isAdmin && <SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
       </div>
 
-      {showAdd&&<AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS}
-        stock={stock} suppliers={suppliers}
+      {showAdd && <AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} stock={stock} suppliers={suppliers}
         onClose={()=>setShowAdd(false)}
         onAdd={(tx:any,stockIn?:any)=>{
           if(stockIn&&stockIn.itemId&&stockIn.qty>0){
-            // addStockIn(itemId, qty, price, supplierId, note)
-            addStockIn(stockIn.itemId, stockIn.qty, stockIn.price, stockIn.suppId, tx.description||"Харид");
-            // Also add finance tx for the payment
-            if(stockIn.paymentStatus !== "debt") {
-              addTx(tx);
-            } else {
-              // Debt - record as 0 amount tx with debt note
-              addTx({...tx, amount:0, amountTJS:0, description: `[Қарз] ${tx.description}`});
-            }
-          } else {
-            addTx(tx);
-          }
+            addStockIn(stockIn.itemId,stockIn.qty,stockIn.price,stockIn.suppId,tx.description||"Харид");
+            if(stockIn.paymentStatus!=="debt") addTx(tx);
+            else addTx({...tx,amount:0,amountTJS:0,description:`[Қарз] ${tx.description}`});
+          } else { addTx(tx); }
           setShowAdd(false);
         }}
         userName={currentUser?.name??""}/>}
@@ -331,8 +258,8 @@ export default function FinancePage() {
   );
 }
 
-// ── LEDGER PANEL (Excel-like main view) ──────────────────────
-function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAdmin,deleteTx,visibleTx}:any) {
+// ── LEDGER PANEL ──────────────────────────────────────────────
+function LedgerPanel({financeTx,ALL_CATS,projects,canEdit,isAdmin,deleteTx}:any) {
   const [dateFrom,setDateFrom]=useState("");
   const [dateTo,  setDateTo]  =useState("");
   const [fCat,    setFCat]    =useState("all");
@@ -340,14 +267,13 @@ function LedgerPanel({financeTx,agentExp,ALL_CATS,ALL_OBJS,projects,canEdit,isAd
   const [fProj,   setFProj]   =useState("all");
   const [search,  setSearch]  =useState("");
 
-  const txToFilter = visibleTx || financeTx;
-  const filtered = txToFilter.filter((t:any)=>{
-    if(fType!=="all"&&t.type!==fType)return false;
-    if(fCat!=="all"&&t.category!==fCat)return false;
-    if(fProj!=="all"&&String(t.projectId)!==fProj)return false;
-    if(dateFrom&&t.date<dateFrom)return false;
-    if(dateTo&&t.date>dateTo)return false;
-    if(search&&!t.description?.toLowerCase().includes(search.toLowerCase()))return false;
+  const filtered = financeTx.filter((t:any)=>{
+    if(fType!=="all"&&t.type!==fType) return false;
+    if(fCat!=="all"&&t.category!==fCat) return false;
+    if(fProj!=="all"&&String(t.projectId)!==fProj) return false;
+    if(dateFrom&&t.date<dateFrom) return false;
+    if(dateTo&&t.date>dateTo) return false;
+    if(search&&!t.description?.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
@@ -372,16 +298,8 @@ td{padding:3px 6px;border:1px solid #ddd;font-size:8pt}
 ${filtered.map((t:any)=>{
   const proj=projects.find((p:any)=>p.id===t.projectId);
   const cat=ALL_CATS[t.category];
-  return `<tr>
-    <td>${t.date}</td>
-    <td class="${t.type==='income'?'inc':'exp'}">${t.type==='income'?'Даромад':'Харҷ'}</td>
-    <td>${cat?.label??t.category}</td>
-    <td>${t.description??''}</td>
-    <td>${proj?.name??''}</td>
-    <td class="${t.type==='income'?'inc':'exp'}">${t.type==='income'?'+':'-'}${t.amountTJS.toLocaleString()}</td>
-    <td>${t.createdBy??''}</td>
-  </tr>`;
-}).join('')}
+  return`<tr><td>${t.date}</td><td class="${t.type==="income"?"inc":"exp"}">${t.type==="income"?"Даромад":"Харҷ"}</td><td>${cat?.label??t.category}</td><td>${t.description??""}</td><td>${proj?.name??""}</td><td class="${t.type==="income"?"inc":"exp"}">${t.type==="income"?"+":"-"}${t.amountTJS.toLocaleString()}</td><td>${t.createdBy??""}</td></tr>`;
+}).join("")}
 <tr><td colspan="5" style="font-weight:700;text-align:right">Даромад:</td><td class="inc">${totalIn.toLocaleString()}</td><td></td></tr>
 <tr><td colspan="5" style="font-weight:700;text-align:right">Харҷ:</td><td class="exp">${totalOut.toLocaleString()}</td><td></td></tr>
 </table></body></html>`);
@@ -391,7 +309,6 @@ ${filtered.map((t:any)=>{
 
   return(
     <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-      {/* Filter bar */}
       <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap gap-2 items-center">
         <input placeholder="🔍 Ҷустуҷӯ..." className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] w-36" value={search} onChange={e=>setSearch(e.target.value)}/>
         <select className="px-2 py-1.5 border border-gray-200 rounded-lg text-[11px]" value={fType} onChange={e=>setFType(e.target.value)}>
@@ -413,11 +330,9 @@ ${filtered.map((t:any)=>{
           <span className="text-[11px] text-green-600 font-semibold">+{totalIn.toLocaleString()}</span>
           <span className="text-[11px] text-red-500 font-semibold">-{totalOut.toLocaleString()}</span>
           <button onClick={printLedger} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">🖨</button>
-          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??'',p?.name??'',t.type==="income"?t.amountTJS:-t.amountTJS,t.createdBy??''];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
+          <button onClick={()=>exportToExcel({sheetName:"Молия",headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ","Кӣ"],rows:filtered.map((t:any)=>{const p=projects.find((x:any)=>x.id===t.projectId);const cat=ALL_CATS[t.category];return[t.date,t.type==="income"?"Даромад":"Харҷ",cat?.label??t.category,t.description??"",p?.name??"",t.type==="income"?t.amountTJS:-t.amountTJS,t.createdBy??""];})},"moliya.xlsx")} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[11px] hover:bg-gray-50">📊</button>
         </div>
       </div>
-
-      {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-[12px]">
           <thead><tr className="border-b border-gray-100 bg-gray-50">
@@ -433,25 +348,13 @@ ${filtered.map((t:any)=>{
               return(
                 <tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50">
                   <td className="py-2 px-3 text-gray-500 whitespace-nowrap">{fmtDate(t.date)}</td>
-                  <td className="py-2 px-3">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${t.type==="income"?"bg-green-50 text-green-700":"bg-red-50 text-red-600"}`}>
-                      {t.type==="income"?"Даромад":"Харҷ"}
-                    </span>
-                  </td>
-                  <td className="py-2 px-3">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full" style={{background:(cat?.color??"#ccc")+"22",color:cat?.color??"#666"}}>
-                      {cat?.label??t.category}
-                    </span>
-                  </td>
+                  <td className="py-2 px-3"><span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${t.type==="income"?"bg-green-50 text-green-700":"bg-red-50 text-red-600"}`}>{t.type==="income"?"Даромад":"Харҷ"}</span></td>
+                  <td className="py-2 px-3"><span className="text-[10px] px-2 py-0.5 rounded-full" style={{background:(cat?.color??"#ccc")+"22",color:cat?.color??"#666"}}>{cat?.label??t.category}</span></td>
                   <td className="py-2 px-3 max-w-[180px] truncate">{t.description}</td>
                   <td className="py-2 px-3 text-gray-500 text-[11px]">{proj?.name??""}</td>
-                  <td className={`py-2 px-3 font-semibold whitespace-nowrap ${t.type==="income"?"text-green-600":"text-red-600"}`}>
-                    {t.type==="income"?"+":"-"}{t.amountTJS.toLocaleString()}
-                  </td>
+                  <td className={`py-2 px-3 font-semibold whitespace-nowrap ${t.type==="income"?"text-green-600":"text-red-600"}`}>{t.type==="income"?"+":"-"}{t.amountTJS.toLocaleString()}</td>
                   <td className="py-2 px-3 text-gray-400 text-[11px] whitespace-nowrap">{t.createdBy}</td>
-                  <td className="py-2 px-3">
-                    {isAdmin&&<button onClick={()=>{if(window.confirm("Ҳазф?"))deleteTx(t.id);}} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}
-                  </td>
+                  <td className="py-2 px-3">{isAdmin&&<button onClick={()=>{if(window.confirm("Ҳазф?"))deleteTx(t.id);}} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}</td>
                 </tr>
               );
             })}
@@ -463,27 +366,23 @@ ${filtered.map((t:any)=>{
 }
 
 // ── OVERVIEW PANEL ────────────────────────────────────────────
-function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBalance}:any) {
+function OverviewPanel({financeTx,agentExp,ALL_CATS,projects,initialBalance}:any) {
   const months = Array.from({length:6},(_,i)=>{
     const d=new Date(); d.setMonth(d.getMonth()-(5-i));
     const key=d.toISOString().slice(0,7);
     const label=d.toLocaleDateString("ru",{month:"short"});
     const inc=financeTx.filter((t:any)=>t.type==="income"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
     const exp=financeTx.filter((t:any)=>t.type==="expense"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
-    const agt=agentExp.filter((e:any)=>e.date?.startsWith(key)).reduce((s:number,e:any)=>s+e.amount,0);
-    return {label,inc,exp:exp+agt,net:inc-exp-agt};
+    return {label,inc,exp,net:inc-exp};
   });
-
   const byCat = Object.entries(
     financeTx.filter((t:any)=>t.type==="expense")
       .reduce((a:any,t:any)=>({...a,[t.category]:(a[t.category]||0)+t.amountTJS}),{})
   ).sort((a:any,b:any)=>(b[1] as number)-(a[1] as number)) as [string,number][];
-
-  const totalExp = financeTx.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0) + agentExp.reduce((s:number,e:any)=>s+e.amount,0);
+  const totalExp = financeTx.filter((t:any)=>t.type==="expense").reduce((s:number,t:any)=>s+t.amountTJS,0);
 
   return(
     <div className="flex flex-col gap-4">
-      {/* By project */}
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100 text-[13px] font-semibold">P&L аз рӯи объект</div>
         <table className="w-full text-[12px]">
@@ -504,43 +403,26 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
           </tbody>
         </table>
       </div>
-
-      {/* By month */}
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-100 text-[13px] font-semibold">Cash Flow — 6 моҳ</div>
         <table className="w-full text-[12px]">
           <thead><tr className="border-b border-gray-100">{["Моҳ","Даромад","Харҷ","Соф"].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
-          <tbody>
-            {months.map(m=>(
-              <tr key={m.label} className="border-b border-gray-50 hover:bg-gray-50">
-                <td className="py-2.5 px-4 font-medium">{m.label}</td>
-                <td className="py-2.5 px-4 text-green-600">{m.inc>0?fmtM(m.inc):"—"}</td>
-                <td className="py-2.5 px-4 text-red-500">{m.exp>0?fmtM(m.exp):"—"}</td>
-                <td className={`py-2.5 px-4 font-bold ${m.net>=0?"text-blue-600":"text-red-600"}`}>{fmtM(m.net)}</td>
-              </tr>
-            ))}
-          </tbody>
+          <tbody>{months.map(m=>(<tr key={m.label} className="border-b border-gray-50 hover:bg-gray-50"><td className="py-2.5 px-4 font-medium">{m.label}</td><td className="py-2.5 px-4 text-green-600">{m.inc>0?fmtM(m.inc):"—"}</td><td className="py-2.5 px-4 text-red-500">{m.exp>0?fmtM(m.exp):"—"}</td><td className={`py-2.5 px-4 font-bold ${m.net>=0?"text-blue-600":"text-red-600"}`}>{fmtM(m.net)}</td></tr>))}</tbody>
         </table>
       </div>
-
-      {/* By category */}
       <div className="bg-white border border-gray-100 rounded-2xl p-5">
         <div className="text-[13px] font-semibold mb-4">Харҷ аз рӯи категория</div>
         <div className="space-y-2">
           {byCat.map(([cat,val]:any)=>{
             const pct=totalExp>0?Math.round(val/totalExp*100):0;
             const info=ALL_CATS[cat];
-            return(
-              <div key={cat} className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{background:info?.color??"#ccc"}}/>
-                <span className="text-[12px] w-32 flex-shrink-0">{info?.label??cat}</span>
-                <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full" style={{width:`${pct}%`,background:info?.color??"#ccc"}}/>
-                </div>
-                <span className="text-[11px] text-gray-400 w-8">{pct}%</span>
-                <span className="text-[11px] font-medium w-24 text-right">{fmtM(val)}</span>
-              </div>
-            );
+            return(<div key={cat} className="flex items-center gap-3">
+              <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{background:info?.color??"#ccc"}}/>
+              <span className="text-[12px] w-32 flex-shrink-0">{info?.label??cat}</span>
+              <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className="h-full rounded-full" style={{width:`${pct}%`,background:info?.color??"#ccc"}}/></div>
+              <span className="text-[11px] text-gray-400 w-8">{pct}%</span>
+              <span className="text-[11px] font-medium w-24 text-right">{fmtM(val)}</span>
+            </div>);
           })}
         </div>
       </div>
@@ -549,48 +431,44 @@ function OverviewPanel({financeTx,agentExp,agentAdv,ALL_CATS,projects,initialBal
 }
 
 // ── AGENTS PANEL ──────────────────────────────────────────────
-<<<<<<< HEAD
-function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
-=======
-<<<<<<< HEAD
-function AgentsPanel({agentExp,agentAdv,financeTx,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
-=======
-function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,addEmployee,stock,addStockIn,suppliers,addTx}:any) {
->>>>>>> 8bfb5a9053bdefa2715d5c75cf31b0eba8c43a61
->>>>>>> 936b77034949569b53ed9b972fa876c7ca3e4bae
+function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,currentUser,onAddExp,onAddAdv,onDelExp,onDelAgent,addEmployee,stock,addStockIn,suppliers,addTx,usdRate}:any) {
   const [view,setView]=useState("overview");
   const [showAddExp,setShowAddExp]=useState(false);
   const [showAddAdv,setShowAddAdv]=useState(false);
   const [showAddAgent,setShowAddAgent]=useState(false);
   const [fAgent,setFAgent]=useState("all");
-  const [df,setDf]=useState(""); const [dt,setDt]=useState("");
+  const [df,setDf]=useState("");
+  const [dt,setDt]=useState("");
 
   const agents=(employees as any[]).filter((e:any)=>e.isActive!==false);
   const myId=currentUser?.id;
   const isAgent=!isAdmin&&!canEdit;
-  const TEN_DAYS=Date.now()-10*86400000;
-  const visibleExp=isAgent
-    ?(agentExp as AgentExpense[]).filter(e=>e.agentId===myId&&new Date(e.date).getTime()>=TEN_DAYS)
-    :(agentExp as AgentExpense[]);
-  const filtered=(visibleExp as AgentExpense[]).filter(e=>{
-    if(fAgent!=="all"&&e.agentId!==fAgent)return false;
-    if(df&&e.date<df)return false;
-    if(dt&&e.date>dt)return false;
+
+  // Расходы агента фильтруем по agentId или createdBy
+  const visibleExp = isAgent
+    ? (agentExp as any[]).filter(e=>e.agentId===myId||e.createdBy===currentUser?.name)
+    : (agentExp as any[]);
+
+  const filtered=(visibleExp as any[]).filter(e=>{
+    if(fAgent!=="all"&&e.agentId!==fAgent) return false;
+    if(df&&e.date<df) return false;
+    if(dt&&e.date>dt) return false;
     return true;
   });
 
-  const totalAdv=(agentAdv as AgentAdvance[]).reduce((s,a)=>s+a.amount,0);
-  const totalExp=(agentExp as AgentExpense[]).reduce((s,e)=>s+e.amount,0);
+  const totalAdv=(agentAdv as any[]).reduce((s:number,a:any)=>s+a.amount,0);
+  const totalExp=(agentExp as any[]).reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0);
+
   const agentStats=agents.map((a:any)=>{
-    // Match by employee.id OR by linkedEmployeeId (if advance was stored by userId)
     const {users:authUsers}=useAuthStore.getState();
     const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
-    const adv=(agentAdv as AgentAdvance[]).filter(x=>
+    const adv=(agentAdv as any[]).filter((x:any)=>
       x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
-    ).reduce((s,x)=>s+x.amount,0);
-    const exp=(agentExp as AgentExpense[]).filter(x=>
-      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
-    ).reduce((s,x)=>s+x.amount,0);
+    ).reduce((s:number,x:any)=>s+x.amount,0);
+    const exp=(agentExp as any[]).filter((x:any)=>
+      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)||
+      (!x.agentId&&x.createdBy===a.name)
+    ).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
     return{agent:a,adv,exp,balance:adv-exp};
   });
 
@@ -598,13 +476,13 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
     const iframe=document.createElement("iframe");
     iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
     document.body.appendChild(iframe);
-    const doc=iframe.contentWindow?.document;if(!doc)return;
+    const doc=iframe.contentWindow?.document; if(!doc)return;
     doc.open();
     doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;font-size:9pt}table{width:100%;border-collapse:collapse}th{background:#f5f5f5;padding:4px 8px;border:1px solid #ccc}td{padding:4px 8px;border:1px solid #ddd}.tot{font-weight:700}</style></head><body>
-<h3 style="margin:0 0 4px">ҶДММ «БУРҶИ БОХТАР» — Харҷи таъминотчиён</h3>
+<h3>ҶДММ «БУРҶИ БОХТАР» — Харҷи таъминотчиён</h3>
 <table><tr><th>Сана</th><th>Таъминотчӣ</th><th>Тавсиф</th><th>Объект</th><th>Маблағ</th></tr>
-${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(projects as any[]).find(x=>x.id===e.projectId);return`<tr><td>${e.date}</td><td>${a?.name??"-"}</td><td>${e.description}</td><td>${p?.name??"-"}</td><td class="tot">${e.amount.toLocaleString()} TJS</td></tr>`;}).join("")}
-<tr><td colspan="4" class="tot" style="text-align:right">ҶАМЪ:</td><td class="tot">${filtered.reduce((s,e)=>s+e.amount,0).toLocaleString()} TJS</td></tr>
+${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(projects as any[]).find((x:any)=>x.id===e.projectId);return`<tr><td>${e.date}</td><td>${a?.name??e.createdBy??"-"}</td><td>${e.description}</td><td>${p?.name??"-"}</td><td class="tot">${(e.amountTJS||e.amount||0).toLocaleString()} TJS</td></tr>`;}).join("")}
+<tr><td colspan="4" class="tot" style="text-align:right">ҶАМЪ:</td><td class="tot">${filtered.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString()} TJS</td></tr>
 </table></body></html>`);
     doc.close();
     setTimeout(()=>{iframe.contentWindow?.print();setTimeout(()=>document.body.removeChild(iframe),2000);},400);
@@ -624,7 +502,11 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
 
       {!isAgent&&(
         <div className="grid grid-cols-3 gap-2 mb-4">
-          {[{l:"Аванс",v:totalAdv,c:"text-blue-600"},{l:"Харҷ",v:totalExp,c:"text-red-600"},{l:"Боқимонда",v:totalAdv-totalExp,c:(totalAdv-totalExp)>=0?"text-green-600":"text-red-600"}].map(k=>(
+          {[
+            {l:"Аванс",    v:totalAdv,         c:"text-blue-600"},
+            {l:"Харҷ",     v:totalExp,          c:"text-red-600"},
+            {l:"Боқимонда",v:totalAdv-totalExp, c:(totalAdv-totalExp)>=0?"text-green-600":"text-red-600"},
+          ].map(k=>(
             <div key={k.l} className="bg-white border border-gray-100 rounded-xl p-3 text-center">
               <div className="text-[10px] text-gray-400">{k.l}</div>
               <div className={`text-[14px] font-bold ${k.c}`}>{k.v.toLocaleString()} TJS</div>
@@ -633,26 +515,43 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
         </div>
       )}
 
-      {!isAgent&&<div className="flex gap-1 mb-4">{[["overview","Баланс"],["expenses","Харҷҳо"],["advances","Авансҳо"]].map(([k,l])=>(<button key={k} onClick={()=>setView(k)} className={`px-3 py-2 rounded-lg text-[11px] ${view===k?"bg-[#1a1a1a] text-white":"bg-white border border-gray-200"}`}>{l}</button>))}</div>}
+      {!isAgent&&(
+        <div className="flex gap-1 mb-4">
+          {[["overview","Баланс"],["expenses","Харҷҳо"],["advances","Авансҳо"]].map(([k,l])=>(
+            <button key={k} onClick={()=>setView(k)} className={`px-3 py-2 rounded-lg text-[11px] ${view===k?"bg-[#1a1a1a] text-white":"bg-white border border-gray-200"}`}>{l}</button>
+          ))}
+        </div>
+      )}
 
-      {(!isAgent&&view==="overview")&&(
+      {!isAgent&&view==="overview"&&(
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {agents.length===0&&<div className="col-span-3 text-center py-10 text-gray-400 text-[12px]">Таъминотчиён нест. «+ Таъминотчӣ» клик кунед.</div>}
           {agentStats.map(({agent,adv,exp,balance}:any)=>{
             const pct=adv>0?Math.min(100,Math.round(exp/adv*100)):0;
-            return(<div key={agent.id} className={`bg-white border rounded-2xl p-4 ${balance<adv*0.2&&adv>0?"border-amber-200":"border-gray-100"}`}>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1a1a1a] flex items-center justify-center text-white text-[12px] font-bold">{agent.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)}</div>
-                <div><div className="text-[13px] font-semibold">{agent.name}</div><div className="text-[11px] text-gray-400">{agent.position||agent.department}</div></div>
+            return(
+              <div key={agent.id} className={`bg-white border rounded-2xl p-4 ${balance<adv*0.2&&adv>0?"border-amber-200":"border-gray-100"}`}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#1a1a1a] flex items-center justify-center text-white text-[12px] font-bold">
+                    {agent.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
+                  </div>
+                  <div>
+                    <div className="text-[13px] font-semibold">{agent.name}</div>
+                    <div className="text-[11px] text-gray-400">{agent.position||agent.department}</div>
+                  </div>
+                </div>
+                <div className="space-y-1 text-[12px] mb-3">
+                  <div className="flex justify-between"><span className="text-gray-400">Аванс:</span><span className="text-blue-600 font-medium">{adv.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span className="text-gray-400">Харҷ:</span><span className="text-red-500">−{exp.toLocaleString()}</span></div>
+                  <div className="flex justify-between pt-1 border-t border-gray-50"><span className="font-medium">Боқимонда:</span><span className={`font-bold ${balance>=0?"text-green-600":"text-red-600"}`}>{balance.toLocaleString()} TJS</span></div>
+                </div>
+                {adv>0&&<div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-2"><div className={`h-full rounded-full ${pct>90?"bg-red-500":pct>70?"bg-amber-400":"bg-green-500"}`} style={{width:`${pct}%`}}/></div>}
+                {isAdmin&&(
+                  <button onClick={()=>onDelAgent(agent.id,agent.name)} className="mt-1 w-full py-1.5 border border-red-100 text-red-400 rounded-xl text-[11px] hover:bg-red-50 hover:text-red-600 transition-colors">
+                    🗑 Ҳазф кардан
+                  </button>
+                )}
               </div>
-              <div className="space-y-1 text-[12px] mb-3">
-                <div className="flex justify-between"><span className="text-gray-400">Аванс:</span><span className="text-blue-600 font-medium">{adv.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span className="text-gray-400">Харҷ:</span><span className="text-red-500">−{exp.toLocaleString()}</span></div>
-                <div className="flex justify-between pt-1 border-t border-gray-50"><span className="font-medium">Боқимонда:</span><span className={`font-bold ${balance>=0?"text-green-600":"text-red-600"}`}>{balance.toLocaleString()} TJS</span></div>
-              </div>
-              {adv>0&&<div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className={`h-full rounded-full ${pct>90?"bg-red-500":pct>70?"bg-amber-400":"bg-green-500"}`} style={{width:`${pct}%`}}/></div>}
-              {isAdmin&&<button onClick={()=>onDelAgent(agent.id,agent.name)} className="mt-2 w-full py-1.5 border border-red-100 text-red-400 rounded-xl text-[11px] hover:bg-red-50 hover:text-red-600 transition-colors">🗑 Ҳазф кардан</button>}
-            </div>);
+            );
           })}
         </div>
       )}
@@ -672,43 +571,52 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
           <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-gray-100 flex justify-between">
               <span className="text-[12px] font-semibold">{filtered.length} амалиёт</span>
-              <span className="text-[12px] font-bold text-red-600">−{filtered.reduce((s,e)=>s+e.amount,0).toLocaleString()} TJS</span>
+              <span className="text-[12px] font-bold text-red-600">−{filtered.reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0).toLocaleString()} TJS</span>
             </div>
             <div className="divide-y divide-gray-50">
               {filtered.length===0&&<div className="text-center py-10 text-gray-400 text-[12px]">Амалиётҳо нест</div>}
-              {filtered.map(e=>{
+              {filtered.map((e:any)=>{
                 const a=agents.find((x:any)=>x.id===e.agentId);
-                const p=(projects as any[]).find(x=>x.id===e.projectId);
-                return(<div key={e.id} className="px-4 py-3 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-pink-50 flex items-center justify-center text-pink-600 text-[10px] font-bold flex-shrink-0 mt-0.5">
-                    {a?.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??"-"}
+                const p=(projects as any[]).find((x:any)=>x.id===e.projectId);
+                return(
+                  <div key={e.id} className="px-4 py-3 flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-pink-50 flex items-center justify-center text-pink-600 text-[10px] font-bold flex-shrink-0 mt-0.5">
+                      {(a?.name||e.createdBy||"?").split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] font-medium">{e.description}</div>
+                      <div className="text-[10px] text-gray-400">{e.date} · {a?.name||e.createdBy}{p?` · ${p.name}`:""}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] font-bold text-red-600 whitespace-nowrap">−{(e.amountTJS||e.amount||0).toLocaleString()}</span>
+                      {isAdmin&&<button onClick={()=>onDelExp(e.id)} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[12px] font-medium">{e.description}</div>
-                    <div className="text-[10px] text-gray-400">{e.date} · {a?.name}{p?` · ${p.name}`:""}</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-bold text-red-600 whitespace-nowrap">−{e.amount.toLocaleString()}</span>
-                    {isAdmin&&<button onClick={()=>onDelExp(e.id)} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button>}
-                  </div>
-                </div>);
+                );
               })}
             </div>
           </div>
         </div>
       )}
 
-      {(!isAgent&&view==="advances")&&(
+      {!isAgent&&view==="advances"&&(
         <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
           <div className="divide-y divide-gray-50">
             {agentAdv.length===0&&<div className="text-center py-10 text-gray-400 text-[12px]">Авансҳо нест</div>}
-            {(agentAdv as AgentAdvance[]).map(a=>{
+            {(agentAdv as any[]).map((a:any)=>{
               const agent=agents.find((e:any)=>e.id===a.agentId);
-              return(<div key={a.id} className="px-4 py-3 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-[10px] font-bold">{agent?.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)??"-"}</div>
-                <div className="flex-1"><div className="text-[12px] font-medium">{agent?.name??"-"}</div><div className="text-[10px] text-gray-400">{a.date} · {a.givenBy}</div></div>
-                <span className="text-[13px] font-bold text-blue-600">+{a.amount.toLocaleString()}</span>
-              </div>);
+              return(
+                <div key={a.id} className="px-4 py-3 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 text-[10px] font-bold">
+                    {(agent?.name||"-").split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
+                  </div>
+                  <div className="flex-1">
+                    <div className="text-[12px] font-medium">{agent?.name??"-"}</div>
+                    <div className="text-[10px] text-gray-400">{a.date} · {a.givenBy}</div>
+                  </div>
+                  <span className="text-[13px] font-bold text-blue-600">+{a.amount.toLocaleString()}</span>
+                </div>
+              );
             })}
           </div>
         </div>
@@ -721,6 +629,7 @@ ${filtered.map(e=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(proje
   );
 }
 
+// ── ADD EXP MODAL ─────────────────────────────────────────────
 function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
   const [form,setForm]=useState({agentId:currentUser?.id??"",description:"",amount:"",projectId:"",date:today(),receiptNote:"",qty:"",unit:"",unitPrice:""});
   const [err,setErr]=useState("");
@@ -761,20 +670,22 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
           <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Рақами чек</label><input className={inp} value={form.receiptNote} onChange={e=>setForm(f=>({...f,receiptNote:e.target.value}))} placeholder="Чек №..."/></div>
         </div>
-        <div className="px-5 pb-8 flex gap-2"><button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button><button onClick={save} className="flex-1 py-3 bg-[#1a1a1a] text-white rounded-xl text-[13px] font-semibold">Сабт кардан</button></div>
+        <div className="px-5 pb-8 flex gap-2">
+          <button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button>
+          <button onClick={save} className="flex-1 py-3 bg-[#1a1a1a] text-white rounded-xl text-[13px] font-semibold">Сабт кардан</button>
+        </div>
       </div>
     </div>
   );
 }
 
+// ── ADD ADV MODAL ─────────────────────────────────────────────
 function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
   const {users}=useAuthStore();
-  // Show agent-role users who have linkedEmployeeId
   const agentUsers=users.filter((u:any)=>u.role==="agent"&&u.isActive!==false);
   const [form,setForm]=useState({agentId:"",amount:"",currency:"TJS",date:today(),note:""});
   const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[13px]";
-  // Merge: show agent users, fallback to employees
-  const options = agentUsers.length>0 ? agentUsers : agents;
+  const options=agentUsers.length>0?agentUsers:agents;
   return(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-5">
@@ -789,10 +700,10 @@ function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
             <div className="grid grid-cols-2 gap-2">
               {(["TJS","USD"] as const).map(cur=>(
                 <button key={cur} type="button" onClick={()=>setForm(f=>({...f,currency:cur}))}
-                  className={`py-2 rounded-xl text-[13px] font-medium border transition-all ${(form as any).currency===cur?"bg-[#1a1a1a] text-white border-[#1a1a1a]":"border-gray-200 text-gray-500"}`}>{cur}</button>
+                  className={`py-2 rounded-xl text-[13px] font-medium border transition-all ${form.currency===cur?"bg-[#1a1a1a] text-white border-[#1a1a1a]":"border-gray-200 text-gray-500"}`}>{cur}</button>
               ))}
             </div></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ ({(form as any).currency||"TJS"})*</label>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ ({form.currency})*</label>
             <input type="number" inputMode="numeric" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))} placeholder="0"/></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label>
             <input type="date" className={inp} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
@@ -803,7 +714,7 @@ function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
           <button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button>
           <button onClick={()=>{
             if(!form.agentId||!form.amount)return;
-            onAdd({agentId:form.agentId,amount:+form.amount,currency:(form as any).currency||"TJS",date:form.date,note:form.note,givenBy:currentUser?.name??""});
+            onAdd({agentId:form.agentId,amount:+form.amount,currency:form.currency,date:form.date,note:form.note,givenBy:currentUser?.name??""});
             onClose();
           }} className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-[13px] font-semibold">Додан</button>
         </div>
@@ -811,6 +722,8 @@ function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
     </div>
   );
 }
+
+// ── ADD AGENT MODAL ───────────────────────────────────────────
 function AddAgentModal({addEmployee,onClose}:any) {
   const [name,setName]=useState("");
   const [pos,setPos]=useState("Таъминотчӣ");
@@ -824,15 +737,11 @@ function AddAgentModal({addEmployee,onClose}:any) {
 
   const save=async()=>{
     if(!name||!email||!password){alert("Ном, email ва паролро ворид кунед");return;}
-    // Create employee record
     const empId="emp"+Date.now();
-    addEmployee({id:empId,name,position:pos||"Таъминотчӣ",department:"production",
-      salaryType:"fixed",salaryAmount:0,phone,hireDate:today(),isActive:true});
-    // Create user account linked to employee
+    addEmployee({id:empId,name,position:pos||"Таъминотчӣ",department:"production",salaryType:"fixed",salaryAmount:0,phone,hireDate:today(),isActive:true});
     await addUser({name,initials:name.split(" ").map((n:string)=>n[0]).join("").slice(0,2).toUpperCase(),
       role:"agent",email,password,phone,isActive:true,
-      access:{crm:"none",production:"none",warehouse:"none",finance:"none",
-        tasks:"none",sms:"none",log:"none",users:"none",settings:"none"},
+      access:{crm:"none",production:"none",warehouse:"none",finance:"none",tasks:"none",sms:"none",log:"none",users:"none",settings:"none"},
       linkedEmployeeId:empId,
     });
     setCreatedInfo({email,password,name});
@@ -844,10 +753,7 @@ function AddAgentModal({addEmployee,onClose}:any) {
       <div className="bg-white rounded-2xl w-full max-w-sm shadow-xl p-5">
         {done?(
           <div>
-            <div className="text-center mb-4">
-              <div className="text-3xl mb-2">✅</div>
-              <div className="text-[14px] font-semibold">{createdInfo.name} илова шуд</div>
-            </div>
+            <div className="text-center mb-4"><div className="text-3xl mb-2">✅</div><div className="text-[14px] font-semibold">{createdInfo.name} илова шуд</div></div>
             <div className="bg-gray-50 rounded-xl p-4 text-[12px] space-y-2 mb-4">
               <div className="flex justify-between"><span className="text-gray-400">Email:</span><span className="font-mono font-medium">{createdInfo.email}</span></div>
               <div className="flex justify-between"><span className="text-gray-400">Парол:</span><span className="font-mono font-medium">{createdInfo.password}</span></div>
@@ -857,24 +763,16 @@ function AddAgentModal({addEmployee,onClose}:any) {
           </div>
         ):(
           <>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-[14px] font-semibold">+ Таъминотчии нав</span>
-              <button onClick={onClose} className="text-gray-400 text-xl">✕</button>
-            </div>
+            <div className="flex items-center justify-between mb-4"><span className="text-[14px] font-semibold">+ Таъминотчии нав</span><button onClick={onClose} className="text-gray-400 text-xl">✕</button></div>
             <div className="space-y-3">
-              <div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label>
-                <input className={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="Рустамов Алиҷон"/></div>
-              <div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label>
-                <input className={inp} value={pos} onChange={e=>setPos(e.target.value)} placeholder="Таъминотчӣ"/></div>
-              <div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label>
-                <input className={inp} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+992 9XX XX-XX-XX"/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label><input className={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="Рустамов Алиҷон"/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label><input className={inp} value={pos} onChange={e=>setPos(e.target.value)} placeholder="Таъминотчӣ"/></div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label><input className={inp} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+992 9XX XX-XX-XX"/></div>
               <div className="border-t border-gray-100 pt-3">
                 <div className="text-[11px] font-medium text-gray-500 mb-2">🔐 Аккаунт барои вуруд</div>
                 <div className="space-y-2">
-                  <div><label className="text-[11px] text-gray-400 block mb-1">Email*</label>
-                    <input className={inp} value={email} onChange={e=>setEmail(e.target.value)} placeholder="rustamov@burji.tj" type="email"/></div>
-                  <div><label className="text-[11px] text-gray-400 block mb-1">Парол*</label>
-                    <input className={inp} value={password} onChange={e=>setPassword(e.target.value)} placeholder="min 6 белгӣ"/></div>
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Email*</label><input className={inp} value={email} onChange={e=>setEmail(e.target.value)} placeholder="rustamov@burji.tj" type="email"/></div>
+                  <div><label className="text-[11px] text-gray-400 block mb-1">Парол*</label><input className={inp} value={password} onChange={e=>setPassword(e.target.value)} placeholder="min 6 белгӣ"/></div>
                 </div>
               </div>
             </div>
@@ -889,7 +787,7 @@ function AddAgentModal({addEmployee,onClose}:any) {
   );
 }
 
-// ── SALARY PANEL (simplified) ─────────────────────────────────
+// ── SALARY PANEL ──────────────────────────────────────────────
 function SalaryPanel({employees,salaryPayments,canEdit,isAdmin,addEmployee,updateEmployee,deleteEmployee,generateMonthlySalaries,paySalary,updateSalaryPayment,currentUser}:any) {
   const [view,setView]=useState("list");
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
@@ -962,10 +860,7 @@ function TaxesPanel({taxRecords,canEdit,addTaxRecord,payTax}:any) {
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
   const TLBL:Record<string,string>={income_tax:"Андози даромад",vat:"ААИ",salary_tax:"Андози маош",property_tax:"Андози амвол",other:"Дигар"};
   return(<div>
-    <div className="flex items-center justify-between mb-4">
-      <div className="text-[14px] font-semibold">Андозҳо</div>
-      {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Андоз</button>}
-    </div>
+    <div className="flex items-center justify-between mb-4"><div className="text-[14px] font-semibold">Андозҳо</div>{canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Андоз</button>}</div>
     <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
       <table className="w-full text-[12px]"><thead><tr className="border-b border-gray-100">{["Намуд","Давра","Маблағ","Мӯҳлат","Ҳолат",""].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
       <tbody>{taxRecords.length===0&&<tr><td colSpan={6} className="text-center py-8 text-gray-400">Андозҳо нест</td></tr>}{taxRecords.map((t:any)=>{const ov=!t.isPaid&&new Date(t.dueDate)<new Date();return(<tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50"><td className="py-2.5 px-4 font-medium">{t.name||TLBL[t.type]||t.type}</td><td className="py-2.5 px-4 text-gray-500">{t.period}</td><td className="py-2.5 px-4 font-semibold">{t.amount.toLocaleString()} TJS</td><td className={`py-2.5 px-4 ${ov?"text-red-600 font-medium":""}`}>{t.dueDate}</td><td className="py-2.5 px-4"><span className={`text-[10px] px-2 py-0.5 rounded-full ${t.isPaid?"bg-green-50 text-green-700":ov?"bg-red-50 text-red-700":"bg-amber-50 text-amber-700"}`}>{t.isPaid?"✓":ov?"Таъхир":"Кутиш"}</span></td><td className="py-2.5 px-4">{!t.isPaid&&canEdit&&<button onClick={()=>payTax(t.id)} className="text-[11px] px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-lg">Пардохт</button>}</td></tr>);})}</tbody></table>
@@ -976,24 +871,22 @@ function TaxesPanel({taxRecords,canEdit,addTaxRecord,payTax}:any) {
 
 // ── SETTINGS PANEL ────────────────────────────────────────────
 function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddCat,onRemoveCat,onAddObj,onRemoveObj,initialBalance,setInitialBalance}:any) {
-  const [newCatLabel,setNewCatLabel]=useState("");const [newCatType,setNewCatType]=useState<"income"|"expense"|"both">("expense");const [newCatColor,setNewCatColor]=useState("#6366f1");
+  const [newCatLabel,setNewCatLabel]=useState("");
+  const [newCatType,setNewCatType]=useState<"income"|"expense"|"both">("expense");
+  const [newCatColor,setNewCatColor]=useState("#6366f1");
   const [newObj,setNewObj]=useState("");
-  const [cash,setCash]=useState(String(initialBalance?.cash??0));const [card,setCard]=useState(String(initialBalance?.card??0));
+  const [cash,setCash]=useState(String(initialBalance?.cash??0));
+  const [card,setCard]=useState(String(initialBalance?.card??0));
   const [saved,setSaved]=useState(false);
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
   const saveBalance=()=>{setInitialBalance(+cash||0,+card||0);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   return(<div className="flex flex-col gap-4">
-    {/* Balance */}
     <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">💼 Балансаи ибтидоӣ</div><div className="grid grid-cols-2 gap-3 mb-3"><div><label className="text-[11px] text-gray-400 block mb-1">💵 Касса</label><input type="number" className={inp} value={cash} onChange={e=>setCash(e.target.value)}/></div><div><label className="text-[11px] text-gray-400 block mb-1">🏦 Банк</label><input type="number" className={inp} value={card} onChange={e=>setCard(e.target.value)}/></div></div><button onClick={saveBalance} className={`w-full py-2 rounded-xl text-[12px] font-semibold ${saved?"bg-green-600 text-white":"bg-[#1a1a1a] text-white"}`}>{saved?"✓ Сабт шуд!":"Сабт кардан"}</button></div>
-
-    {/* Objects */}
     <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">🏗 Объектҳои иловагӣ</div>
       <div className="flex gap-2 mb-3"><input className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newObj} onChange={e=>setNewObj(e.target.value)} placeholder="Масалан: Иҷора, ТРЗ..."/><button onClick={()=>{if(!newObj.trim())return;onAddObj(newObj.trim());setNewObj("");}} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Илова</button></div>
       <div className="flex flex-wrap gap-2">{customObjs.map((o:string)=>(<div key={o} className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-[11px]"><span>{o}</span><button onClick={()=>onRemoveObj(o)} className="text-gray-400 hover:text-red-400">✕</button></div>))}</div>
       {customObjs.length===0&&<div className="text-[11px] text-gray-400">Иловагӣ объектҳо нест</div>}
     </div>
-
-    {/* Categories */}
     <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">🏷 Категорияҳои иловагӣ</div>
       <div className="grid grid-cols-3 gap-2 mb-3">
         <input className="px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newCatLabel} onChange={e=>setNewCatLabel(e.target.value)} placeholder="Ном..."/>
@@ -1010,8 +903,7 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
 function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,userName}:any) {
   const [form,setForm]=useState({
     type:"expense" as "income"|"expense",
-    category:"purchase",
-    amount:"",description:"",date:today(),
+    category:"purchase",amount:"",description:"",date:today(),
     projectId:"",method:"Ғайринақдӣ",
     stockItemId:"",stockQty:"",stockSuppId:"",stockPrice:"",
     paymentStatus:"paid" as "paid"|"debt"|"advance",
@@ -1020,19 +912,19 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
   const ff=(k:string)=>(v:any)=>setForm((p:any)=>({...p,[k]:v}));
   const cats=Object.entries(ALL_CATS).filter(([,v]:any)=>v.type==="both"||v.type===form.type);
-  const isPurchase = form.category==="purchase";
-  const selectedStock = stock?.find((s:any)=>s.id===form.stockItemId);
-  const unitPrice = +form.stockPrice||selectedStock?.pricePerUnit||0;
-  const autoAmount = isPurchase&&form.stockQty&&unitPrice ? (+form.stockQty*unitPrice).toFixed(0) : form.amount;
+  const isPurchase=form.category==="purchase";
+  const selectedStock=stock?.find((s:any)=>s.id===form.stockItemId);
+  const unitPrice=+form.stockPrice||selectedStock?.pricePerUnit||0;
+  const autoAmount=isPurchase&&form.stockQty&&unitPrice?(+form.stockQty*unitPrice).toFixed(0):form.amount;
 
-  const save = () => {
-    const amt = isPurchase ? +(autoAmount||form.amount) : +form.amount;
+  const save=()=>{
+    const amt=isPurchase?+(autoAmount||form.amount):+form.amount;
     if(!amt){alert("Маблағро ворид кунед");return;}
-    const desc = isPurchase&&selectedStock ? `${selectedStock.name} ${form.stockQty}${selectedStock.unit}` : form.description;
+    const desc=isPurchase&&selectedStock?`${selectedStock.name} ${form.stockQty}${selectedStock.unit}`:form.description;
     if(!desc){alert("Тавсифро ворид кунед");return;}
-    const pid = form.projectId ? +form.projectId : undefined;
-    const tx = {type:form.type,category:form.category as any,amount:amt,currency:"TJS" as any,amountTJS:amt,description:desc,date:form.date,projectId:pid,createdBy:userName,method:form.method};
-    const stockIn = isPurchase&&form.stockItemId&&form.stockQty ? {itemId:form.stockItemId,qty:+form.stockQty,price:unitPrice,suppId:form.stockSuppId,date:form.date,paymentStatus:form.paymentStatus,paidAmount:form.paymentStatus==="advance"?+form.paidAmount||0:undefined} : undefined;
+    const pid=form.projectId?+form.projectId:undefined;
+    const tx={type:form.type,category:form.category as any,amount:amt,currency:"TJS" as any,amountTJS:amt,description:desc,date:form.date,projectId:pid,createdBy:userName,method:form.method};
+    const stockIn=isPurchase&&form.stockItemId&&form.stockQty?{itemId:form.stockItemId,qty:+form.stockQty,price:unitPrice,suppId:form.stockSuppId,date:form.date,paymentStatus:form.paymentStatus,paidAmount:form.paymentStatus==="advance"?+form.paidAmount||0:undefined}:undefined;
     onAdd(tx,stockIn);
   };
 
@@ -1052,12 +944,10 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
               </button>
             ))}
           </div>
-          <div>
-            <label className="text-[11px] text-gray-400 block mb-1">Категория</label>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Категория</label>
             <select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>
               {cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}
-            </select>
-          </div>
+            </select></div>
           {isPurchase&&(
             <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
               <div className="text-[11px] font-semibold text-blue-700">📦 Маводи харидашуда → Анбор</div>
@@ -1066,23 +956,17 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
                 {stock?.map((s:any)=><option key={s.id} value={s.id}>{s.icon} {s.name} · {s.currentQty} {s.unit}</option>)}
               </select>
               <div className="grid grid-cols-2 gap-2">
-                <div><label className="text-[10px] text-gray-500 block mb-1">Миқдор</label>
-                  <input type="number" className={inp} value={form.stockQty} onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/></div>
-                <div><label className="text-[10px] text-gray-500 block mb-1">Нарх/ягон</label>
-                  <input type="number" className={inp} value={form.stockPrice} onChange={e=>ff("stockPrice")(e.target.value)} placeholder={String(selectedStock?.pricePerUnit||0)}/></div>
+                <div><label className="text-[10px] text-gray-500 block mb-1">Миқдор</label><input type="number" className={inp} value={form.stockQty} onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/></div>
+                <div><label className="text-[10px] text-gray-500 block mb-1">Нарх/ягон</label><input type="number" className={inp} value={form.stockPrice} onChange={e=>ff("stockPrice")(e.target.value)} placeholder={String(selectedStock?.pricePerUnit||0)}/></div>
               </div>
               {form.stockQty&&unitPrice>0&&<div className="text-[12px] font-semibold text-blue-800 bg-white rounded-lg px-3 py-2">💰 Ҷамъ: {(+form.stockQty*unitPrice).toLocaleString()} TJS</div>}
-              <div>
-                <label className="text-[10px] text-gray-500 block mb-1">Ҳолати пардохт</label>
+              <div><label className="text-[10px] text-gray-500 block mb-1">Ҳолати пардохт</label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {([["paid","✅ Пардохт"],["debt","🔴 Қарз"],["advance","⬆️ Аванс"]] as const).map(([v,l])=>(
                     <button key={v} type="button" onClick={()=>ff("paymentStatus")(v)}
-                      className={`py-1.5 rounded-lg text-[10px] font-medium border transition-all ${form.paymentStatus===v?"bg-blue-600 text-white border-blue-600":"bg-white border-gray-200 text-gray-500"}`}>
-                      {l}
-                    </button>
+                      className={`py-1.5 rounded-lg text-[10px] font-medium border transition-all ${form.paymentStatus===v?"bg-blue-600 text-white border-blue-600":"bg-white border-gray-200 text-gray-500"}`}>{l}</button>
                   ))}
-                </div>
-              </div>
+                </div></div>
               {form.paymentStatus==="advance"&&<div><label className="text-[10px] text-gray-500 block mb-1">Аванс миқдор</label><input type="number" className={inp} value={form.paidAmount} onChange={e=>ff("paidAmount")(e.target.value)} placeholder="0"/></div>}
               {form.paymentStatus==="debt"&&<div className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2">⚠️ Товар ба анбор меравад, қарз дар Кредиторка зафт мешавад</div>}
               <select className={inp} value={form.stockSuppId} onChange={e=>ff("stockSuppId")(e.target.value)}>
@@ -1110,13 +994,12 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
   );
 }
 
-
-/* ── Cash Flow Panel ─────────────────────────────────────── */
+// ── CASH FLOW PANEL ───────────────────────────────────────────
 function CashFlowPanel({financeTx,projects,initialBalance}:any) {
-  const CASH_FLOW_START = "2026-01-01";
-  const [selMonth, setSelMonth] = useState<string|null>(null);
-  const txFiltered = (financeTx||[]).filter((t:any)=>t.date>=CASH_FLOW_START);
-  const byMonth: Record<string,{income:number;expense:number;txs:any[]}> = {};
+  const CASH_FLOW_START="2026-01-01";
+  const [selMonth,setSelMonth]=useState<string|null>(null);
+  const txFiltered=(financeTx||[]).filter((t:any)=>t.date>=CASH_FLOW_START);
+  const byMonth:Record<string,{income:number;expense:number;txs:any[]}>={};
   txFiltered.forEach((t:any)=>{
     const m=(t.date||"").slice(0,7); if(!m)return;
     if(!byMonth[m])byMonth[m]={income:0,expense:0,txs:[]};
@@ -1153,16 +1036,13 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
         </div>
         <table className="w-full text-[12px]">
           <thead><tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
-            <th className="text-left px-4 py-2.5">Моҳ</th>
-            <th className="text-right px-4 py-2.5">Боз. баланс</th>
-            <th className="text-right px-4 py-2.5 text-green-600">Даромад</th>
-            <th className="text-right px-4 py-2.5 text-red-500">Харҷ</th>
-            <th className="text-right px-4 py-2.5">Соф</th>
-            <th className="text-right px-4 py-2.5">Баст. баланс</th>
+            <th className="text-left px-4 py-2.5">Моҳ</th><th className="text-right px-4 py-2.5">Боз. баланс</th>
+            <th className="text-right px-4 py-2.5 text-green-600">Даромад</th><th className="text-right px-4 py-2.5 text-red-500">Харҷ</th>
+            <th className="text-right px-4 py-2.5">Соф</th><th className="text-right px-4 py-2.5">Баст. баланс</th>
           </tr></thead>
           <tbody>
             {monthRows.length===0&&<tr><td colSpan={6} className="text-center py-10 text-gray-400">Маълумот аз {CASH_FLOW_START} мавҷуд нест</td></tr>}
-            {monthRows.map((r)=>{
+            {monthRows.map(r=>{
               const net=r.income-r.expense;
               const isSel=selMonth===r.month;
               const dailyRows=isSel?Object.entries(r.txs.reduce((a:any,t:any)=>{const d=t.date||"";if(!a[d])a[d]={income:0,expense:0};if(t.type==="income")a[d].income+=t.amountTJS||0;else a[d].expense+=t.amountTJS||0;return a;},{})).sort(([a],[b])=>a.localeCompare(b)):[];
@@ -1202,7 +1082,7 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
   );
 }
 
-/* ── Creditors Panel ─────────────────────────────────────── */
+// ── CREDITORS PANEL ───────────────────────────────────────────
 function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName}:any) {
   const debtMvs=(stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="debt");
   const advMvs=(stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="advance");
@@ -1229,8 +1109,11 @@ function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName
         <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold text-red-600">🔴 Қарзҳо</span></div>
         {debtMvs.map((mv:any)=>{const item=stock?.find((s:any)=>s.id===mv.itemId);const supp=suppliers?.find((s:any)=>s.id===mv.supplierId);return(
           <div key={mv.id} className="px-5 py-3.5 border-b border-gray-50 last:border-0">
-            {paying===mv.id?(<div className="flex gap-2 items-center"><input type="number" className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={payAmt} onChange={e=>setPayAmt(e.target.value)} placeholder={String(mv.totalCost||0)}/><button onClick={()=>payDebt(mv)} className="px-4 py-2 bg-green-600 text-white rounded-xl text-[12px]">✓ Пардохт</button><button onClick={()=>setPaying(null)} className="px-3 py-2 border border-gray-200 rounded-xl text-[12px]">✕</button></div>):(
-            <div className="flex items-center gap-3"><div className="flex-1"><div className="text-[12px] font-medium">{item?.icon} {item?.name}</div><div className="text-[11px] text-gray-400">{mv.qty} {item?.unit} · {mv.date}{supp?` · ${supp.name}`:""}</div></div><div className="text-[13px] font-bold text-red-600">{fmt(mv.totalCost||0)} TJS</div><button onClick={()=>{setPaying(mv.id);setPayAmt(String(mv.totalCost||0));}} className="px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-xl text-[11px]">💳 Пардохт</button></div>)}
+            {paying===mv.id?(
+              <div className="flex gap-2 items-center"><input type="number" className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={payAmt} onChange={e=>setPayAmt(e.target.value)} placeholder={String(mv.totalCost||0)}/><button onClick={()=>payDebt(mv)} className="px-4 py-2 bg-green-600 text-white rounded-xl text-[12px]">✓ Пардохт</button><button onClick={()=>setPaying(null)} className="px-3 py-2 border border-gray-200 rounded-xl text-[12px]">✕</button></div>
+            ):(
+              <div className="flex items-center gap-3"><div className="flex-1"><div className="text-[12px] font-medium">{item?.icon} {item?.name}</div><div className="text-[11px] text-gray-400">{mv.qty} {item?.unit} · {mv.date}{supp?` · ${supp.name}`:""}</div></div><div className="text-[13px] font-bold text-red-600">{fmt(mv.totalCost||0)} TJS</div><button onClick={()=>{setPaying(mv.id);setPayAmt(String(mv.totalCost||0));}} className="px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-xl text-[11px]">💳 Пардохт</button></div>
+            )}
           </div>
         );})}
       </div>}
@@ -1239,7 +1122,7 @@ function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName
   );
 }
 
-/* ── Debtors Panel ───────────────────────────────────────── */
+// ── DEBTORS PANEL ─────────────────────────────────────────────
 function DebtorsPanel({payments,contracts,projects,getApts}:any) {
   const activeProjects=(projects||[]).filter((p:any)=>!p.status||p.status==="active");
   const debtors:any[]=[];
@@ -1250,7 +1133,7 @@ function DebtorsPanel({payments,contracts,projects,getApts}:any) {
       const total=contract?.totalTJS||a.area*(a.pricePerSqm||0);
       const paid=(payments?.[a.id]||[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
       const debt=total-paid;
-      if(debt>100)debtors.push({a,proj,total,paid,debt});
+      if(debt>100) debtors.push({a,proj,total,paid,debt});
     });
   });
   debtors.sort((x,y)=>y.debt-x.debt);
@@ -1265,31 +1148,34 @@ function DebtorsPanel({payments,contracts,projects,getApts}:any) {
       </div>
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold">📋 Харидоронe ки қарздоранд</span></div>
-        {debtors.length===0?<div className="text-center py-12 text-gray-400"><div className="text-3xl mb-2">✅</div><div className="text-[13px]">Ҳамаи харидорон тоза ҳисобанд</div></div>:(
-        <table className="w-full text-[12px]">
-          <thead><tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
-            <th className="text-left px-4 py-2.5">Харидор</th><th className="text-left px-4 py-2.5">Объект · Кв</th>
-            <th className="text-right px-4 py-2.5">Нарх</th><th className="text-right px-4 py-2.5 text-green-600">Пардохт</th>
-            <th className="text-right px-4 py-2.5 text-red-500">Боқимонда</th><th className="text-right px-4 py-2.5">%</th>
-          </tr></thead>
-          <tbody>
-            {debtors.map(({a,proj,total,paid,debt},i)=>{const pct=Math.round(paid/total*100);return(
-              <tr key={a.id} className={`border-b border-gray-50 hover:bg-gray-50 ${i%2===1?"bg-gray-50/30":""}`}>
-                <td className="px-4 py-3"><div className="font-medium">{a.client||"—"}</div><div className="text-[10px] text-gray-400">{a.clientPhone||""}</div></td>
-                <td className="px-4 py-3 text-gray-500">{proj.name} · кв.{a.number}</td>
-                <td className="px-4 py-3 text-right">{fmt(total)}</td>
-                <td className="px-4 py-3 text-right text-green-600 font-medium">{fmt(paid)}</td>
-                <td className="px-4 py-3 text-right text-red-500 font-bold">{fmt(debt)}</td>
-                <td className="px-4 py-3 text-right"><div className="flex items-center gap-1 justify-end"><div className="w-12 h-1.5 bg-gray-100 rounded-full"><div className="h-full bg-green-400 rounded-full" style={{width:`${pct}%`}}/></div><span className="text-[10px] text-gray-500">{pct}%</span></div></td>
-              </tr>
-            );})}
-          </tbody>
-          <tfoot><tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
-            <td colSpan={3} className="px-4 py-3">Ҷамъ</td>
-            <td className="px-4 py-3 text-right text-green-600">{fmt(debtors.reduce((s,d)=>s+d.paid,0))}</td>
-            <td className="px-4 py-3 text-right text-red-500">{fmt(totalDebt)}</td><td/>
-          </tr></tfoot>
-        </table>)}
+        {debtors.length===0?(
+          <div className="text-center py-12 text-gray-400"><div className="text-3xl mb-2">✅</div><div className="text-[13px]">Ҳамаи харидорон тоза ҳисобанд</div></div>
+        ):(
+          <table className="w-full text-[12px]">
+            <thead><tr className="bg-gray-50 text-[10px] text-gray-400 uppercase">
+              <th className="text-left px-4 py-2.5">Харидор</th><th className="text-left px-4 py-2.5">Объект · Кв</th>
+              <th className="text-right px-4 py-2.5">Нарх</th><th className="text-right px-4 py-2.5 text-green-600">Пардохт</th>
+              <th className="text-right px-4 py-2.5 text-red-500">Боқимонда</th><th className="text-right px-4 py-2.5">%</th>
+            </tr></thead>
+            <tbody>
+              {debtors.map(({a,proj,total,paid,debt},i)=>{const pct=Math.round(paid/total*100);return(
+                <tr key={a.id} className={`border-b border-gray-50 hover:bg-gray-50 ${i%2===1?"bg-gray-50/30":""}`}>
+                  <td className="px-4 py-3"><div className="font-medium">{a.client||"—"}</div><div className="text-[10px] text-gray-400">{a.clientPhone||""}</div></td>
+                  <td className="px-4 py-3 text-gray-500">{proj.name} · кв.{a.number}</td>
+                  <td className="px-4 py-3 text-right">{fmt(total)}</td>
+                  <td className="px-4 py-3 text-right text-green-600 font-medium">{fmt(paid)}</td>
+                  <td className="px-4 py-3 text-right text-red-500 font-bold">{fmt(debt)}</td>
+                  <td className="px-4 py-3 text-right"><div className="flex items-center gap-1 justify-end"><div className="w-12 h-1.5 bg-gray-100 rounded-full"><div className="h-full bg-green-400 rounded-full" style={{width:`${pct}%`}}/></div><span className="text-[10px] text-gray-500">{pct}%</span></div></td>
+                </tr>
+              );})}
+            </tbody>
+            <tfoot><tr className="bg-gray-50 font-bold border-t-2 border-gray-200">
+              <td colSpan={3} className="px-4 py-3">Ҷамъ</td>
+              <td className="px-4 py-3 text-right text-green-600">{fmt(debtors.reduce((s,d)=>s+d.paid,0))}</td>
+              <td className="px-4 py-3 text-right text-red-500">{fmt(totalDebt)}</td><td/>
+            </tr></tfoot>
+          </table>
+        )}
       </div>
     </div>
   );
