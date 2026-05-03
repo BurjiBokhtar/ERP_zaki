@@ -462,12 +462,15 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
   const agentStats=agents.map((a:any)=>{
     const {users:authUsers}=useAuthStore.getState();
     const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
+    const agentIds=[a.id,linkedUser?.id].filter(Boolean);
+    const agentNames=[a.name,linkedUser?.name].filter(Boolean);
     const adv=(agentAdv as any[]).filter((x:any)=>
-      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)
+      agentIds.includes(x.agentId)
     ).reduce((s:number,x:any)=>s+x.amount,0);
     const exp=(agentExp as any[]).filter((x:any)=>
-      x.agentId===a.id||(linkedUser&&x.agentId===linkedUser.id)||
-      (!x.agentId&&x.createdBy===a.name)
+      agentIds.includes(x.agentId)||
+      agentNames.some((n:string)=>x.createdBy?.includes(n))||
+      agentNames.some((n:string)=>x.description?.startsWith(n+':'))
     ).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
     return{agent:a,adv,exp,balance:adv-exp};
   });
