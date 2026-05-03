@@ -121,12 +121,23 @@ export default function FinancePage() {
     ...customObjs.map(o=>({id:o,label:o})),
   ];
 
-  // Расходы агентов — читаем из financeTx (категория "agent")
-  const agentExp = visibleFinanceTx.filter((t:any)=>t.category==="agent");
+  // Расходы агентов — ищем по agentId, category=agent, или createdBy совпадает с именем агента
+  const {users:_authUsers} = useAuthStore.getState();
+  const agentUserIds = _authUsers.filter((u:any)=>u.role==="agent").map((u:any)=>u.id);
+  const agentNames = employees
+    .filter((e:any)=>e.isActive!==false)
+    .map((e:any)=>e.name);
+  const agentExp = visibleFinanceTx.filter((t:any)=>
+    t.type==="expense" && (
+      t.category==="agent" ||
+      t.agentId ||
+      agentNames.includes(t.createdBy)
+    )
+  );
 
   const allIncome  = visibleFinanceTx.filter((t:any)=>t.type==="income").reduce((a:number,t:any)=>a+t.amountTJS,0);
   const allExpense = visibleFinanceTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
-  const agentTotal = agentExp.reduce((s:number,t:any)=>s+t.amountTJS,0);
+  const agentTotal = agentExp.reduce((s:number,t:any)=>s+(t.amountTJS||0),0);
   const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense;
 
   // ── Agent helpers ─────────────────────────────────────────
@@ -461,17 +472,26 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
 
   const agentStats=agents.map((a:any)=>{
     const {users:authUsers}=useAuthStore.getState();
+    // linkedUser — auth-пользователь связанный с этим сотрудником
     const linkedUser=authUsers.find((u:any)=>u.linkedEmployeeId===a.id);
-    const agentIds=[a.id,linkedUser?.id].filter(Boolean);
-    const agentNames=[a.name,linkedUser?.name].filter(Boolean);
+    // userId сохраняется как agentId в транзакциях (из agent/page.tsx: agentId=currentUser.id)
+    const userId=linkedUser?.id;
+    // empId — id сотрудника
+    const empId=a.id;
+    const agentName=a.name;
+
     const adv=(agentAdv as any[]).filter((x:any)=>
-      agentIds.includes(x.agentId)
+      x.agentId===userId||x.agentId===empId
     ).reduce((s:number,x:any)=>s+x.amount,0);
-    const exp=(agentExp as any[]).filter((x:any)=>
-      agentIds.includes(x.agentId)||
-      agentNames.some((n:string)=>x.createdBy?.includes(n))||
-      agentNames.some((n:string)=>x.description?.startsWith(n+':'))
-    ).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
+
+    const exp=(agentExp as any[]).filter((x:any)=>{
+      if(userId&&x.agentId===userId) return true;
+      if(x.agentId===empId) return true;
+      if(x.createdBy===agentName) return true;
+      if(x.description?.startsWith(agentName+':')) return true;
+      return false;
+    }).reduce((s:number,x:any)=>s+(x.amountTJS||x.amount||0),0);
+
     return{agent:a,adv,exp,balance:adv-exp};
   });
 

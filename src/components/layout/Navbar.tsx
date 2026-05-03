@@ -170,14 +170,26 @@ export default function Navbar() {
           {urgentTasks > 0 && <span className="w-5 h-5 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">{urgentTasks}</span>}
           {lowStock > 0 && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />}
 
+          {/* Для агента — сразу кнопка выхода */}
+          {currentUser?.role === "agent" && (
+            <button onClick={() => { logout(); router.push("/login"); }}
+              className="px-3 py-1.5 bg-red-50 text-red-600 rounded-xl text-[12px] font-medium flex items-center gap-1.5">
+              <span>⏻</span>
+              <span>Баромадан</span>
+            </button>
+          )}
+
           {/* User avatar */}
+          {currentUser?.role !== "agent" && (
           <div className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0"
             style={{ background: currentUser?.avatarColor ?? "#1a1a1a" }}
             onClick={() => router.push("/users")}>
             {currentUser?.initials ?? "?"}
           </div>
+          )}
 
-          {/* Hamburger */}
+          {/* Hamburger — только не для агента */}
+          {currentUser?.role !== "agent" && (
           <button onClick={() => setMenuOpen(m => !m)}
             className="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
             <div className="flex flex-col gap-1.5">
@@ -186,6 +198,7 @@ export default function Navbar() {
               <div className={`w-5 h-0.5 bg-gray-600 transition-all ${menuOpen ? "-rotate-45 -translate-y-2" : ""}`} />
             </div>
           </button>
+          )}
         </div>
 
         {/* Mobile Drawer */}
