@@ -89,6 +89,8 @@ export default function AdminPage() {
   },[mounted,tab]);
 
   if(!mounted)return null;
+  // Если currentUser ещё не загружен — ждём (не показываем лок)
+  if(!currentUser) return null;
   const isAdmin=hasAccess("users","admin")||currentUser?.role==="admin";
   if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5] "><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
 
