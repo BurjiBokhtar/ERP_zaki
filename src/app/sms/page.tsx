@@ -348,7 +348,7 @@ export default function SmsPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           {TABS.map(([k,l]) => (
             <button key={k} onClick={() => setTab(k as any)}
               className={`px-4 py-2 rounded-lg text-[12px] font-medium transition-all ${tab===k?"bg-white shadow-sm text-[#1a1a1a]":"text-gray-500 hover:text-gray-700"}`}>

@@ -111,7 +111,7 @@ export default function WarehousePage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           {[["stock","🏪 Захира"],["history","📋 Таърих"],["suppliers","🤝 Таъминкорон"]].map(([k,l])=>(
             <button key={k} onClick={()=>setTab(k)}
               className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500 hover:text-gray-700"}`}>{l}</button>

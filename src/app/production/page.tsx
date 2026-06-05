@@ -96,12 +96,17 @@ export default function ProductionPage() {
           ))}
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 mb-5 bg-gray-100 rounded-xl p-1 w-fit">
-          {[["orders","Дархостҳо"],["materials","Ашёи хом"],["new","+ Дархости нав"]].map(([k,l])=>(
-            <button key={k} onClick={()=>setTab(k)}
-              className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
-          ))}
+        {/* Tabs — centered */}
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
+          <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:14,padding:3,border:"1px solid #e2e8f0"}}>
+            {[["orders","🏭 Дархостҳо"],["materials","📦 Ашёи хом"],["new","+ Дархости нав"]].map(([k,l])=>(
+              <button key={k} onClick={()=>setTab(k)}
+                style={{padding:"7px 16px",borderRadius:10,border:"none",cursor:"pointer",fontSize:12,fontFamily:"inherit",transition:"all .15s",
+                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400,whiteSpace:"nowrap"}}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* ORDERS LIST */}

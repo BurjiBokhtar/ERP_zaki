@@ -302,6 +302,8 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
       {/* Project info — gallery + stats */}
       <ProjectBanner proj={proj} sold={sold} res={res} free={free} apts={apts} totalArea={totalArea} soldArea={soldArea} usdRate={store.usdRate||10.92} payments={store.payments}/>
 
+      {/* Bulk price change for all unsold */}
+      {canEdit && <BulkPricePanel apts={apts} proj={proj} store={store}/>}
 
       {/* Filters */}
       <div className="flex gap-2 mb-3 items-center flex-wrap">
@@ -416,6 +418,94 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
         />
       )}
     </div>
+    </div>
+  );
+}
+
+/* ── Bulk Price Panel ────────────────────────────────────── */
+function BulkPricePanel({apts,proj,store}:any){
+  const [open,setOpen]=React.useState(false);
+  const [pps,setPps]=React.useState(proj.pricePerSqm||0);
+  const [applyTo,setApplyTo]=React.useState<"free"|"free_res">("free");
+  const unsoldFree=apts.filter((a:any)=>a.status==="free").length;
+  const unsoldAll=apts.filter((a:any)=>a.status!=="sold").length;
+  const count=applyTo==="free"?unsoldFree:unsoldAll;
+  const oldPps=proj.pricePerSqm||0;
+  const diff=pps-oldPps;
+  const diffPct=oldPps>0?Math.round(diff/oldPps*100):0;
+
+  const apply=()=>{
+    const targets=apts.filter((a:any)=>applyTo==="free"?a.status==="free":a.status!=="sold");
+    targets.forEach((a:any)=>store.updateApt(a.id,{pricePerSqm:pps}));
+    setOpen(false);
+    const msg=`✓ ${targets.length} хонаи нарх иваз шуд: ${pps.toLocaleString()} TJS/м²`;
+    alert(msg);
+  };
+
+  if(!open) return(
+    <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",background:"linear-gradient(135deg,rgba(245,158,11,.08),rgba(245,158,11,.04))",border:"1px solid rgba(245,158,11,.25)",borderRadius:14,marginBottom:12}}>
+      <span style={{fontSize:14}}>🏗</span>
+      <div style={{flex:1}}>
+        <div style={{fontSize:11,fontWeight:700,color:"#92400e"}}>Нархи объект тағйир кунед</div>
+        <div style={{fontSize:10,color:"#b45309"}}>Ҳоло: {oldPps.toLocaleString()} TJS/м² · {unsoldFree} хонаи холӣ</div>
+      </div>
+      <button onClick={()=>{setPps(oldPps);setOpen(true);}}
+        style={{padding:"6px 14px",borderRadius:10,background:"#f59e0b",color:"#fff",border:"none",fontSize:11,fontWeight:700,cursor:"pointer",boxShadow:"0 2px 8px rgba(245,158,11,.3)"}}>
+        Тағйир додан
+      </button>
+    </div>
+  );
+
+  return(
+    <div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:16,padding:"16px 18px",marginBottom:12}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
+        <span style={{fontSize:16}}>🏗</span>
+        <div style={{flex:1}}>
+          <div style={{fontSize:13,fontWeight:800,color:"#92400e"}}>Нархи объект (дастаи)</div>
+          <div style={{fontSize:10,color:"#b45309"}}>Барои ҳамаи хонаҳои интихобшуда тағйир мешавад</div>
+        </div>
+        <button onClick={()=>setOpen(false)} style={{background:"none",border:"none",cursor:"pointer",fontSize:16,color:"#9ca3af"}}>✕</button>
+      </div>
+
+      {/* Apply to selector */}
+      <div style={{display:"flex",gap:8,marginBottom:12}}>
+        {[{v:"free",l:`Танҳо холӣ (${unsoldFree} хона)`},{v:"free_res",l:`Холӣ + Брон (${unsoldAll} хона)`}].map(o=>(
+          <button key={o.v} onClick={()=>setApplyTo(o.v as any)}
+            style={{flex:1,padding:"7px 10px",borderRadius:10,border:"none",cursor:"pointer",fontSize:11,fontWeight:applyTo===o.v?700:400,
+              background:applyTo===o.v?"#f59e0b":"rgba(245,158,11,.15)",color:applyTo===o.v?"#fff":"#92400e",transition:"all .15s"}}>
+            {o.l}
+          </button>
+        ))}
+      </div>
+
+      {/* Price input */}
+      <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}>
+        <input type="number" value={pps||""} onChange={e=>setPps(+e.target.value)}
+          style={{flex:1,padding:"9px 12px",borderRadius:10,border:"1.5px solid #fcd34d",background:"#fff",fontSize:14,fontWeight:700,outline:"none"}}
+          placeholder={String(oldPps)} min="1"/>
+        <span style={{fontSize:12,color:"#92400e",fontWeight:600,whiteSpace:"nowrap"}}>TJS/м²</span>
+      </div>
+
+      {/* Preview */}
+      {pps>0&&(
+        <div style={{fontSize:10,color:"#92400e",marginBottom:12,padding:"8px 10px",background:"rgba(245,158,11,.1)",borderRadius:8}}>
+          Ҳоло: {oldPps.toLocaleString()} → Нав: {pps.toLocaleString()} TJS/м²
+          {diff!==0&&<span style={{marginLeft:8,fontWeight:700,color:diff>0?"#dc2626":"#16a34a"}}>({diff>0?"+":""}{diffPct}%)</span>}
+          {" · "}{count} хона ·{" "}
+          Масалан 60м²: <strong>{(60*pps).toLocaleString()} TJS</strong>
+          {(store.usdRate||10.92)>0&&<span style={{marginLeft:6,color:"#2563eb"}}>≈ ${Math.round(60*pps/(store.usdRate||10.92)).toLocaleString()}</span>}
+        </div>
+      )}
+
+      <div style={{display:"flex",gap:8}}>
+        <button onClick={apply} disabled={!pps||pps<=0}
+          style={{flex:1,padding:"9px",borderRadius:10,background:pps>0?"#f59e0b":"#e5e7eb",color:pps>0?"#fff":"#9ca3af",border:"none",fontSize:12,fontWeight:700,cursor:pps>0?"pointer":"not-allowed",boxShadow:pps>0?"0 3px 10px rgba(245,158,11,.35)":"none"}}>
+          ✓ Татбиқ ба {count} хона
+        </button>
+        <button onClick={()=>setOpen(false)} style={{padding:"9px 16px",borderRadius:10,background:"rgba(245,158,11,.15)",border:"none",color:"#92400e",fontSize:11,fontWeight:600,cursor:"pointer"}}>
+          Бекор
+        </button>
+      </div>
     </div>
   );
 }
@@ -721,38 +811,9 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${apt.status==="free"?"bg-green-50 text-green-700":apt.status==="res"?"bg-amber-50 text-amber-700":"bg-red-50 text-red-600"}`}>{STATUS_TJ[apt.status]}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          {canEdit&&apt.status!=="sold"&&(
-            <button onClick={()=>setShowPriceEdit(p=>!p)} title="Нархро тағйир додан"
-              className="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
-              💰 Нарх
-            </button>
-          )}
           <button onClick={onClose} className="text-gray-300 hover:text-gray-500 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-50 text-lg">✕</button>
         </div>
       </div>
-      {showPriceEdit&&canEdit&&apt.status!=="sold"&&(
-        <div className="mx-5 mt-3 bg-amber-50 border border-amber-200 rounded-xl px-3 py-3">
-          <div className="text-[11px] text-amber-800 font-semibold mb-2">✏️ Тағйири нарх (скидка/зам)</div>
-          <div className="flex gap-2 items-center mb-2">
-            <div className="text-[11px] text-gray-500 flex-shrink-0">Нарх/м²:</div>
-            <input type="number" className="flex-1 px-2.5 py-1.5 border border-amber-200 rounded-lg text-[12px] bg-white font-medium"
-              value={customPricePerSqm} onChange={e=>setCustomPricePerSqm(+e.target.value)}/>
-            <span className="text-[11px] text-gray-400 flex-shrink-0">TJS</span>
-          </div>
-          <div className="text-[10px] text-gray-500 mb-2">
-            Стандарт: {apt.pricePerSqm.toLocaleString()} · Нав: {customPricePerSqm.toLocaleString()} · 
-            Умумӣ: <strong>{(apt.area*customPricePerSqm).toLocaleString()} TJS</strong>
-            {customPricePerSqm<apt.pricePerSqm&&<span className="text-green-700 ml-1">(скидка {Math.round((1-customPricePerSqm/apt.pricePerSqm)*100)}%)</span>}
-            {customPricePerSqm>apt.pricePerSqm&&<span className="text-red-600 ml-1">(+{Math.round((customPricePerSqm/apt.pricePerSqm-1)*100)}%)</span>}
-          </div>
-          <div className="flex gap-2">
-            <button onClick={()=>{store.updateApt(apt.id,{pricePerSqm:customPricePerSqm});setShowPriceEdit(false);}}
-              className="flex-1 py-1.5 bg-amber-600 text-white rounded-lg text-[11px] font-semibold hover:bg-amber-700">✓ Сабт кардан</button>
-            <button onClick={()=>{setCustomPricePerSqm(apt.pricePerSqm);setShowPriceEdit(false);}}
-              className="px-4 py-1.5 border border-amber-200 text-amber-700 rounded-lg text-[11px]">Бекор</button>
-          </div>
-        </div>
-      )}
       {apt.status==="sold"&&(
         <div className="px-5 py-2 border-b border-gray-50 flex items-center gap-3">
           <div className="prog-track flex-1 h-1.5"><div className="prog-fill" style={{width:`${pct}%`,height:"100%"}}/></div>

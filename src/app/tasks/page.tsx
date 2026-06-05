@@ -44,7 +44,7 @@ export default function TasksPage() {
             <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl p-4"><div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div><div className={`text-[20px] font-semibold ${k.c}`}>{k.val}</div></div>
           ))}
         </div>
-        <div className="flex gap-1 mb-5 bg-gray-100 rounded-xl p-1 w-fit">
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           {([["all","Ҳама"],["todo","Нашуд"],["in_progress","Дар иҷро"],["done","Шуд"]] as const).map(([k,l])=>(
             <button key={k} onClick={()=>setFilter(k)} className={`px-4 py-1.5 rounded-lg text-[12px] transition-all ${filter===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
           ))}

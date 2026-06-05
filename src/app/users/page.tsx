@@ -106,7 +106,7 @@ export default function AdminPage() {
           {tab==="users"&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">+ Корбари нав</button>}
         </div>
 
-        <div className="flex gap-1 mb-5 bg-gray-100 rounded-xl p-1 w-fit">
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           {[["users","👥 Корбарон"],["settings","⚙️ Танзимот"]].map(([k,l])=>(
             <button key={k} onClick={()=>setTab(k)} className={`px-5 py-2.5 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
           ))}

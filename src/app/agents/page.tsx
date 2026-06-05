@@ -152,7 +152,7 @@ ${filtered.map(e=>{
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-fit">
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           {[["overview","Снабженцҳо"],["expenses","Харҷҳо"],["advances","Авансҳо"]].map(([k,l])=>(
             <button key={k} onClick={()=>setTab(k)} className={`px-3 py-2 rounded-lg text-[11px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
           ))}

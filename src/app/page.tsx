@@ -140,6 +140,73 @@ const makeGrad = (canvas: HTMLCanvasElement, r: number, g: number, b: number, a0
   return gr;
 };
 
+/* ─── LiveTile — animated stat tile at file level (no hooks in map) ── */
+function LiveTile({ label, value, color, delay = 0, fmt = fmtM }:
+  { label: string; value: number; color: string; delay?: number; fmt?: (n:number)=>string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), delay * 1000 + 150); return () => clearTimeout(t); }, [delay]);
+  const cv = useCountUp(value, 800, on);
+  return (
+    <div style={{ background:"#fff", borderRadius:10, padding:"10px 8px", textAlign:"center", border:"1px solid rgba(0,0,0,.06)", transition:"transform .2s" }}
+      onMouseOver={e=>(e.currentTarget.style.transform="scale(1.04)")}
+      onMouseOut={e=>(e.currentTarget.style.transform="")}>
+      <div style={{ fontSize:9, color:"#94a3b8", marginBottom:4, fontWeight:700, textTransform:"uppercase", letterSpacing:1 }}>{label}</div>
+      <div style={{ fontSize:13, fontWeight:800, color }}>{fmt(cv)}</div>
+    </div>
+  );
+}
+
+/* ─── LiveBigNum — big animated number tile ── */
+function LiveBigNum({ label, value, color, icon, delay = 0, unit="" }:
+  { label: string; value: number; color: string; icon: string; delay?: number; unit?: string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), delay * 1000 + 100); return () => clearTimeout(t); }, [delay]);
+  const cv = useCountUp(value, 700, on);
+  return (
+    <div style={{ background:"#f8fafc", borderRadius:12, padding:"14px 10px", textAlign:"center", border:"1px solid #e2e8f0", transition:"all .2s" }}
+      onMouseOver={e=>{e.currentTarget.style.background="#fff";e.currentTarget.style.boxShadow="0 4px 12px rgba(0,0,0,.07)";}}
+      onMouseOut={e=>{e.currentTarget.style.background="#f8fafc";e.currentTarget.style.boxShadow="";}}>
+      <div style={{ fontSize:9, color:"#94a3b8", marginBottom:4, fontWeight:600, textTransform:"uppercase", letterSpacing:1 }}>{label}</div>
+      <div style={{ fontSize:18, fontWeight:800, color }}>{fmtN(cv)}{unit}</div>
+    </div>
+  );
+}
+
+/* ─── LiveCounter — small task counter tile ── */
+function LiveCounter({ label, value, color, delay = 0 }:
+  { label: string; value: number; color: string; delay?: number }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), delay * 1000 + 100); return () => clearTimeout(t); }, [delay]);
+  const cv = useCountUp(value, 600, on);
+  return (
+    <div style={{ background:"#f8fafc", borderRadius:12, padding:"12px 8px", textAlign:"center", border:"1px solid #e2e8f0", transition:"transform .18s" }}
+      onMouseOver={e=>(e.currentTarget.style.transform="scale(1.05)")}
+      onMouseOut={e=>(e.currentTarget.style.transform="")}>
+      <div style={{ fontSize:9, color:"#94a3b8", marginBottom:3, fontWeight:600, textTransform:"uppercase", letterSpacing:1 }}>{label}</div>
+      <div style={{ fontSize:24, fontWeight:900, color }}>{cv}</div>
+    </div>
+  );
+}
+
+/* ─── WarehouseRow ── */
+function WarehouseRow({ label, value, icon, color, delay=0 }:
+  { label:string; value:number; icon:string; color:string; delay?:number }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setOn(true), delay*1000+100); return () => clearTimeout(t); }, [delay]);
+  const cv = useCountUp(value, 600, on);
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:12,background:"#f8fafc",borderRadius:12,padding:"12px 14px",border:"1px solid #e2e8f0",transition:"all .2s"}}
+      onMouseOver={e=>{e.currentTarget.style.background="#fff";e.currentTarget.style.boxShadow="0 4px 12px rgba(0,0,0,.06)";}}
+      onMouseOut={e=>{e.currentTarget.style.background="#f8fafc";e.currentTarget.style.boxShadow="";}}>
+      <span style={{fontSize:22}}>{icon}</span>
+      <div>
+        <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:2}}>{label}</div>
+        <div style={{fontSize:18,fontWeight:800,color}}>{cv}</div>
+      </div>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════
    PAGE
 ═══════════════════════════════════════════ */
@@ -525,18 +592,9 @@ export default function OmorPage() {
                   <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои сомонӣ</span>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
-                  {[{l:"Даромад",v:totalIncome,c:"#16a34a"},{l:"Харҷ",v:totalExpense,c:"#dc2626"},{l:"Фоида",v:totalBal,c:totalBal>=0?"#2563eb":"#dc2626"}].map((k,i)=>{
-                    const [on,setOn]=useState(false);
-                    useEffect(()=>{const t=setTimeout(()=>setOn(true),200+i*80);return()=>clearTimeout(t);},[]);
-                    const cv=useCountUp(k.v,800,on);
-                    return(
-                      <div key={k.l} style={{background:"#fff",borderRadius:10,padding:"10px 8px",textAlign:"center",border:"1px solid rgba(0,0,0,.06)",transition:"transform .2s"}}
-                        onMouseOver={e=>(e.currentTarget.style.transform="scale(1.03)")} onMouseOut={e=>(e.currentTarget.style.transform="")}>
-                        <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
-                        <div style={{fontSize:13,fontWeight:800,color:k.c}}>{fmtM(cv)}</div>
-                      </div>
-                    );
-                  })}
+                  <LiveTile label="Даромад" value={totalIncome}  color="#16a34a" delay={0.2}  fmt={fmtM}/>
+                  <LiveTile label="Харҷ"    value={totalExpense} color="#dc2626" delay={0.28} fmt={fmtM}/>
+                  <LiveTile label="Фоида"   value={totalBal}     color={totalBal>=0?"#2563eb":"#dc2626"} delay={0.36} fmt={fmtM}/>
                 </div>
                 <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:10}}>6 моҳ</div>
                 <div style={{height:170}}><canvas ref={refMonTJS}/></div>
@@ -548,18 +606,9 @@ export default function OmorPage() {
                   <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои доллар</span>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
-                  {[{l:"Даромад",v:incUSD,c:"#16a34a"},{l:"Харҷ",v:expUSD,c:"#dc2626"},{l:"Фоида",v:incUSD-expUSD,c:(incUSD-expUSD)>=0?"#2563eb":"#dc2626"}].map((k,i)=>{
-                    const [on,setOn]=useState(false);
-                    useEffect(()=>{const t=setTimeout(()=>setOn(true),200+i*80);return()=>clearTimeout(t);},[]);
-                    const cv=useCountUp(k.v,800,on);
-                    return(
-                      <div key={k.l} style={{background:"#fff",borderRadius:10,padding:"10px 8px",textAlign:"center",border:"1px solid rgba(0,0,0,.06)",transition:"transform .2s"}}
-                        onMouseOver={e=>(e.currentTarget.style.transform="scale(1.03)")} onMouseOut={e=>(e.currentTarget.style.transform="")}>
-                        <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
-                        <div style={{fontSize:13,fontWeight:800,color:k.c}}>{fmtU(cv)}</div>
-                      </div>
-                    );
-                  })}
+                  <LiveTile label="Даромад" value={incUSD}           color="#16a34a" delay={0.2}  fmt={fmtU}/>
+                  <LiveTile label="Харҷ"    value={expUSD}           color="#dc2626" delay={0.28} fmt={fmtU}/>
+                  <LiveTile label="Фоида"   value={incUSD-expUSD}    color={(incUSD-expUSD)>=0?"#2563eb":"#dc2626"} delay={0.36} fmt={fmtU}/>
                 </div>
                 <div style={{background:"#f8fafc",borderRadius:14,padding:16,border:"1px solid #e2e8f0"}}>
                   <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:10}}>Харҷ аз рӯи категория</div>
@@ -577,18 +626,9 @@ export default function OmorPage() {
               <ST color="#f59e0b" icon="🏭" label="Истеҳсолот" href="/production"
                 extra={<ExportRow getRows={()=>({title:"Истеҳсолот",headers:["Рақам","Сана","Ҳаҷм м³","Таъинот","Вазъ"],rows:batches.slice(0,100).map(b=>[b.batchNumber||"",b.date||"",String(b.volumeM3),b.destination||"",b.status==="shipped"?"Фиристода":b.status==="done"?"Тайёр":"Иҷро"])})}/>}/>
               <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:16}}>
-                {[{l:"Дархостҳо",v:batches.length,c:"#0f172a"},{l:"Истеҳсол",v:totalM3,c:"#d97706"},{l:"Фиристода",v:shippedM3,c:"#16a34a"}].map((k,i)=>{
-                  const [on,setOn]=useState(false);useEffect(()=>{const t=setTimeout(()=>setOn(true),100+i*100);return()=>clearTimeout(t);},[]);
-                  const cv=useCountUp(k.v,700,on);
-                  return(
-                    <div key={k.l} style={{background:"#f8fafc",borderRadius:12,padding:"14px 10px",textAlign:"center",border:"1px solid #e2e8f0",transition:"all .2s"}}
-                      onMouseOver={e=>{e.currentTarget.style.background="#fff";e.currentTarget.style.boxShadow="0 4px 12px rgba(0,0,0,.07)";}}
-                      onMouseOut={e=>{e.currentTarget.style.background="#f8fafc";e.currentTarget.style.boxShadow="";}}>
-                      <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:600,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
-                      <div style={{fontSize:18,fontWeight:800,color:k.c}}>{fmtN(cv)}{k.l!=="Дархостҳо"?" м³":""}</div>
-                    </div>
-                  );
-                })}
+                <LiveBigNum label="Дархостҳо" value={batches.length} color="#0f172a" icon="📋" delay={0.1}/>
+                <LiveBigNum label="Истеҳсол"  value={totalM3}         color="#d97706" icon="🏭" delay={0.2} unit=" м³"/>
+                <LiveBigNum label="Фиристода" value={shippedM3}       color="#16a34a" icon="🚛" delay={0.3} unit=" м³"/>
               </div>
               <div style={{background:"#f8fafc",borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
                 <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:12}}>Охирин дархостҳо · м³</div>
@@ -599,19 +639,13 @@ export default function OmorPage() {
             <div>
               <ST color="#06b6d4" icon="📦" label="Анбор" href="/warehouse" btn="Анбор →"/>
               <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                {[{l:"Умумии позиция",v:stock.length,icon:"📦",c:"#0891b2"},{l:"Захираи кам",v:lowStock,icon:"⚠️",c:lowStock>0?"#dc2626":"#16a34a"},{l:"Таъхир вазифа",v:urgTasks,icon:"🔔",c:urgTasks>0?"#dc2626":"#16a34a"}].map((k,i)=>{
-                  const [on,setOn]=useState(false);useEffect(()=>{const t=setTimeout(()=>setOn(true),100+i*100);return()=>clearTimeout(t);},[]);
-                  const cv=useCountUp(k.v,600,on);
-                  return(
-                    <div key={k.l} style={{display:"flex",alignItems:"center",gap:12,background:"#f8fafc",borderRadius:12,padding:"12px 14px",border:"1px solid #e2e8f0",transition:"all .2s"}}
-                      onMouseOver={e=>{e.currentTarget.style.background="#fff";e.currentTarget.style.boxShadow="0 4px 12px rgba(0,0,0,.06)";}}
-                      onMouseOut={e=>{e.currentTarget.style.background="#f8fafc";e.currentTarget.style.boxShadow="";}}>
-                      <span style={{fontSize:20}}>{k.icon}</span>
-                      <div><div style={{fontSize:9,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:2}}>{k.l}</div>
-                        <div style={{fontSize:18,fontWeight:800,color:k.c}}>{cv}</div></div>
-                    </div>
-                  );
-                })}
+                {[
+                  {l:"Умумии позиция",v:stock.length,icon:"📦",c:"#0891b2",delay:0.1},
+                  {l:"Захираи кам",   v:lowStock,     icon:"⚠️",c:lowStock>0?"#dc2626":"#16a34a",delay:0.2},
+                  {l:"Таъхир вазифа",v:urgTasks,      icon:"🔔",c:urgTasks>0?"#dc2626":"#16a34a",delay:0.3},
+                ].map(k=>(
+                  <WarehouseRow key={k.l} label={k.l} value={k.v} icon={k.icon} color={k.c} delay={k.delay}/>
+                ))}
                 {(critStock as any[]).slice(0,3).map((s:any)=>(
                   <div key={s.id} style={{background:"#fef2f2",borderRadius:10,padding:"8px 12px",fontSize:10,color:"#dc2626",border:"1px solid #fecaca"}}>⚠️ {s.name} — {s.currentQty} {s.unit}</div>
                 ))}
@@ -641,17 +675,10 @@ export default function OmorPage() {
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}><div style={{width:3,height:18,borderRadius:2,background:"#3b82f6"}}/>
                 <span style={{fontSize:13,fontWeight:800,color:"#0f172a"}}>✅ Вазифаҳо</span></div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
-                {[{l:"Умумӣ",v:tasks.length,c:"#2563eb"},{l:"Таъхир",v:urgTasks,c:"#dc2626"},{l:"Иҷро",v:tasks.filter((t:any)=>t.status==="in_progress").length,c:"#d97706"},{l:"Тамом",v:tasks.filter((t:any)=>t.status==="done").length,c:"#16a34a"}].map((k,i)=>{
-                  const [on,setOn]=useState(false);useEffect(()=>{const t=setTimeout(()=>setOn(true),100+i*80);return()=>clearTimeout(t);},[]);
-                  const cv=useCountUp(k.v,600,on);
-                  return(
-                    <div key={k.l} style={{background:"#f8fafc",borderRadius:12,padding:"12px 8px",textAlign:"center",border:"1px solid #e2e8f0",transition:"transform .18s"}}
-                      onMouseOver={e=>(e.currentTarget.style.transform="scale(1.04)")} onMouseOut={e=>(e.currentTarget.style.transform="")}>
-                      <div style={{fontSize:9,color:"#94a3b8",marginBottom:3,fontWeight:600,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
-                      <div style={{fontSize:24,fontWeight:900,color:k.c}}>{cv}</div>
-                    </div>
-                  );
-                })}
+                <LiveCounter label="Умумӣ"  value={tasks.length}                                          color="#2563eb" delay={0.1}/>
+                <LiveCounter label="Таэхир" value={urgTasks}                                           color="#dc2626" delay={0.18}/>
+                <LiveCounter label="Иҷро"   value={tasks.filter((t:any)=>t.status==="in_progress").length} color="#d97706" delay={0.26}/>
+                <LiveCounter label="Тамом"  value={tasks.filter((t:any)=>t.status==="done").length}        color="#16a34a" delay={0.34}/>
               </div>
               <button onClick={()=>nav("/tasks")} style={{width:"100%",padding:9,borderRadius:12,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#2563eb",fontSize:11,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
                 onMouseOver={e=>(e.currentTarget.style.background="#dbeafe")} onMouseOut={e=>(e.currentTarget.style.background="#eff6ff")}>Ҳамаи вазифаҳо →</button>
