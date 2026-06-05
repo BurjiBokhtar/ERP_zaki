@@ -135,10 +135,15 @@ export default function FinancePage() {
     )
   );
 
-  const allIncome  = visibleFinanceTx.filter((t:any)=>t.type==="income").reduce((a:number,t:any)=>a+t.amountTJS,0);
-  const allExpense = visibleFinanceTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
-  const agentTotal = agentExp.reduce((s:number,t:any)=>s+(t.amountTJS||0),0);
-  const totalBalance = (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense;
+  const allIncome   = visibleFinanceTx.filter((t:any)=>t.type==="income") .reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const allExpense  = visibleFinanceTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const agentTotal  = agentExp.reduce((s:number,t:any)=>s+(t.amountTJS||0),0);
+  const totalBalance= (initialBalance?.cash??0)+(initialBalance?.card??0)+allIncome-allExpense;
+  // Per-currency USD
+  const incUSD  = visibleFinanceTx.filter((t:any)=>t.type==="income"  && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
+  const expUSD  = visibleFinanceTx.filter((t:any)=>t.type==="expense" && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
+  const balUSD  = incUSD - expUSD;
+  const fmtU=(n:number)=>{const a=Math.abs(n),s=n<0?"−$":"$";return a>=1e6?s+(a/1e6).toFixed(2)+" М":a>=1e3?s+(a/1e3).toFixed(1)+" К":s+Math.round(a).toLocaleString("ru");}
 
   // ── Agent helpers ─────────────────────────────────────────
   const addAgentExp = (e:any) => {
@@ -205,27 +210,47 @@ export default function FinancePage() {
           {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Амалиёт</button>}
         </div>
 
-        {/* KPI strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+        {/* KPI strip — TJS + USD dual row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
           {[
-            {l:"Даромад",      v:fmtM(allIncome),    c:"text-green-600"},
-            {l:"Харҷ",         v:fmtM(allExpense),   c:"text-red-600"},
-            {l:"Таъминотчиён", v:fmtM(agentTotal),   c:"text-pink-600"},
-            {l:"Баланс",       v:fmtM(totalBalance),  c:totalBalance>=0?"text-blue-600":"text-red-600"},
+            {l:"Даромад TJS",      v:fmtM(allIncome),    c:"#16a34a"},
+            {l:"Харҷ TJS",         v:fmtM(allExpense),   c:"#dc2626"},
+            {l:"Таъминотчиён",     v:fmtM(agentTotal),   c:"#db2777"},
+            {l:"Баланс TJS",       v:fmtM(totalBalance),  c:totalBalance>=0?"#2563eb":"#dc2626"},
           ].map(k=>(
-            <div key={k.l} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
-              <div className="text-[10px] text-gray-400">{k.l}</div>
-              <div className={`text-[15px] font-bold ${k.c}`}>{k.v}</div>
+            <div key={k.l} style={{background:"#fff",border:"1px solid #f1f5f9",borderRadius:16,padding:"12px 16px",position:"relative",overflow:"hidden"}}>
+              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"16px 16px 0 0"}}/>
+              <div style={{fontSize:10,color:"#94a3b8",marginBottom:4,fontWeight:500}}>{k.l}</div>
+              <div style={{fontSize:15,fontWeight:800,color:k.c}}>{k.v}</div>
+            </div>
+          ))}
+        </div>
+        {/* USD sub-row */}
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[
+            {l:"Даромад USD", v:fmtU(incUSD),  c:"#16a34a"},
+            {l:"Харҷ USD",    v:fmtU(expUSD),  c:"#dc2626"},
+            {l:"Баланс USD",  v:fmtU(balUSD),  c:balUSD>=0?"#2563eb":"#dc2626"},
+          ].map(k=>(
+            <div key={k.l} style={{background:"rgba(59,130,246,.05)",border:"1px solid rgba(59,130,246,.15)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:10}}>
+              <div style={{width:6,height:6,borderRadius:"50%",background:k.c,flexShrink:0}}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>{k.l}</div>
+                <div style={{fontSize:13,fontWeight:800,color:k.c}}>{k.v}</div>
+              </div>
             </div>
           ))}
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 mb-4 overflow-x-auto pb-1">
-          {TABS.map(([k,l])=>(
-            <button key={k} onClick={()=>setTab(k)}
-              className={`px-3 py-2 rounded-lg text-[11px] whitespace-nowrap flex-shrink-0 transition-all ${tab===k?"bg-[#1a1a1a] text-white font-medium":"bg-white border border-gray-200 text-gray-600 hover:border-gray-300"}`}>{l}</button>
-          ))}
+        {/* Tabs — centered */}
+        <div style={{display:"flex",justifyContent:"center",marginBottom:16,overflowX:"auto",paddingBottom:4}}>
+          <div style={{display:"flex",gap:4,flexWrap:"nowrap",background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:4,boxShadow:"0 1px 4px rgba(0,0,0,.04)"}}>
+            {TABS.map(([k,l])=>(
+              <button key={k} onClick={()=>setTab(k)}
+                style={{padding:"6px 12px",borderRadius:10,fontSize:11,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
+                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>{l}</button>
+            ))}
+          </div>
         </div>
 
         {tab==="ledger"    && <LedgerPanel financeTx={visibleFinanceTx} ALL_CATS={ALL_CATS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}

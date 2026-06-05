@@ -32,9 +32,30 @@ const formatPhone = (raw?: string): string => {
 };
 // Use inline styles - NOT className strings - so Tailwind purge cannot remove them
 const APT_STYLE: Record<string, React.CSSProperties> = {
-  free: { background:"#dcfce7", color:"#15803d", border:"1px solid #86efac" },
-  res:  { background:"#fef9c3", color:"#a16207", border:"1px solid #fde047" },
-  sold: { background:"#fee2e2", color:"#dc2626", border:"1px solid #fca5a5" },
+  free: {
+    background: "linear-gradient(145deg,rgba(220,252,231,.96) 0%,rgba(187,247,208,.88) 100%)",
+    color: "#15803d",
+    border: "1px solid rgba(134,239,172,.55)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+    boxShadow: "0 2px 10px rgba(21,128,61,.12),inset 0 1px 0 rgba(255,255,255,.7)",
+  },
+  res: {
+    background: "linear-gradient(145deg,rgba(254,249,195,.96) 0%,rgba(253,230,138,.88) 100%)",
+    color: "#a16207",
+    border: "1px solid rgba(253,211,77,.55)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+    boxShadow: "0 2px 10px rgba(161,98,7,.1),inset 0 1px 0 rgba(255,255,255,.7)",
+  },
+  sold: {
+    background: "linear-gradient(145deg,rgba(254,226,226,.96) 0%,rgba(252,165,165,.85) 100%)",
+    color: "#dc2626",
+    border: "1px solid rgba(252,165,165,.55)",
+    backdropFilter: "blur(10px)",
+    WebkitBackdropFilter: "blur(10px)",
+    boxShadow: "0 2px 10px rgba(220,38,38,.1),inset 0 1px 0 rgba(255,255,255,.6)",
+  },
 };
 const STATUS_CLS: Record<string, string> = { free:"", res:"", sold:"" };
 const STATUS_TJ:  Record<string, string> = { free: "Холӣ", res: "Брон", sold: "Фурӯхта" };
@@ -267,47 +288,9 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
     <div>
-      {/* Project info */}
-      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden mb-4">
-        {/* Photo banner if exists */}
-        {proj.photoFacade && (
-          <div className="relative h-36 sm:h-48 overflow-hidden">
-            <img src={proj.photoFacade} className="w-full h-full object-cover" alt={proj.name}/>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"/>
-            <div className="absolute bottom-0 left-0 px-4 pb-3">
-              <div className="text-white text-[16px] font-bold">{proj.name}</div>
-              <div className="text-white/70 text-[12px]">{proj.location}</div>
-            </div>
-            {proj.photoFloorPlan && (
-              <div className="absolute top-2 right-2">
-                <img src={proj.photoFloorPlan} className="w-16 h-16 object-cover rounded-lg border-2 border-white shadow-md" alt="Нақша"/>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="p-4 flex flex-wrap items-center gap-4">
-          {!proj.photoFacade && <div className="text-3xl">{proj.icon}</div>}
-          <div className="flex-1 min-w-0">
-            {!proj.photoFacade && <div className="text-[15px] font-semibold">{proj.name}</div>}
-            <div className="text-[12px] text-gray-400 mt-0.5">{proj.location} · {proj.floors} ошёна · {proj.sections} бахш{proj.completionDate?` · таҳвил: ${proj.completionDate}`:""}</div>
-            {proj.description && <div className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{proj.description}</div>}
-            <div className="flex items-center gap-2 mt-2">
-              <div className="prog-track flex-1 h-2 max-w-xs"><div className="prog-fill" style={{width:`${Math.round(sold/apts.length*100)}%`,height:"100%"}}/></div>
-              <span className="text-[11px] text-gray-500">{Math.round(sold/apts.length*100)}%</span>
-            </div>
-          </div>
-          <div className="flex gap-4 sm:gap-6 text-center">
-            <div><div className="text-[16px] sm:text-[18px] font-bold text-red-600">{sold}</div><div className="text-[10px] text-gray-400">Фурӯхта</div></div>
-            <div><div className="text-[16px] sm:text-[18px] font-bold text-amber-600">{res}</div><div className="text-[10px] text-gray-400">Брон</div></div>
-            <div><div className="text-[16px] sm:text-[18px] font-bold text-green-600">{free}</div><div className="text-[10px] text-gray-400">Холӣ</div></div>
-          </div>
-          <div className="text-right text-[11px] text-gray-500 hidden sm:block">
-            <div>Умумӣ: <b>{totalArea.toLocaleString()} м²</b></div>
-            <div className="mt-1">Фурӯхта: <b className="text-red-600">{soldArea.toLocaleString()} м²</b></div>
-            <div className="mt-1">Мавҷуд: <b className="text-green-600">{(totalArea-soldArea).toLocaleString()} м²</b></div>
-          </div>
-        </div>
-      </div>
+      {/* Project info — gallery + stats */}
+      <ProjectBanner proj={proj} sold={sold} res={res} free={free} apts={apts} totalArea={totalArea} soldArea={soldArea} usdRate={store.usdRate||10.92} payments={store.payments}/>
+
 
       {/* Filters */}
       <div className="flex gap-2 mb-3 items-center flex-wrap">
@@ -398,7 +381,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
       </div>
 
       {/* Tooltip */}
-      {tooltip&&<AptTooltip apt={tooltip.apt} x={tooltip.x} y={tooltip.y} payments={payments}/>}
+      {tooltip&&<AptTooltip apt={tooltip.apt} x={tooltip.x} y={tooltip.y} payments={payments} usdRate={store.usdRate||10.92}/>}
       {canEdit&&<div className="text-[10px] text-gray-400 mt-1 text-center">💡 Рост-клик → статусро зуд тағйир диҳед (Холӣ ↔ Брон)</div>}
     </div>
 
@@ -422,45 +405,195 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
   );
 }
 
+/* ── Project Banner with Gallery ─────────────────────────── */
+function ProjectBanner({proj,sold,res,free,apts,totalArea,soldArea,usdRate,payments}:any){
+  const [slide,setSlide]=React.useState(0);
+  const [planOpen,setPlanOpen]=React.useState(false);
+  const photos=[proj.photoFacade,proj.photoFloorPlan].filter(Boolean) as string[];
+  const soldIncome=apts.filter((a:any)=>a.status==="sold")
+    .reduce((s:number,a:any)=>s+(payments[a.id]??[]).reduce((x:number,p:any)=>x+p.sumTJS,0),0);
+  const soldIncomeUSD=Math.round(soldIncome/(usdRate||10.92));
+  const pct=apts.length>0?Math.round(sold/apts.length*100):0;
+  return(
+    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden mb-4">
+      {/* Gallery */}
+      {photos.length>0&&(
+        <div className="relative overflow-hidden" style={{height:photos.length>1?200:160}}>
+          {/* Slides */}
+          {photos.map((src,i)=>(
+            <div key={i} style={{
+              position:"absolute",inset:0,
+              transition:"opacity .45s cubic-bezier(.4,0,.2,1)",
+              opacity:slide===i?1:0,pointerEvents:slide===i?"auto":"none",
+            }}>
+              <img src={src} className="w-full h-full object-cover" alt=""
+                style={{filter:"brightness(.97) saturate(1.08)"}}/>
+              {/* Glass overlay for text readability */}
+              <div style={{position:"absolute",inset:0,background:"linear-gradient(to top,rgba(0,0,0,.65) 0%,rgba(0,0,0,.1) 50%,transparent 100%)"}}/>
+            </div>
+          ))}
+          {/* Project name overlay */}
+          <div className="absolute bottom-0 left-0 px-4 pb-3 z-10">
+            <div style={{fontSize:17,fontWeight:800,color:"#fff",textShadow:"0 1px 4px rgba(0,0,0,.5)",letterSpacing:-.3}}>{proj.name}</div>
+            <div style={{fontSize:11,color:"rgba(255,255,255,.7)"}}>{proj.location}</div>
+          </div>
+          {/* Floor plan badge */}
+          {proj.photoFloorPlan&&slide===0&&(
+            <button onClick={()=>setPlanOpen(true)}
+              className="absolute top-2 right-2 z-10"
+              style={{background:"rgba(255,255,255,.15)",backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,.3)",borderRadius:12,padding:"3px 8px",cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
+              <img src={proj.photoFloorPlan} style={{width:36,height:36,objectFit:"cover",borderRadius:8,border:"1px solid rgba(255,255,255,.4)"}} alt=""/>
+              <span style={{fontSize:9,color:"#fff",fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>Нақша</span>
+            </button>
+          )}
+          {/* Dots navigation */}
+          {photos.length>1&&(
+            <div className="absolute bottom-3 right-4 z-10 flex gap-1.5">
+              {photos.map((_,i)=>(
+                <button key={i} onClick={()=>setSlide(i)}
+                  style={{width:slide===i?20:6,height:6,borderRadius:3,background:slide===i?"#fff":"rgba(255,255,255,.45)",transition:"all .3s",border:"none",cursor:"pointer",padding:0}}/>
+              ))}
+            </div>
+          )}
+          {/* Slide arrows */}
+          {photos.length>1&&(
+            <>
+              <button onClick={()=>setSlide(s=>(s-1+photos.length)%photos.length)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-10"
+                style={{width:28,height:28,borderRadius:"50%",background:"rgba(0,0,0,.3)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,.2)",color:"#fff",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>‹</button>
+              <button onClick={()=>setSlide(s=>(s+1)%photos.length)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-10"
+                style={{width:28,height:28,borderRadius:"50%",background:"rgba(0,0,0,.3)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,.2)",color:"#fff",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>›</button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Stats row */}
+      <div className="p-4">
+        <div className="flex flex-wrap items-center gap-4">
+          {!proj.photoFacade&&<div className="text-3xl">{proj.icon}</div>}
+          <div className="flex-1 min-w-0">
+            {!proj.photoFacade&&<div className="text-[15px] font-semibold">{proj.name}</div>}
+            <div className="text-[12px] text-gray-400 mt-0.5">{proj.location} · {proj.floors} ошёна · {proj.sections} бахш{proj.completionDate?` · таҳвил: ${proj.completionDate}`:""}</div>
+            {proj.description&&<div className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{proj.description}</div>}
+            {/* Income dual currency */}
+            <div style={{display:"flex",gap:10,marginTop:8,flexWrap:"wrap"}}>
+              <span style={{fontSize:11,fontWeight:700,color:"#16a34a",background:"rgba(22,163,74,.08)",border:"1px solid rgba(22,163,74,.2)",borderRadius:20,padding:"2px 10px"}}>
+                {soldIncome>=1e6?(soldIncome/1e6).toFixed(2)+" М TJS":Math.round(soldIncome).toLocaleString("ru")+" TJS"}
+              </span>
+              <span style={{fontSize:11,fontWeight:700,color:"#2563eb",background:"rgba(37,99,235,.08)",border:"1px solid rgba(37,99,235,.2)",borderRadius:20,padding:"2px 10px"}}>
+                ≈ ${soldIncomeUSD.toLocaleString("ru")}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <div style={{flex:1,height:6,background:"#f3f4f6",borderRadius:3,overflow:"hidden",maxWidth:200}}>
+                <div style={{width:`${pct}%`,height:"100%",background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:3,transition:"width .4s"}}/>
+              </div>
+              <span className="text-[11px] text-gray-500 font-semibold">{pct}%</span>
+            </div>
+          </div>
+          {/* Status counters */}
+          <div className="flex gap-3 sm:gap-5 text-center">
+            {[{v:sold,l:"Фурӯхта",c:"#dc2626"},{v:res,l:"Брон",c:"#d97706"},{v:free,l:"Холӣ",c:"#16a34a"}].map(k=>(
+              <div key={k.l} style={{background:`${k.c}0d`,border:`1px solid ${k.c}25`,borderRadius:12,padding:"8px 14px"}}>
+                <div style={{fontSize:20,fontWeight:900,color:k.c,letterSpacing:-.5}}>{k.v}</div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:.5}}>{k.l}</div>
+              </div>
+            ))}
+          </div>
+          <div className="text-right text-[11px] text-gray-500 hidden sm:block">
+            <div>Умумӣ: <b>{totalArea.toLocaleString()} м²</b></div>
+            <div className="mt-1">Фурӯхта: <b style={{color:"#dc2626"}}>{soldArea.toLocaleString()} м²</b></div>
+            <div className="mt-1">Мавҷуд: <b style={{color:"#16a34a"}}>{(totalArea-soldArea).toLocaleString()} м²</b></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Floor plan lightbox */}
+      {planOpen&&proj.photoFloorPlan&&(
+        <div onClick={()=>setPlanOpen(false)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.75)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:20,overflow:"hidden",maxWidth:700,width:"100%",boxShadow:"0 24px 80px rgba(0,0,0,.35)"}}>
+            <div style={{padding:"14px 18px",borderBottom:"1px solid #f1f5f9",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+              <span style={{fontSize:14,fontWeight:700}}>Нақшаи корпус · {proj.name}</span>
+              <button onClick={()=>setPlanOpen(false)} style={{width:28,height:28,borderRadius:8,background:"#f8fafc",border:"1px solid #e2e8f0",cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+            </div>
+            <img src={proj.photoFloorPlan} style={{width:"100%",display:"block",maxHeight:"70vh",objectFit:"contain"}} alt="Нақша"/>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Tooltip ── */
-function AptTooltip({apt,x,y,payments}:{apt:Apartment;x:number;y:number;payments:any}) {
+function AptTooltip({apt,x,y,payments,usdRate=10.92}:{apt:Apartment;x:number;y:number;payments:any;usdRate?:number}) {
   const total=aptTotalPrice(apt.area,apt.pricePerSqm);
   const paid=(payments[apt.id]??[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
   const debt=Math.max(0,total-paid);
+  const paidPct=total>0?Math.round(paid/total*100):0;
   const stColor={free:"#16a34a",res:"#ca8a04",sold:"#dc2626"}[apt.status]??"#666";
+  const stBg  ={free:"rgba(22,163,74,.12)",res:"rgba(202,138,4,.12)",sold:"rgba(220,38,38,.12)"}[apt.status]??"#f5f5f3";
+  const totalUSD=Math.round(total/usdRate);
+  const paidUSDtjs=(payments[apt.id]??[]).filter((p:any)=>p.currency==="USD").reduce((s:number,p:any)=>s+p.sumOrig,0);
   const rooms=apt.rooms||"?";
+  // Position: try not to overflow viewport right edge
+  const left=Math.min(x+14,window.innerWidth-260);
   const style:React.CSSProperties={
-    position:"fixed",zIndex:200,left:x+14,top:y-10,
-    background:"#fff",border:"1px solid #e5e5e3",borderRadius:16,
-    boxShadow:"0 8px 32px rgba(0,0,0,.12)",minWidth:220,pointerEvents:"none",
+    position:"fixed",zIndex:200,left:left,top:Math.max(8,y-10),
+    background:"rgba(255,255,255,.97)",border:"1px solid rgba(0,0,0,.07)",borderRadius:18,
+    boxShadow:"0 12px 40px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06)",
+    minWidth:240,pointerEvents:"none",overflow:"hidden",
+    backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",
   };
   return (
     <div style={style}>
-      <div style={{padding:"12px 16px 10px",borderBottom:"1px solid #f5f5f3"}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-          <span style={{fontSize:16,fontWeight:700}}>Кв. {apt.number}</span>
-          <span style={{fontSize:10,padding:"2px 8px",borderRadius:20,fontWeight:600,background:stColor+"18",color:stColor}}>{STATUS_TJ[apt.status]}</span>
+      {/* Header */}
+      <div style={{padding:"12px 16px 10px",background:`linear-gradient(135deg,${stBg},transparent)`,borderBottom:"1px solid rgba(0,0,0,.05)"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
+          <span style={{fontSize:16,fontWeight:800,letterSpacing:-.3}}>Кв. {apt.number}</span>
+          <span style={{fontSize:10,padding:"3px 10px",borderRadius:20,fontWeight:700,background:stColor+"1a",color:stColor,border:`1px solid ${stColor}30`}}>{STATUS_TJ[apt.status]}</span>
         </div>
-        <div style={{fontSize:11,color:"#888",marginTop:2}}>{apt.floor}-ошёна · бахш {apt.section}</div>
+        <div style={{fontSize:10,color:"#94a3b8"}}>{apt.floor}-ошёна · бахш {apt.section} · {rooms}-хона · {apt.area} м²</div>
       </div>
-      <div style={{padding:"10px 16px",display:"flex",flexDirection:"column",gap:6}}>
-        {[
-          ["Майдон",     `${apt.area} м²`],
-          ["Хонаҳо",     `${rooms}-хона`],
-          ["Нарх",       `${total.toLocaleString()} TJS`],
-          apt.status!=="free"&&["Пардохта", `${paid.toLocaleString()} TJS`],
-          apt.status==="sold"&&debt>0&&["Қисмпардохт",`${debt.toLocaleString()} TJS`],
-          apt.client&&["Мизоҷ",apt.client],
-          apt.client&&apt.clientPhone&&["Телефон",apt.clientPhone],
-        ].filter(Boolean).map(([k,v]:any)=>(
-          <div key={k} style={{display:"flex",justifyContent:"space-between",gap:16}}>
-            <span style={{fontSize:11,color:"#888"}}>{k}</span>
-            <span style={{fontSize:11,fontWeight:600,color:k==="Қисмпардохт"?"#dc2626":"#1a1a1a"}}>{v}</span>
-          </div>
-        ))}
+      {/* Price dual-currency */}
+      <div style={{padding:"10px 16px 8px",borderBottom:"1px solid rgba(0,0,0,.05)",display:"flex",gap:12}}>
+        <div style={{flex:1}}>
+          <div style={{fontSize:9,color:"#94a3b8",marginBottom:2,textTransform:"uppercase",letterSpacing:1}}>Нарх TJS</div>
+          <div style={{fontSize:14,fontWeight:800,color:"#1a1a1a"}}>{total.toLocaleString("ru")}</div>
+        </div>
+        <div style={{width:1,background:"rgba(0,0,0,.06)"}}/>
+        <div style={{flex:1}}>
+          <div style={{fontSize:9,color:"#94a3b8",marginBottom:2,textTransform:"uppercase",letterSpacing:1}}>Нарх USD</div>
+          <div style={{fontSize:14,fontWeight:800,color:"#2563eb"}}>${totalUSD.toLocaleString("ru")}</div>
+        </div>
+      </div>
+      {/* Details */}
+      <div style={{padding:"8px 16px",display:"flex",flexDirection:"column",gap:5}}>
+        {apt.status!=="free"&&(
+          <>
+            <div style={{display:"flex",justifyContent:"space-between"}}>
+              <span style={{fontSize:11,color:"#888"}}>Пардохта</span>
+              <div style={{textAlign:"right"}}>
+                <span style={{fontSize:11,fontWeight:700,color:"#16a34a"}}>{paid.toLocaleString("ru")} TJS</span>
+                {paidUSDtjs>0&&<span style={{fontSize:9,color:"#3b82f6",marginLeft:6}}>${paidUSDtjs.toLocaleString("ru")}</span>}
+              </div>
+            </div>
+            {/* Payment progress */}
+            <div style={{height:4,borderRadius:2,background:"rgba(0,0,0,.08)",overflow:"hidden",marginBottom:2}}>
+              <div style={{height:"100%",width:`${paidPct}%`,background:"#22c55e",borderRadius:2,transition:"width .4s"}}/>
+            </div>
+            <div style={{display:"flex",justifyContent:"space-between"}}>
+              <span style={{fontSize:9,color:"#94a3b8"}}>{paidPct}% пардохт</span>
+              {debt>0&&<span style={{fontSize:9,fontWeight:700,color:"#dc2626"}}>−{debt.toLocaleString("ru")} TJS</span>}
+            </div>
+          </>
+        )}
+        {apt.client&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontSize:11,color:"#888"}}>Мизоҷ</span><span style={{fontSize:11,fontWeight:600,color:"#1a1a1a",maxWidth:130,textAlign:"right",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{apt.client}</span></div>}
+        {apt.client&&apt.clientPhone&&<div style={{display:"flex",justifyContent:"space-between"}}><span style={{fontSize:11,color:"#888"}}>Тел</span><span style={{fontSize:11,fontWeight:600,color:"#1a1a1a"}}>{apt.clientPhone}</span></div>}
       </div>
       <div style={{padding:"6px 16px 10px",fontSize:10,color:"#bbb",textAlign:"center"}}>
-        {apt.status==="free"?"Клик → шартнома / брон":"Клик → пардохт / маълумот"}
+        {apt.status==="free"?"↑ Клик → шартнома / брон":"↑ Клик → пардохт / маълумот"}
       </div>
     </div>
   );
@@ -792,11 +925,17 @@ function ContractForm({apt,store,onSaved}:any) {
   const lbl="text-[11px] text-gray-400 block mb-1";
   return (
     <div>
-      <div className="bg-gray-50 rounded-xl p-3 mb-4 flex items-center justify-between">
-        <div><div className="text-[14px] font-bold">Кв. {apt.number}</div><div className="text-[11px] text-gray-400">{apt.area}м² · {apt.floor}-ошёна · {apt.rooms||"?"}-хона</div></div>
-        <div className="text-right">
-          <div className="text-[13px] font-semibold">{total.toLocaleString()} TJS</div>
-          <button onClick={()=>setShowPriceEdit(p=>!p)} className="text-[10px] text-amber-600 hover:underline mt-0.5">💰 Нарх тағйир додан</button>
+      <div style={{background:"linear-gradient(135deg,#f8fafc,#f1f5f9)",borderRadius:14,padding:"12px 14px",marginBottom:14,border:"1px solid #e2e8f0"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:8}}>
+          <div>
+            <div style={{fontSize:14,fontWeight:800}}>Кв. {apt.number}</div>
+            <div style={{fontSize:11,color:"#94a3b8"}}>{apt.area}м² · {apt.floor}-ошёна · {apt.rooms||"?"}-хона</div>
+          </div>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:14,fontWeight:800,color:"#0f172a"}}>{total.toLocaleString("ru")} TJS</div>
+            <div style={{fontSize:11,color:"#3b82f6",fontWeight:700}}>≈ ${Math.round(total/form.usd).toLocaleString("ru")} USD</div>
+            <button onClick={()=>setShowPriceEdit(p=>!p)} style={{fontSize:10,color:"#d97706",background:"none",border:"none",cursor:"pointer",padding:0,marginTop:2}}>💰 Нарх тағйир додан</button>
+          </div>
         </div>
       </div>
       {showPriceEdit&&(
@@ -824,7 +963,10 @@ function ContractForm({apt,store,onSaved}:any) {
         </div>
       )}
       <div className="space-y-2.5">
-        <div className="text-[11px] font-semibold text-gray-500 border-b border-gray-100 pb-1.5">1. Маълумоти харидор</div>
+        <div className="text-[11px] font-semibold text-gray-500 border-b border-gray-100 pb-1.5 flex items-center justify-between">
+          <span>1. Маълумоти харидор</span>
+          <PassportScanner onParsed={(d:any)=>setForm(p=>({...p,...d}))}/>
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={lbl}>Насаб ва ном*</label><input className={inp} value={form.name} onChange={e=>ff("name")(e.target.value)} placeholder="Исмоилов Баҳодур"/></div>
           <div><label className={lbl}>Телефон</label><input className={inp} value={form.phone} onChange={e=>ff("phone")(e.target.value)} placeholder="+992 900 00-00-00"/></div>
@@ -1957,6 +2099,130 @@ function SetupPanel({store}:any) {
         </div>
         <div className="mt-4 text-[11px] text-gray-400 bg-blue-50 rounded-xl px-3 py-2">
           💡 Баъди клик «Идома» шумо ҳар хонаро дастӣ танзим мекунед
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Passport Scanner ── */
+function PassportScanner({onParsed}:{onParsed:(d:any)=>void}){
+  const [open,setOpen]=React.useState(false);
+  const [img,setImg]=React.useState<string|null>(null);
+  const [busy,setBusy]=React.useState(false);
+  const [msg,setMsg]=React.useState("");
+  const fileRef=React.useRef<HTMLInputElement>(null);
+
+  // Heuristic parser — tries to extract Tajik / Russian passport fields from raw text lines
+  function parsePassportText(lines:string[]){
+    const joined=lines.join(" ").toUpperCase();
+    const result:any={};
+    // Series + number: A 1234567 or A1234567 or АА 1234567
+    const snm=joined.match(/\b([A-ZА-Я]{1,2})\s*(\d{7})\b/);
+    if(snm) result.pass=snm[1]+" "+snm[2];
+    // DOB: DD.MM.YYYY or DD/MM/YYYY
+    const dob=joined.match(/\b(\d{2})[./](\d{2})[./](\d{4})\b/);
+    if(dob) result.dob=`${dob[3]}-${dob[2]}-${dob[1]}`;
+    // Name — look for surname + name line (all caps 2-3 words) — rough heuristic
+    const nameLine=lines.find(l=>/^[А-ЯЁЪ\s-]{8,40}$/.test(l.trim())&&l.trim().split(/\s+/).length>=2);
+    if(nameLine){
+      const parts=nameLine.trim().split(/\s+/);
+      result.name=parts.map((w:string)=>w.charAt(0)+w.slice(1).toLowerCase()).join(" ");
+    }
+    return result;
+  }
+
+  async function processImage(dataUrl:string){
+    setBusy(true);setMsg("Паспорт хонда мешавад...");
+    try{
+      // We use browser-only canvas to enhance contrast, then call Tesseract if available
+      // Fallback: show image + manual confirm
+      const {data:{text}}=await (window as any).Tesseract.recognize(dataUrl,"rus+tgk",{logger:()=>{}});
+      const lines=text.split("\n").map((l:string)=>l.trim()).filter(Boolean);
+      const parsed=parsePassportText(lines);
+      if(Object.keys(parsed).length){
+        setMsg(`✓ Ёфт: ${Object.keys(parsed).join(", ")}`);
+        onParsed(parsed);
+        setTimeout(()=>{setOpen(false);setImg(null);setMsg("");},1200);
+      } else {
+        setMsg("Маълумот ёфт нашуд — дастӣ пур кунед");
+      }
+    } catch {
+      // Tesseract not loaded or error — just show image for manual entry
+      setMsg("Акс гирифта шуд — майдонҳоро дастӣ пур кунед");
+    }
+    setBusy(false);
+  }
+
+  function handleFile(e:React.ChangeEvent<HTMLInputElement>){
+    const file=e.target.files?.[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const dataUrl=ev.target?.result as string;
+      setImg(dataUrl);
+      processImage(dataUrl);
+    };
+    reader.readAsDataURL(file);
+    e.target.value="";
+  }
+
+  if(!open) return(
+    <button type="button" onClick={()=>setOpen(true)}
+      style={{display:"inline-flex",alignItems:"center",gap:5,padding:"4px 10px",borderRadius:20,background:"linear-gradient(135deg,#2563eb,#1d4ed8)",color:"#fff",border:"none",fontSize:10,fontWeight:700,cursor:"pointer",boxShadow:"0 2px 8px rgba(37,99,235,.35)",letterSpacing:.3}}>
+      📷 Скан паспорт
+    </button>
+  );
+
+  return(
+    <div style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.6)",backdropFilter:"blur(6px)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{background:"#fff",borderRadius:20,width:"100%",maxWidth:420,overflow:"hidden",boxShadow:"0 24px 80px rgba(0,0,0,.3)"}}>
+        {/* Header */}
+        <div style={{padding:"16px 20px 14px",borderBottom:"1px solid #f1f5f9",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <div>
+            <div style={{fontSize:14,fontWeight:800,color:"#0f172a"}}>📷 Скани паспорт</div>
+            <div style={{fontSize:11,color:"#94a3b8",marginTop:2}}>Акс гиред ё файл бор кунед — майдонҳо худкор пур мешаванд</div>
+          </div>
+          <button onClick={()=>{setOpen(false);setImg(null);setMsg("");}} style={{width:28,height:28,borderRadius:8,background:"#f8fafc",border:"1px solid #e2e8f0",cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+        </div>
+        <div style={{padding:20}}>
+          {/* Camera / Gallery buttons */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+            <label style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:6,padding:"16px 8px",background:"linear-gradient(135deg,rgba(37,99,235,.06),rgba(37,99,235,.1))",border:"1.5px dashed rgba(37,99,235,.35)",borderRadius:14,cursor:"pointer",transition:"all .2s"}}>
+              <span style={{fontSize:24}}>📷</span>
+              <span style={{fontSize:11,fontWeight:700,color:"#2563eb"}}>Камера</span>
+              <span style={{fontSize:9,color:"#94a3b8",textAlign:"center"}}>Паспортро акс гиред</span>
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFile}/>
+            </label>
+            <label style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:6,padding:"16px 8px",background:"linear-gradient(135deg,rgba(139,92,246,.06),rgba(139,92,246,.1))",border:"1.5px dashed rgba(139,92,246,.35)",borderRadius:14,cursor:"pointer",transition:"all .2s"}}>
+              <span style={{fontSize:24}}>🖼️</span>
+              <span style={{fontSize:11,fontWeight:700,color:"#7c3aed"}}>Галерея</span>
+              <span style={{fontSize:9,color:"#94a3b8",textAlign:"center"}}>Аз телефон интихоб кунед</span>
+              <input type="file" accept="image/*" className="hidden" onChange={handleFile}/>
+            </label>
+          </div>
+          {/* Preview */}
+          {img&&(
+            <div style={{borderRadius:12,overflow:"hidden",marginBottom:12,border:"1px solid #e2e8f0",position:"relative"}}>
+              <img src={img} style={{width:"100%",maxHeight:220,objectFit:"contain",background:"#f8fafc",display:"block"}}/>
+              {busy&&(
+                <div style={{position:"absolute",inset:0,background:"rgba(255,255,255,.85)",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:8}}>
+                  <div style={{width:28,height:28,border:"3px solid rgba(37,99,235,.2)",borderTopColor:"#2563eb",borderRadius:"50%",animation:"spin .7s linear infinite"}}/>
+                  <span style={{fontSize:11,color:"#2563eb",fontWeight:600}}>Хонда мешавад...</span>
+                </div>
+              )}
+            </div>
+          )}
+          {/* Status message */}
+          {msg&&(
+            <div style={{padding:"8px 12px",borderRadius:10,background:msg.startsWith("✓")?"#f0fdf4":"#eff6ff",border:`1px solid ${msg.startsWith("✓")?"#bbf7d0":"#bfdbfe"}`,fontSize:11,color:msg.startsWith("✓")?"#16a34a":"#1d4ed8",marginBottom:12}}>
+              {msg}
+            </div>
+          )}
+          {/* Manual entry hint */}
+          <div style={{fontSize:10,color:"#94a3b8",textAlign:"center",lineHeight:1.5}}>
+            💡 Барои беҳтар кор кардан: паспортро дар рӯшноии хуб акс гиред.<br/>
+            Агар автоматӣ пур нашуд — майдонҳоро дастӣ пур кунед.
+          </div>
         </div>
       </div>
     </div>
