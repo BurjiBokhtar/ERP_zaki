@@ -469,12 +469,21 @@ export default function OmorPage() {
         <section className="omor-section omor-fade-1" style={{ marginBottom: 20 }}>
           <SH icon="🏢" label="Фурӯши хонаҳо" color="#25C26E" href="/crm" onNav={nav} />
 
-          {/* 4 KPI */}
-          <div className="omor-4col" style={{ ...g4, marginBottom: 18 }}>
-            <KPI label="Пардохта · TJS"  value={fmtM(salesPaidTJS)}           color="#22c55e" sub={`${sold.length} хона`}               delay={0}    />
-            <KPI label="Пардохта · USD"  value={fmtU(salesPaidUSD)}            color="#3b82f6" sub={`≈ ${fmtM(salesPaidUSD * rate)}`}     delay={0.06} />
-            <KPI label="Қисмпардохт"    value={fmtM(salesDebt)}               color="#ef4444" sub="Умумий қарздорӣ"                      delay={0.12} />
-            <KPI label="Потенсиал"       value={fmtM(potential)}               color="#8b5cf6" sub={`${free.length} хонаи холӣ`}          delay={0.18} />
+          {/* Mineaction-style gradient stat cards */}
+          <div className="omor-4col" style={{ ...g4, marginBottom: 20 }}>
+            {[
+              {icon:"💵",label:"Пардохта · TJS",val:fmtM(salesPaidTJS),sub:`${sold.length} хона фурӯхта`,bg:"linear-gradient(135deg,#dcfce7,#bbf7d0)",ic:"rgba(22,163,74,.15)",c:"#15803d"},
+              {icon:"💲",label:"Пардохта · USD",val:fmtU(salesPaidUSD),sub:`≈ ${fmtM(salesPaidUSD*rate)}`,bg:"linear-gradient(135deg,#dbeafe,#bfdbfe)",ic:"rgba(37,99,235,.15)",c:"#1d4ed8"},
+              {icon:"⚠️",label:"Қисмпардохт",  val:fmtM(salesDebt),   sub:"Умумий қарздорӣ",             bg:"linear-gradient(135deg,#fee2e2,#fecaca)",ic:"rgba(220,38,38,.15)", c:"#dc2626"},
+              {icon:"🏗",label:"Потенсиал",    val:fmtM(potential),   sub:`${free.length} хонаи холӣ`,  bg:"linear-gradient(135deg,#ede9fe,#ddd6fe)",ic:"rgba(109,40,217,.15)",c:"#7c3aed"},
+            ].map((k,i)=>(
+              <div key={k.label} className="omor-stat-card omor-fade" style={{background:k.bg,animationDelay:`${i*.07}s`}}>
+                <div className="omor-stat-icon" style={{background:k.ic}}>{k.icon}</div>
+                <div style={{fontSize:10,color:k.c,fontWeight:600,marginBottom:6,opacity:.7}}>{k.label}</div>
+                <div style={{fontSize:16,fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1.1}}>{k.val}</div>
+                <div style={{fontSize:9,color:k.c,opacity:.65,marginTop:5}}>{k.sub}</div>
+              </div>
+            ))}
           </div>
 
           {/* Charts */}

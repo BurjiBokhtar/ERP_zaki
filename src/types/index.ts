@@ -79,6 +79,8 @@ export interface Apartment {
   transactionType?: TransactionType;
   previousOwners?: PreviousOwner[];
   barterDetails?: BarterDetails;
+  floorPlan?: string;       // base64 image of this apartment's floor plan
+  aptPhoto?: string;        // base64 photo of the apartment
 }
 
 export interface PreviousOwner {

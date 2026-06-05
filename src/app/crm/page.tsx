@@ -238,29 +238,40 @@ export default function CrmPage() {
           ))}
         </div>
 
-        {/* Project tabs */}
-        <div className="flex gap-2 mb-4 flex-wrap">
+        {/* Project tabs — centered */}
+        <div style={{display:"flex",justifyContent:"center",marginBottom:16,flexWrap:"wrap",gap:8}}>
           {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).map((p:any) => {
             const pa = getApts(p.id);
-            const pct = pa.length > 0 ? Math.round(pa.filter(a=>a.status==="sold").length / pa.length * 100) : 0;
+            const ps = pa.filter(a=>a.status==="sold").length;
+            const pct = pa.length > 0 ? Math.round(ps / pa.length * 100) : 0;
+            const isActive = selProj===p.id;
             return (
               <button key={p.id} onClick={() => { setSelProj(p.id); setSelApt(null); setTab("chess"); }}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-[12px] border transition-all ${selProj===p.id?"bg-[#1a1a1a] text-white border-transparent":"bg-white border-gray-100 text-gray-600 hover:border-gray-200"}`}>
-                <span>{p.icon}</span><span>{p.name}</span>
-                {selProj!==p.id&&<span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${pct>=70?"bg-green-50 text-green-700":pct>=40?"bg-amber-50 text-amber-700":"bg-gray-100 text-gray-500"}`}>{pct}%</span>}
+                style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",borderRadius:14,fontSize:12,cursor:"pointer",fontFamily:"inherit",transition:"all .2s",
+                  background:isActive?"#1a1a1a":"#fff",color:isActive?"#fff":"#374151",
+                  boxShadow:isActive?"0 4px 14px rgba(0,0,0,.18)":"0 1px 4px rgba(0,0,0,.06)",
+                  border:isActive?"none":"1px solid #e5e7eb"} as React.CSSProperties}>
+                <span style={{fontSize:16}}>{p.icon}</span>
+                <span style={{fontWeight:isActive?700:500}}>{p.name}</span>
+                <span style={{fontSize:9,padding:"2px 8px",borderRadius:20,fontWeight:700,
+                  background:isActive?"rgba(255,255,255,.15)":pct>=70?"#dcfce7":pct>=40?"#fef9c3":"#f3f4f6",
+                  color:isActive?"#fff":pct>=70?"#16a34a":pct>=40?"#a16207":"#6b7280"}}>{pct}%</span>
               </button>
             );
           })}
         </div>
 
-        {/* Inner tabs */}
-        <div className="flex gap-1 border-b border-gray-200 mb-5">
-          {[["chess","Шахматка"],["clients","Мизоҷон"],["setup","Созиши лоиҳа"]].map(([k,l]) => (
-            <button key={k} onClick={() => setTab(k)}
-              className={`text-[12px] px-4 py-2 border-b-2 transition-colors ${tab===k?"border-[#1a1a1a] text-[#1a1a1a] font-medium":"border-transparent text-gray-400 hover:text-gray-600"}`}>
-              {l}
-            </button>
-          ))}
+        {/* Inner tabs — centered */}
+        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
+          <div style={{display:"flex",gap:2,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:14,padding:3}}>
+            {[["chess","🏠 Шахматка"],["clients","👥 Мизоҷон"],["setup","⚙️ Созиш"]].map(([k,l]) => (
+              <button key={k} onClick={() => setTab(k)}
+                style={{fontSize:11,padding:"6px 14px",borderRadius:10,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
+                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
 
         {tab==="chess"   && proj && <ChessPanel proj={proj} apts={apts} selApt={selApt} onSelect={(a: any)=>{setSelApt(a);setTimeout(()=>document.getElementById("apt-panel")?.scrollIntoView({behavior:"smooth",block:"nearest"}),100);}} store={store} canEdit={canEdit} userName={authUser?.name??""} />}
@@ -360,6 +371,10 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       <span className="text-[9px] opacity-80 leading-none">{apt.area}м²</span>
                       {/* Rooms */}
                       <span className="text-[9px] opacity-70 leading-none">{apt.rooms||"?"}-хона</span>
+                      {/* Floor plan icon */}
+                      {(apt as any).floorPlan&&(
+                        <div className="absolute top-0.5 left-1" style={{fontSize:8,opacity:.7}} title="Нақша мавҷуд">📐</div>
+                      )}
                       {/* Debt indicator */}
                       {hasDebt&&(
                         <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" title={`Қисмпардохт ${paidPct}%`}/>
@@ -621,8 +636,8 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
 
   const aptContract = store.contracts?.[apt.id];
   const tabs = (apt.status==="free"&&!aptContract)
-    ? [["contract","Шартнома"]]
-    : [["payment","Пардохтҳо"],["info","Маълумот"],["history","Таърих"],["contract","Шартнома"]];
+    ? [["contract","Шартнома"],["plan","Нақша"]]
+    : [["payment","Пардохтҳо"],["info","Маълумот"],["plan","Нақша"],["history","Таърих"],["contract","Шартнома"]];
 
   if(showReceipt!==null){
     const pay=pays.find((p:any)=>p.id===showReceipt);
@@ -768,20 +783,142 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
           )}
         </div>
       )}
-      <div className="flex gap-1 px-5 py-2 border-b border-gray-50 flex-wrap">
-        {tabs.map(([k,l]:any)=>(
-          <button key={k} onClick={()=>setTab(k)}
-            className={`text-[12px] px-3 py-1.5 rounded-lg transition-all ${tab===k?"bg-[#1a1a1a] text-white":"text-gray-500 hover:bg-gray-50"}`}>
-            {l}
-          </button>
-        ))}
+      {/* Centered tabs */}
+      <div style={{display:"flex",justifyContent:"center",padding:"8px 12px",borderBottom:"1px solid #f8fafc"}}>
+        <div style={{display:"flex",gap:2,background:"#f8fafc",borderRadius:12,padding:3}}>
+          {tabs.map(([k,l]:any)=>(
+            <button key={k} onClick={()=>setTab(k)}
+              style={{fontSize:11,padding:"5px 10px",borderRadius:9,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
+                background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400,whiteSpace:"nowrap"}}>
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="p-5">
         {tab==="payment"&&<PaymentTab apt={apt} pays={pays} total={total} paid={paid} canEdit={canEdit} usdRate={usdRate} addPayment={addPayment} userName={userName} onShowReceipt={setShowReceipt} onReceiptReady={setShowReceipt} editPayment={editPayment} deletePayment={deletePayment}/>}
         {tab==="info"&&<ClientInfoTab apt={apt} contract={contract} updateApt={updateApt} canEdit={canEdit} reassignOwner={reassignOwner}/>}
+        {tab==="plan"&&<AptPlanTab apt={apt} updateApt={updateApt} canEdit={canEdit}/>}
         {tab==="history"&&<HistoryTab apt={apt}/>}
         {tab==="contract"&&<ContractTab apt={apt} contract={contract} store={store} canEdit={canEdit} onSaved={()=>setTab("payment")}/>}
       </div>
+    </div>
+  );
+}
+
+/* ── Apt Plan Tab ── */
+function AptPlanTab({apt,updateApt,canEdit}:{apt:any;updateApt:any;canEdit:boolean}){
+  const [planOpen,setPlanOpen]=React.useState(false);
+
+  function handleFile(e:React.ChangeEvent<HTMLInputElement>,field:"floorPlan"|"aptPhoto"){
+    const file=e.target.files?.[0];if(!file)return;
+    if(file.size>15*1024*1024){alert("Файл аз 15МБ зиёд аст");return;}
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const MAX=1400;
+      const canvas=document.createElement("canvas");
+      const r=Math.min(MAX/img.width,MAX/img.height,1);
+      canvas.width=Math.round(img.width*r);
+      canvas.height=Math.round(img.height*r);
+      canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);
+      updateApt(apt.id,{[field]:canvas.toDataURL("image/jpeg",0.82)});
+      URL.revokeObjectURL(url);
+    };
+    img.src=url;
+    e.target.value="";
+  }
+
+  const S={
+    uploadBox:{border:"2px dashed #e2e8f0",borderRadius:16,overflow:"hidden",cursor:"pointer",transition:"border-color .2s",background:"#fafafa"},
+    uploadInner:{display:"flex",flexDirection:"column" as const,alignItems:"center",justifyContent:"center",gap:6,height:120,padding:12},
+  };
+
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:14}}>
+      {/* Floor plan */}
+      <div>
+        <div style={{fontSize:11,fontWeight:700,color:"#334155",marginBottom:8,display:"flex",alignItems:"center",gap:6}}>
+          📐 Нақшаи квартира
+          {apt.floorPlan&&<button onClick={()=>updateApt(apt.id,{floorPlan:null})}
+            style={{fontSize:9,color:"#dc2626",background:"none",border:"none",cursor:"pointer",marginLeft:"auto"}}>🗑 Ҳазф</button>}
+        </div>
+        {apt.floorPlan?(
+          <div style={{position:"relative",borderRadius:14,overflow:"hidden",border:"1px solid #e2e8f0",cursor:"pointer"}}
+            onClick={()=>setPlanOpen(true)}>
+            <img src={apt.floorPlan} style={{width:"100%",maxHeight:220,objectFit:"contain",display:"block",background:"#f8fafc"}}/>
+            <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0)",transition:"background .2s",display:"flex",alignItems:"center",justifyContent:"center"}}
+              onMouseOver={e=>(e.currentTarget.style.background="rgba(0,0,0,.35)")}
+              onMouseOut={e=>(e.currentTarget.style.background="rgba(0,0,0,0)")}>
+              <span style={{fontSize:10,color:"#fff",fontWeight:700,opacity:0,transition:"opacity .2s"}}
+                onMouseOver={e=>(e.currentTarget.style.opacity="1")}
+                onMouseOut={e=>(e.currentTarget.style.opacity="0")}>🔍 Калон кунед</span>
+            </div>
+            {canEdit&&(
+              <label style={{position:"absolute",bottom:6,right:6,background:"rgba(255,255,255,.9)",backdropFilter:"blur(6px)",border:"1px solid #e2e8f0",borderRadius:8,padding:"3px 9px",fontSize:9,fontWeight:700,color:"#334155",cursor:"pointer"}}>
+                ✏️ Иваз
+                <input type="file" accept="image/*" style={{display:"none"}} onChange={e=>handleFile(e,"floorPlan")}/>
+              </label>
+            )}
+          </div>
+        ):canEdit?(
+          <label style={S.uploadBox}>
+            <div style={S.uploadInner}>
+              <span style={{fontSize:28}}>📐</span>
+              <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Нақша бор кунед</span>
+              <span style={{fontSize:10,color:"#94a3b8",textAlign:"center"}}>Нақшаи квартираро аз телефон ё компютер интихоб кунед</span>
+              <span style={{fontSize:9,color:"#cbd5e1"}}>JPG, PNG, PDF — то 15 МБ</span>
+            </div>
+            <input type="file" accept="image/*" style={{display:"none"}} onChange={e=>handleFile(e,"floorPlan")}/>
+          </label>
+        ):(
+          <div style={{textAlign:"center",padding:"32px 0",color:"#94a3b8",fontSize:12}}>Нақша вуҷуд надорад</div>
+        )}
+      </div>
+
+      {/* Apt photo */}
+      <div>
+        <div style={{fontSize:11,fontWeight:700,color:"#334155",marginBottom:8,display:"flex",alignItems:"center",gap:6}}>
+          🏠 Аксҳои квартира
+          {apt.aptPhoto&&<button onClick={()=>updateApt(apt.id,{aptPhoto:null})}
+            style={{fontSize:9,color:"#dc2626",background:"none",border:"none",cursor:"pointer",marginLeft:"auto"}}>🗑 Ҳазф</button>}
+        </div>
+        {apt.aptPhoto?(
+          <div style={{borderRadius:14,overflow:"hidden",border:"1px solid #e2e8f0",position:"relative"}}>
+            <img src={apt.aptPhoto} style={{width:"100%",maxHeight:180,objectFit:"cover",display:"block"}}/>
+            {canEdit&&(
+              <label style={{position:"absolute",bottom:6,right:6,background:"rgba(255,255,255,.9)",backdropFilter:"blur(6px)",border:"1px solid #e2e8f0",borderRadius:8,padding:"3px 9px",fontSize:9,fontWeight:700,color:"#334155",cursor:"pointer"}}>
+                ✏️ Иваз
+                <input type="file" accept="image/*" style={{display:"none"}} onChange={e=>handleFile(e,"aptPhoto")}/>
+              </label>
+            )}
+          </div>
+        ):canEdit?(
+          <label style={S.uploadBox}>
+            <div style={{...S.uploadInner,height:100}}>
+              <span style={{fontSize:24}}>🏠</span>
+              <span style={{fontSize:11,fontWeight:700,color:"#334155"}}>Аксро бор кунед</span>
+              <span style={{fontSize:9,color:"#94a3b8"}}>Акс аз дохили ё берун квартира</span>
+            </div>
+            <input type="file" accept="image/*" style={{display:"none"}} onChange={e=>handleFile(e,"aptPhoto")}/>
+          </label>
+        ):(
+          <div style={{textAlign:"center",padding:"20px 0",color:"#94a3b8",fontSize:12}}>Акс вуҷуд надорад</div>
+        )}
+      </div>
+
+      {/* Floor plan lightbox */}
+      {planOpen&&apt.floorPlan&&(
+        <div onClick={()=>setPlanOpen(false)} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.8)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:20,overflow:"hidden",maxWidth:800,width:"100%",boxShadow:"0 24px 80px rgba(0,0,0,.4)"}}>
+            <div style={{padding:"14px 18px",borderBottom:"1px solid #f1f5f9",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+              <span style={{fontSize:14,fontWeight:700}}>📐 Нақшаи кв. {apt.number} · {apt.area}м² · {apt.rooms||"?"}-хона</span>
+              <button onClick={()=>setPlanOpen(false)} style={{width:28,height:28,borderRadius:8,background:"#f8fafc",border:"1px solid #e2e8f0",cursor:"pointer",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+            </div>
+            <img src={apt.floorPlan} style={{width:"100%",display:"block",maxHeight:"75vh",objectFit:"contain",background:"#f8fafc"}}/>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1006,13 +1143,13 @@ function ContractForm({apt,store,onSaved}:any) {
                   }}/>
                 <button type="button" onClick={()=>ff("downMode")(form.downMode==="sum"?"pct":"sum")}
                   className="px-2 py-1 bg-gray-100 rounded-lg text-[10px] font-medium whitespace-nowrap hover:bg-gray-200">
-                  {form.downMode==="sum"?"TJS →%":"% →TJS"}
+                  {form.downMode==="sum"?`${form.currency} →%`:`% →${form.currency}`}
                 </button>
               </div>
               <div className="text-[10px] text-gray-400 mt-0.5">
                 {form.downMode==="sum"
                   ? `${form.downSum>0?form.down:0}% · боқӣ: ${(totalDisp-form.downSum).toLocaleString()} ${form.currency}`
-                  : `${downSum.toLocaleString()} ${form.currency} · боқӣ: ${(totalDisp-downSum).toLocaleString()}`
+                  : `${downSum.toLocaleString()} ${form.currency} · боқӣ: ${(totalDisp-downSum).toLocaleString()} ${form.currency}`
                 }
               </div>
             </div>

@@ -1,14 +1,13 @@
 /* ════════════════════════════════════════
-   ОМОР v2 — Full Analytics Dashboard
-   Импортируй только в omor/page.tsx
+   ОМОР v3 — Mineaction-style Design
 ════════════════════════════════════════ */
 
 /* ── Base ── */
-.omor-root { background: #f0f4f8; min-height: 100vh; }
+.omor-root { background: #f5f7fa; min-height: 100vh; }
 
-/* ── Entry animations ── */
+/* ── Animations ── */
 @keyframes omorFadeUp {
-  from { opacity: 0; transform: translateY(22px); }
+  from { opacity: 0; transform: translateY(18px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes omorGlowOrb1 {
@@ -19,160 +18,163 @@
   0%,100% { transform: translate(0,0) scale(1); }
   50%     { transform: translate(-30px,40px) scale(1.1); }
 }
-@keyframes omorCountUp {
-  from { opacity:0; transform:translateY(8px); }
-  to   { opacity:1; transform:translateY(0); }
-}
-@keyframes omorBarGrow {
+@keyframes omorBarFill {
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
 }
+@keyframes omorCountUp {
+  from { opacity:0; transform:translateY(6px); }
+  to   { opacity:1; transform:translateY(0); }
+}
 @keyframes omorPulse {
   0%,100% { box-shadow: 0 0 0 0 rgba(37,194,110,.5); }
-  70%     { box-shadow: 0 0 0 8px rgba(37,194,110,0); }
+  70%     { box-shadow: 0 0 0 9px rgba(37,194,110,0); }
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.omor-fade   { animation: omorFadeUp .55s ease both; }
-.omor-fade-1 { animation: omorFadeUp .55s ease .1s both; }
-.omor-fade-2 { animation: omorFadeUp .55s ease .2s both; }
-.omor-fade-3 { animation: omorFadeUp .55s ease .3s both; }
-.omor-fade-4 { animation: omorFadeUp .55s ease .4s both; }
-.omor-fade-5 { animation: omorFadeUp .55s ease .5s both; }
+.omor-fade   { animation: omorFadeUp .5s ease both; }
+.omor-fade-1 { animation: omorFadeUp .5s ease .08s both; }
+.omor-fade-2 { animation: omorFadeUp .5s ease .16s both; }
+.omor-fade-3 { animation: omorFadeUp .5s ease .24s both; }
+.omor-fade-4 { animation: omorFadeUp .5s ease .32s both; }
+.omor-fade-5 { animation: omorFadeUp .5s ease .40s both; }
 
 /* ── Background orbs ── */
 .omor-orb {
   position: fixed; border-radius: 50%;
-  filter: blur(90px); pointer-events: none; z-index: 0;
+  filter: blur(100px); pointer-events: none; z-index: 0;
 }
 .omor-orb-1 {
-  width:600px; height:600px; background:rgba(37,194,110,.06);
-  top:-160px; left:-180px;
-  animation: omorGlowOrb1 16s ease-in-out infinite alternate;
+  width:500px; height:500px; background:rgba(37,194,110,.05);
+  top:-140px; left:-160px;
+  animation: omorGlowOrb1 18s ease-in-out infinite alternate;
 }
 .omor-orb-2 {
-  width:500px; height:500px; background:rgba(59,130,246,.05);
-  bottom:-100px; right:-140px;
-  animation: omorGlowOrb2 20s ease-in-out infinite alternate;
+  width:400px; height:400px; background:rgba(59,130,246,.04);
+  bottom:-90px; right:-120px;
+  animation: omorGlowOrb2 22s ease-in-out infinite alternate;
 }
 
-/* ── HERO ── */
+/* ── HERO (dark gradient) ── */
 .omor-hero {
-  background: linear-gradient(135deg,#0c1e2b 0%,#133040 45%,#0b2e20 100%);
+  background: linear-gradient(135deg,#0c1e2b 0%,#133040 48%,#0b2e20 100%);
   border-radius: 24px;
   padding: 32px 36px;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0,0,0,.18), 0 4px 16px rgba(0,0,0,.1);
+  box-shadow: 0 16px 56px rgba(0,0,0,.18), 0 3px 10px rgba(0,0,0,.1);
   margin-top: 16px;
 }
 .omor-hero::before {
   content:''; position:absolute; top:-80px; right:-60px;
-  width:320px; height:320px; border-radius:50%;
-  background:radial-gradient(circle,rgba(37,194,110,.18) 0%,transparent 70%);
+  width:300px; height:300px; border-radius:50%;
+  background:radial-gradient(circle,rgba(37,194,110,.2) 0%,transparent 70%);
   pointer-events:none;
 }
 .omor-hero::after {
   content:''; position:absolute; bottom:-90px; left:-40px;
-  width:280px; height:280px; border-radius:50%;
-  background:radial-gradient(circle,rgba(59,130,246,.14) 0%,transparent 70%);
+  width:260px; height:260px; border-radius:50%;
+  background:radial-gradient(circle,rgba(59,130,246,.15) 0%,transparent 70%);
   pointer-events:none;
 }
 
-/* ── Section ── */
+/* ── Section wrapper ── */
 .omor-section {
   background: #fff;
-  border: 1px solid rgba(0,0,0,.06);
+  border: 1px solid rgba(0,0,0,.055);
   border-radius: 22px;
-  padding: 24px 28px;
-  box-shadow: 0 2px 12px rgba(0,0,0,.04);
+  padding: 26px 30px;
+  box-shadow: 0 1px 8px rgba(0,0,0,.04), 0 4px 20px rgba(0,0,0,.03);
+  transition: box-shadow .2s;
 }
+.omor-section:hover { box-shadow: 0 4px 24px rgba(0,0,0,.07); }
 
 /* ── Section header ── */
-.omor-sec-hdr {
-  display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
-}
-.omor-sec-hdr-line { flex:1; height:1px; background:#e2e8f0; }
+.omor-sec-hdr { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+.omor-sec-hdr-line { flex:1; height:1px; background:linear-gradient(90deg,#e2e8f0,transparent); }
 
 /* ── Pill badge ── */
 .omor-pill {
-  display: inline-flex; align-items: center; gap: .35rem;
-  background: rgba(37,194,110,.1); border: 1px solid rgba(37,194,110,.25); color: #198248;
-  font-size: .67rem; font-weight: 700; padding: .22rem .85rem;
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .68rem; font-weight: 800; padding: .28rem .9rem;
   border-radius: 20px; letter-spacing: 1.5px; text-transform: uppercase;
   white-space: nowrap;
+  background: rgba(37,194,110,.1); border: 1px solid rgba(37,194,110,.25); color: #198248;
 }
 
-/* ── KPI card ── */
+/* ── KPI card (Mineaction-style) ── */
 .omor-kpi {
   background: #fff;
   border: 1px solid rgba(0,0,0,.07);
-  border-radius: 16px;
-  padding: 14px 16px;
+  border-radius: 18px;
+  padding: 16px 18px;
   position: relative; overflow: hidden;
   transition: transform .22s, box-shadow .22s;
 }
 .omor-kpi::before {
   content:''; position:absolute; top:0; left:0; right:0; height:3px;
-  background: var(--kc,#25C26E); border-radius:16px 16px 0 0;
+  background: var(--kc,#25C26E); border-radius:18px 18px 0 0;
 }
 .omor-kpi:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(0,0,0,.09); }
 .omor-kpi-val { animation: omorCountUp .6s ease both; }
 
-/* ── Stat card (existing) ── */
-.omor-stat {
-  background:#fff; border:1px solid rgba(0,0,0,.06); border-radius:16px;
-  padding:1rem 1.25rem; position:relative; overflow:hidden;
-  transition: transform .25s, box-shadow .25s;
+/* ── Mineaction-style stat card ── */
+.omor-stat-card {
+  border-radius: 18px;
+  padding: 20px;
+  position: relative; overflow: hidden;
+  transition: transform .22s, box-shadow .22s;
 }
-.omor-stat:hover { transform:translateY(-3px); box-shadow:0 12px 32px rgba(0,0,0,.08); }
-.omor-stat::before {
-  content:''; position:absolute; top:0; left:0; right:0; height:3px;
-  background:var(--omor-c,#25C26E);
+.omor-stat-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.1); }
+.omor-stat-card .omor-stat-icon {
+  width: 44px; height: 44px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 14px;
+  transition: transform .2s;
 }
+.omor-stat-card:hover .omor-stat-icon { transform: scale(1.1); }
 
 /* ── Chart card ── */
 .omor-chart-card {
   background:#fff; border:1px solid rgba(0,0,0,.06);
   border-radius:18px; padding:18px;
-  box-shadow:0 2px 8px rgba(0,0,0,.04);
+  box-shadow:0 1px 6px rgba(0,0,0,.04);
   transition: box-shadow .22s;
 }
 .omor-chart-card:hover { box-shadow:0 8px 24px rgba(0,0,0,.07); }
 .omor-chart-title {
-  font-size:10px; font-weight:700; color:#94a3b8;
-  text-transform:uppercase; letter-spacing:2px; margin-bottom:14px;
+  font-size:10px; font-weight:800; color:#94a3b8;
+  text-transform:uppercase; letter-spacing:2.5px; margin-bottom:14px;
 }
 
 /* ── Currency block ── */
 .omor-cur-block {
-  background: var(--cb, rgba(37,194,110,.06));
-  border: 1px solid var(--cbr, rgba(37,194,110,.2));
+  background: var(--cb,rgba(37,194,110,.06));
+  border: 1px solid var(--cbr,rgba(37,194,110,.2));
   border-radius: 18px; padding: 18px;
   transition: box-shadow .22s;
 }
 .omor-cur-block:hover { box-shadow: 0 8px 28px rgba(0,0,0,.07); }
-.omor-cur-header {
-  display:flex; align-items:center; gap:10px; margin-bottom:14px;
-}
+.omor-cur-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
 .omor-cur-badge {
   display:inline-flex; align-items:center; justify-content:center;
-  width:36px; height:22px; border-radius:6px;
+  width:38px; height:22px; border-radius:7px;
   font-size:10px; font-weight:900; letter-spacing:.5px; flex-shrink:0;
 }
 
 /* ── Mini stat tile ── */
 .omor-mini-stat {
-  background:#f8fafc; border:1px solid rgba(0,0,0,.06);
-  border-radius:12px; padding:10px 8px; text-align:center;
-  transition: background .2s;
+  background:#f8fafc; border:1px solid rgba(0,0,0,.05);
+  border-radius:12px; padding:12px 10px; text-align:center;
+  transition: all .2s;
 }
-.omor-mini-stat:hover { background:#f1f5f9; }
+.omor-mini-stat:hover { background:#f1f5f9; transform:translateY(-1px); }
 
 /* ── Info row ── */
 .omor-info-row {
   display:flex; align-items:center; gap:12px;
   background:#fff; border:1px solid rgba(0,0,0,.06);
-  border-radius:12px; padding:10px 14px;
+  border-radius:12px; padding:12px 14px;
   transition: box-shadow .2s;
 }
 .omor-info-row:hover { box-shadow:0 4px 14px rgba(0,0,0,.06); }
@@ -180,15 +182,15 @@
 /* ── White card ── */
 .omor-card {
   background:#fff; border:1px solid rgba(0,0,0,.06);
-  border-radius:18px; box-shadow:0 2px 8px rgba(0,0,0,.04);
-  transition: box-shadow .25s, border-color .25s;
+  border-radius:18px; box-shadow:0 1px 6px rgba(0,0,0,.04);
+  transition: box-shadow .25s;
 }
 .omor-card:hover { box-shadow:0 8px 24px rgba(0,0,0,.07); }
 
 /* ── Project progress card ── */
 .omor-project-card {
   background:#fff; border:1px solid rgba(0,0,0,.06);
-  border-radius:14px; padding:12px 14px; cursor:pointer;
+  border-radius:16px; padding:14px 16px; cursor:pointer;
   transition: border-color .2s, box-shadow .2s, transform .2s;
 }
 .omor-project-card:hover {
@@ -196,32 +198,29 @@
   box-shadow:0 8px 24px rgba(37,194,110,.1);
   transform:translateY(-2px);
 }
-.omor-progress-wrap {
-  height:6px; border-radius:3px; overflow:hidden;
-  background:#e2e8f0; margin-bottom:2px;
-}
+.omor-progress-wrap { height:6px; border-radius:3px; overflow:hidden; background:#e2e8f0; }
 .omor-progress-bar {
   height:100%; background:linear-gradient(90deg,#25C26E,#16a34a);
   border-radius:3px; transform-origin:left;
-  animation:omorBarGrow .8s cubic-bezier(.4,0,.2,1) both;
+  animation:omorBarFill .9s cubic-bezier(.4,0,.2,1) both;
 }
 
 /* ── Module card ── */
 .omor-module {
   background:#fff; border:1px solid rgba(0,0,0,.06);
-  border-radius:18px; padding:16px 12px; cursor:pointer;
+  border-radius:18px; padding:18px 14px; cursor:pointer;
   text-align:center;
-  transition: border-color .2s, box-shadow .2s, transform .2s;
+  transition: border-color .2s, box-shadow .2s, transform .22s;
 }
 .omor-module:hover {
   border-color:rgba(37,194,110,.4);
-  box-shadow:0 8px 24px rgba(37,194,110,.1);
-  transform:translateY(-3px);
+  box-shadow:0 10px 28px rgba(37,194,110,.12);
+  transform:translateY(-4px);
 }
-.omor-module-icon { transition: transform .2s; display:inline-block; }
-.omor-module:hover .omor-module-icon { transform:scale(1.18); }
+.omor-module-icon { transition: transform .22s; display:inline-block; }
+.omor-module:hover .omor-module-icon { transform: scale(1.2) rotate(-5deg); }
 
-/* ── Hero pulse dot ── */
+/* ── Live dot ── */
 .omor-live-dot {
   width:8px; height:8px; border-radius:50%; background:#25C26E;
   display:inline-block; animation:omorPulse 2s ease-in-out infinite;
@@ -229,9 +228,9 @@
 
 /* ── Responsive ── */
 @media(max-width:1024px) {
-  .omor-hero { padding:24px 20px; }
+  .omor-hero { padding:22px 18px; }
   .omor-section { padding:18px 16px; }
-  .omor-hero-grid { grid-template-columns:1fr!important; }
+  .omor-hero-grid { grid-template-columns:1fr!important; gap:16px!important; }
   .omor-hero-divider { display:none!important; }
 }
 @media(max-width:768px) {
