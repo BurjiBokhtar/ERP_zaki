@@ -430,299 +430,202 @@ export default function OmorPage() {
     );
   };
 
-  /* ══════════════════════════════════════
-     RENDER
-  ══════════════════════════════════════ */
+  /* ══ RENDER ══ */
   return (
     <div style={{background:"#f5f7fa",minHeight:"100vh"}}>
       <Navbar/>
-
-      {/* Global keyframes */}
       <style>{`
-        @keyframes mn-fade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes btn-pulse{0%,100%{box-shadow:0 6px 24px var(--bc,rgba(37,99,235,.4))}50%{box-shadow:0 6px 32px var(--bc,rgba(37,99,235,.65))}}
-        @keyframes btn-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-        @keyframes spin{to{transform:rotate(360deg)}}
+        @keyframes mn-fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes btn-pulse{0%,100%{opacity:1}50%{opacity:.6}}
+        .mn-card{background:#fff;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 1px 6px rgba(0,0,0,.04);padding:20px;transition:box-shadow .2s}
+        .mn-card:hover{box-shadow:0 6px 20px rgba(0,0,0,.08)}
+        .mn-lbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px}
+        .mn-val{font-size:22px;font-weight:900;color:#0f172a;letter-spacing:-1px;line-height:1}
+        .mn-sec{font-size:13px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;margin-bottom:14px}
+        .mn-sec-bar{width:3px;height:18px;border-radius:2px;background:#22c55e;flex-shrink:0}
       `}</style>
 
-      <div style={{maxWidth:1240,margin:"0 auto",padding:"24px 20px 56px"}}>
+      <div style={{maxWidth:1200,margin:"0 auto",padding:"20px 20px 48px"}}>
 
-        {/* ══ HEADER BANNER ══ */}
-        <div style={{background:"linear-gradient(135deg,#0f172a 0%,#1e293b 52%,#0f2410 100%)",borderRadius:24,padding:"32px 36px 28px",marginBottom:24,
-          position:"relative",overflow:"hidden",boxShadow:"0 16px 56px rgba(0,0,0,.18)",animation:"mn-fade .5s ease both"}}>
-          <div style={{position:"absolute",top:-70,right:-50,width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(37,194,110,.2) 0%,transparent 70%)",pointerEvents:"none"}}/>
-          <div style={{position:"absolute",bottom:-60,left:-30,width:200,height:200,borderRadius:"50%",background:"radial-gradient(circle,rgba(59,130,246,.15) 0%,transparent 70%)",pointerEvents:"none"}}/>
-
-          {/* top row */}
-          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:24,position:"relative",zIndex:1}}>
-            <div style={{width:8,height:8,borderRadius:"50%",background:"#22c55e",animation:"btn-pulse 2s infinite",flexShrink:0}}/>
+        {/* ══ HEADER ══ */}
+        <div style={{background:"linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#0f2410 100%)",borderRadius:22,padding:"28px 32px",marginBottom:20,
+          position:"relative",overflow:"hidden",boxShadow:"0 16px 48px rgba(0,0,0,.16)",animation:"mn-fade .5s ease both"}}>
+          <div style={{position:"absolute",top:-60,right:-40,width:220,height:220,borderRadius:"50%",
+            background:"radial-gradient(circle,rgba(34,197,94,.18) 0%,transparent 70%)",pointerEvents:"none"}}/>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:22}}>
+            <div style={{width:7,height:7,borderRadius:"50%",background:"#22c55e",animation:"btn-pulse 2s infinite"}}/>
             <span style={{fontSize:10,color:"rgba(255,255,255,.38)",fontWeight:700,textTransform:"uppercase",letterSpacing:2}}>
-              ҶДММ «Бурҷи Бохтар» · Омор · Вақти воқеӣ
+              ҶДММ «Бурҷи Бохтар» · Омор
             </span>
             <span style={{marginLeft:"auto",fontSize:10,color:"rgba(255,255,255,.25)"}}>
-              {new Date().toLocaleDateString("ru",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+              {new Date().toLocaleDateString("ru",{weekday:"short",day:"numeric",month:"long"})}
             </span>
           </div>
-
-          {/* 4 hero mega-stats */}
-          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:0,position:"relative",zIndex:1,marginBottom:24}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:0,marginBottom:20}}>
             {[
-              {l:"Умумий баланс TJS",v:fmtM(totalBal),c:totalBal>=0?"#4ade80":"#f87171"},
-              {l:"Баланс USD",       v:fmtU(incUSD-expUSD),c:(incUSD-expUSD)>=0?"#93c5fd":"#f87171"},
-              {l:"Фурӯши хонаҳо",   v:fmtM(salesIncomeAll),c:"#4ade80"},
-              {l:"Истеҳсолот м³",   v:totalM3.toLocaleString("ru"),c:"#fb923c"},
+              {l:"Умумий баланс",v:fmtM(totalBal),   c:totalBal>=0?"#4ade80":"#f87171"},
+              {l:"Фурӯши хонаҳо",v:fmtM(salesIncomeAll),c:"#4ade80"},
+              {l:"Хонаҳо фурӯхта",v:sold.length+" хона",c:"#fff"},
+              {l:"Курс USD",      v:rate.toFixed(2)+" TJS",c:"rgba(255,255,255,.55)"},
             ].map((k,i)=>(
-              <div key={k.l} style={{textAlign:"center",padding:"0 20px",borderLeft:i>0?"1px solid rgba(255,255,255,.07)":"none"}}>
+              <div key={k.l} style={{textAlign:"center",padding:"0 16px",borderLeft:i>0?"1px solid rgba(255,255,255,.07)":"none"}}>
                 <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>{k.l}</div>
-                <div style={{fontSize:"clamp(16px,2vw,28px)",fontWeight:900,color:k.c,letterSpacing:-1,lineHeight:1}}>{k.v}</div>
+                <div style={{fontSize:"clamp(14px,2vw,22px)",fontWeight:900,color:k.c,letterSpacing:-0.8,lineHeight:1}}>{k.v}</div>
               </div>
             ))}
           </div>
-
-          {/* income vs expense progress */}
-          <div style={{position:"relative",zIndex:1}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:5,fontSize:9,color:"rgba(255,255,255,.25)"}}>
-              <span>↑ Даромад: {fmtM(totalIncome)}</span>
-              <span>↓ Харҷ: {fmtM(totalExpense)}</span>
-            </div>
-            <div style={{height:5,borderRadius:3,background:"rgba(255,255,255,.1)",overflow:"hidden"}}>
+          <div>
+            <div style={{height:4,borderRadius:2,background:"rgba(255,255,255,.1)",overflow:"hidden"}}>
               <div style={{height:"100%",width:`${totalIncome>0?Math.min(totalExpense/totalIncome*100,100):0}%`,
-                background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:3,transition:"width 1.2s cubic-bezier(.4,0,.2,1)"}}/>
+                background:"#22c55e",borderRadius:2,transition:"width 1.2s ease"}}/>
             </div>
-          </div>
-
-          {/* bottom 5-stat strip */}
-          <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",marginTop:20,paddingTop:18,borderTop:"1px solid rgba(255,255,255,.07)",position:"relative",zIndex:1}}>
-            {[
-              {l:"Лоиҳаҳо",  v:active.length,    u:"",      c:"#a78bfa"},
-              {l:"Фурӯхта",  v:sold.length,      u:"хона",  c:"#4ade80"},
-              {l:"Брон",     v:res.length,        u:"хона",  c:"#fbbf24"},
-              {l:"Дархостҳо",v:batches.length,    u:"",      c:"#fb923c"},
-              {l:"Курс USD", v:rate.toFixed(2),   u:"TJS",   c:"#93c5fd"},
-            ].map((k,i)=>(
-              <div key={k.l} style={{textAlign:"center",padding:"0 8px",borderLeft:i>0?"1px solid rgba(255,255,255,.07)":"none"}}>
-                <div style={{fontSize:9,color:"rgba(255,255,255,.27)",marginBottom:5,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
-                <div style={{fontSize:18,fontWeight:900,color:k.c}}>{k.v} <span style={{fontSize:9,opacity:.5}}>{k.u}</span></div>
-              </div>
-            ))}
+            <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:9,color:"rgba(255,255,255,.22)"}}>
+              <span>↑ {fmtM(totalIncome)}</span><span>↓ {fmtM(totalExpense)}</span>
+            </div>
           </div>
         </div>
 
-        {/* ══ ACTION BUTTONS ══ */}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:24}}>
-          <ActionBtn icon="+" label="Нав Амалиёт" color="#16a34a" bg="linear-gradient(135deg,#16a34a,#15803d)" onClick={()=>nav("/finance")} pulse/>
-          <ActionBtn icon="✅" label="Нав Вазифа" color="#2563eb" bg="linear-gradient(135deg,#2563eb,#1d4ed8)" onClick={()=>nav("/tasks")}/>
-          <ActionBtn icon="📦" label="Нав Мол" color="#d97706" bg="linear-gradient(135deg,#d97706,#b45309)" onClick={()=>nav("/warehouse")}/>
-          <ActionBtn icon="🏭" label="Нав Дархост" color="#7c3aed" bg="linear-gradient(135deg,#7c3aed,#6d28d9)" onClick={()=>nav("/production")}/>
-        </div>
-
-        {/* ══ S1: ФУРӮШИ ХОНАҲО ══ */}
-        <SC delay={0.08}>
-          <ST color="#22c55e" icon="🏢" label="Фурӯши хонаҳо" href="/crm"
-            extra={
-              <ExportRow getRows={()=>({
-                title:"Фурӯши хонаҳо",
-                headers:["Лоиҳа","Фурӯхта","Брон","Холӣ","Пардохта TJS","Пардохта USD"],
-                rows:active.map(p=>{const pa=getApts(p.id);const s=pa.filter(a=>a.status==="sold").length;const r=pa.filter(a=>a.status==="res").length;const f=pa.filter(a=>a.status==="free").length;const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);const paidU=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).filter((py:any)=>py.currency==="USD").reduce((x:number,py:any)=>x+py.sumOrig,0),0);return[p.name,String(s),String(r),String(f),fmtM(paid),fmtU(paidU)];})
-              })}/>
-            }/>
-
-          {/* 4 big stat cards */}
-          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:20}}>
-            <BS value={salesIncomeTJS} label="Пардохта TJS" sub={`${sold.length} хона · TJS`}   color="#22c55e" icon="💵" delay={0.04}/>
-            <BS value={salesIncomeUSD*rate} label="Пардохта USD" sub={`$${fmtN(Math.round(salesIncomeUSD))}`} color="#2563eb" icon="💲" delay={0.08}/>
-            <BS value={salesDebt}     label="Қисмпардохт"   sub="Умумий қарздорӣ"              color="#ef4444" icon="⚠️" delay={0.12}/>
-            <BS value={salesPotential}label="Потенсиал"      sub={`${free.length} хонаи холӣ`} color="#8b5cf6" icon="🏗" delay={0.16}/>
-          </div>
-
-          {/* Charts */}
-          <div style={{display:"grid",gridTemplateColumns:"5fr 7fr",gap:16,marginBottom:16}}>
-            <div style={{background:"#f8fafc",borderRadius:16,padding:18,border:"1px solid #e2e8f0"}}>
-              <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:14}}>Ҳолати хонаҳо</div>
-              <div style={{height:200}}><canvas ref={refStatus}/></div>
-            </div>
-            <div style={{background:"#f8fafc",borderRadius:16,padding:18,border:"1px solid #e2e8f0"}}>
-              <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:14}}>Пардохти моҳона · TJS</div>
-              <div style={{height:200}}><canvas ref={refSales6}/></div>
-            </div>
-          </div>
-
-          {/* Project progress */}
-          {active.length>0&&(
-            <div style={{display:"grid",gridTemplateColumns:`repeat(${Math.min(active.length,5)},1fr)`,gap:10}}>
-              {active.slice(0,5).map(p=>{
-                const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
-                const pct=pa.length>0?Math.round(s/pa.length*100):0;
-                const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);
-                return(
-                  <div key={p.id} onClick={()=>nav("/crm")}
-                    style={{background:"#f8fafc",borderRadius:12,padding:"12px 14px",cursor:"pointer",border:"1px solid #e2e8f0",transition:"all .2s"}}
-                    onMouseOver={e=>{e.currentTarget.style.borderColor="#22c55e40";e.currentTarget.style.boxShadow="0 4px 14px rgba(34,197,94,.12)";}}
-                    onMouseOut={e=>{e.currentTarget.style.borderColor="#e2e8f0";e.currentTarget.style.boxShadow="none";}}>
-                    <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:8}}><span style={{fontSize:16}}>{p.icon}</span><span style={{fontSize:10,fontWeight:700,color:"#1e293b",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span></div>
-                    <div style={{height:5,borderRadius:3,background:"#e2e8f0",overflow:"hidden",marginBottom:5}}>
-                      <div style={{height:"100%",width:`${pct}%`,background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:3,transition:"width .8s ease"}}/>
-                    </div>
-                    <div style={{display:"flex",justifyContent:"space-between",fontSize:9}}><span style={{color:"#94a3b8"}}>{s}/{pa.length}</span><span style={{fontWeight:800,color:"#16a34a"}}>{pct}%</span></div>
-                    <div style={{fontSize:9,color:"#16a34a",fontWeight:700,marginTop:3}}>{fmtM(paid)}</div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </SC>
-
-        {/* ══ S2: МОЛИЯ ══ */}
-        {hasAccess("finance","view")&&(
-          <SC delay={0.16}>
-            <ST color="#8b5cf6" icon="💰" label="Молия · Даромад ва Харҷ" href="/finance"
-              extra={
-                <ExportRow getRows={()=>({
-                  title:"Молия",
-                  headers:["Сана","Намуд","Категория","Маблағ TJS","Маблағ USD","Тавсиф"],
-                  rows:financeTx.slice(0,200).map(t=>[t.date||"",t.type==="income"?"Даромад":"Харҷ",CAT_L[t.category]||t.category,fmtM(t.amountTJS),(t as any).amountUSD?fmtU((t as any).amountUSD):"",t.description||""])
-                })}/>
-              }/>
-
-            {/* TJS | USD side by side */}
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:18}}>
-              <div style={{background:"linear-gradient(135deg,rgba(34,197,94,.05),rgba(34,197,94,.02))",borderRadius:16,padding:18,border:"1px solid rgba(34,197,94,.15)"}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                  <span style={{background:"#22c55e",color:"#fff",fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:7,letterSpacing:.5}}>TJS</span>
-                  <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои сомонӣ</span>
-                </div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
-                  <LiveTile label="Даромад" value={totalIncome}  color="#16a34a" delay={0.2}  fmt={fmtM}/>
-                  <LiveTile label="Харҷ"    value={totalExpense} color="#dc2626" delay={0.28} fmt={fmtM}/>
-                  <LiveTile label="Фоида"   value={totalBal}     color={totalBal>=0?"#2563eb":"#dc2626"} delay={0.36} fmt={fmtM}/>
-                </div>
-                <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:10}}>6 моҳ</div>
-                <div style={{height:170}}><canvas ref={refMonTJS}/></div>
-              </div>
-
-              <div style={{background:"linear-gradient(135deg,rgba(59,130,246,.05),rgba(59,130,246,.02))",borderRadius:16,padding:18,border:"1px solid rgba(59,130,246,.15)"}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                  <span style={{background:"#3b82f6",color:"#fff",fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:7,letterSpacing:.5}}>USD</span>
-                  <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои доллар</span>
-                </div>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
-                  <LiveTile label="Даромад" value={incUSD}           color="#16a34a" delay={0.2}  fmt={fmtU}/>
-                  <LiveTile label="Харҷ"    value={expUSD}           color="#dc2626" delay={0.28} fmt={fmtU}/>
-                  <LiveTile label="Фоида"   value={incUSD-expUSD}    color={(incUSD-expUSD)>=0?"#2563eb":"#dc2626"} delay={0.36} fmt={fmtU}/>
-                </div>
-                <div style={{background:"#f8fafc",borderRadius:14,padding:16,border:"1px solid #e2e8f0"}}>
-                  <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:10}}>Харҷ аз рӯи категория</div>
-                  <div style={{height:170}}><canvas ref={refCat}/></div>
-                </div>
-              </div>
-            </div>
-          </SC>
-        )}
-
-        {/* ══ S3: ИСТЕҲСОЛОТ + АНБОР ══ */}
-        <SC delay={0.24}>
-          <div style={{display:"grid",gridTemplateColumns:"3fr 2fr",gap:24}}>
-            <div>
-              <ST color="#f59e0b" icon="🏭" label="Истеҳсолот" href="/production"
-                extra={<ExportRow getRows={()=>({title:"Истеҳсолот",headers:["Рақам","Сана","Ҳаҷм м³","Таъинот","Вазъ"],rows:batches.slice(0,100).map(b=>[b.batchNumber||"",b.date||"",String(b.volumeM3),b.destination||"",b.status==="shipped"?"Фиристода":b.status==="done"?"Тайёр":"Иҷро"])})}/>}/>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:16}}>
-                <LiveBigNum label="Дархостҳо" value={batches.length} color="#0f172a" icon="📋" delay={0.1}/>
-                <LiveBigNum label="Истеҳсол"  value={totalM3}         color="#d97706" icon="🏭" delay={0.2} unit=" м³"/>
-                <LiveBigNum label="Фиристода" value={shippedM3}       color="#16a34a" icon="🚛" delay={0.3} unit=" м³"/>
-              </div>
-              <div style={{background:"#f8fafc",borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
-                <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:12}}>Охирин дархостҳо · м³</div>
-                <div style={{height:180}}><canvas ref={refProd}/></div>
-              </div>
-            </div>
-
-            <div>
-              <ST color="#06b6d4" icon="📦" label="Анбор" href="/warehouse" btn="Анбор →"/>
-              <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                {[
-                  {l:"Умумии позиция",v:stock.length,icon:"📦",c:"#0891b2",delay:0.1},
-                  {l:"Захираи кам",   v:lowStock,     icon:"⚠️",c:lowStock>0?"#dc2626":"#16a34a",delay:0.2},
-                  {l:"Таъхир вазифа",v:urgTasks,      icon:"🔔",c:urgTasks>0?"#dc2626":"#16a34a",delay:0.3},
-                ].map(k=>(
-                  <WarehouseRow key={k.l} label={k.l} value={k.v} icon={k.icon} color={k.c} delay={k.delay}/>
-                ))}
-                {(critStock as any[]).slice(0,3).map((s:any)=>(
-                  <div key={s.id} style={{background:"#fef2f2",borderRadius:10,padding:"8px 12px",fontSize:10,color:"#dc2626",border:"1px solid #fecaca"}}>⚠️ {s.name} — {s.currentQty} {s.unit}</div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </SC>
-
-        {/* ══ S4: ВАЗИФАҲО + ОГОҲИҲО + ЖУРНАЛ ══ */}
-        <SC delay={0.32}>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:16}}>
-            {/* Alerts */}
-            <div>
-              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}><div style={{width:3,height:18,borderRadius:2,background:"#ef4444"}}/>
-                <span style={{fontSize:13,fontWeight:800,color:"#0f172a"}}>🔔 Огоҳиҳо</span></div>
-              {alerts.length===0?(
-                <div style={{background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:12,padding:"12px 14px",fontSize:11,color:"#16a34a"}}>✓ Ҳама хуб аст</div>
-              ):alerts.map((a,i)=>(
-                <div key={i} style={{background:a.bg,borderRadius:10,padding:"9px 12px",fontSize:11,color:a.tc,display:"flex",gap:8,marginBottom:7,lineHeight:1.4}}>
-                  <span style={{flexShrink:0}}>{a.icon}</span><span>{a.text}</span>
+        {/* ══ ROW 1: CRM ══ */}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:16,animation:"mn-fade .5s ease .08s both"}}>
+          <div className="mn-card">
+            <div className="mn-sec"><div className="mn-sec-bar"/>🏢 Фурӯши хонаҳо
+              <ExportRow getRows={()=>({title:"Фурӯши хонаҳо",headers:["Лоиҳа","Фурӯхта","Брон","Холӣ","Пардохта TJS"],rows:active.map(p=>{const pa=getApts(p.id);const s=pa.filter(a=>a.status==="sold").length;const r=pa.filter(a=>a.status==="res").length;const f=pa.filter(a=>a.status==="free").length;const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);return[p.name,String(s),String(r),String(f),fmtM(paid)];})})}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+              {[
+                {l:"Пардохта TJS",v:fmtM(salesIncomeAll)},
+                {l:"Қисмпардохт",  v:fmtM(salesDebt),   warn:salesDebt>0},
+                {l:"Потенсиал",    v:fmtM(salesPotential)},
+                {l:"Холӣ",         v:free.length+" хона"},
+              ].map(k=>(
+                <div key={k.l} style={{background:"#f8fafc",borderRadius:12,padding:"12px 10px",border:"1px solid #e2e8f0"}}>
+                  <div className="mn-lbl">{k.l}</div>
+                  <div style={{fontSize:15,fontWeight:800,color:(k as any).warn?"#dc2626":"#0f172a"}}>{k.v}</div>
                 </div>
               ))}
             </div>
-
-            {/* Tasks */}
-            <div>
-              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}><div style={{width:3,height:18,borderRadius:2,background:"#3b82f6"}}/>
-                <span style={{fontSize:13,fontWeight:800,color:"#0f172a"}}>✅ Вазифаҳо</span></div>
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
-                <LiveCounter label="Умумӣ"  value={tasks.length}                                          color="#2563eb" delay={0.1}/>
-                <LiveCounter label="Таэхир" value={urgTasks}                                           color="#dc2626" delay={0.18}/>
-                <LiveCounter label="Иҷро"   value={tasks.filter((t:any)=>t.status==="in_progress").length} color="#d97706" delay={0.26}/>
-                <LiveCounter label="Тамом"  value={tasks.filter((t:any)=>t.status==="done").length}        color="#16a34a" delay={0.34}/>
-              </div>
-              <button onClick={()=>nav("/tasks")} style={{width:"100%",padding:9,borderRadius:12,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#2563eb",fontSize:11,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
-                onMouseOver={e=>(e.currentTarget.style.background="#dbeafe")} onMouseOut={e=>(e.currentTarget.style.background="#eff6ff")}>Ҳамаи вазифаҳо →</button>
-            </div>
-
-            {/* Log */}
-            <div>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
-                <div style={{display:"flex",alignItems:"center",gap:8}}><div style={{width:3,height:18,borderRadius:2,background:"#a78bfa"}}/>
-                  <span style={{fontSize:13,fontWeight:800,color:"#0f172a"}}>📋 Охирин амал</span></div>
-                <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>Ҳама →</button>
-              </div>
-              {(logs as any[]).length===0?<div style={{fontSize:11,color:"#94a3b8",textAlign:"center",padding:"20px 0"}}>Журнал холӣ</div>
-                :(logs as any[]).slice(0,7).map((l:any)=>(
-                  <div key={l.id} style={{display:"flex",gap:10,padding:"7px 0",borderBottom:"1px solid #f1f5f9"}}>
-                    <div style={{width:7,height:7,borderRadius:"50%",background:l.color,flexShrink:0,marginTop:4}}/>
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:10,fontWeight:600,color:"#334155",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.action}</div>
-                      <div style={{fontSize:9,color:"#94a3b8",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.detail}</div>
-                    </div>
+            {active.slice(0,4).map(p=>{
+              const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
+              const pct=pa.length>0?Math.round(s/pa.length*100):0;
+              return(
+                <div key={p.id} onClick={()=>nav("/crm")} style={{cursor:"pointer",display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:"1px solid #f1f5f9"}}>
+                  <span style={{fontSize:14,flexShrink:0}}>{p.icon}</span>
+                  <span style={{fontSize:11,fontWeight:600,color:"#334155",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
+                  <div style={{width:80,height:5,borderRadius:3,background:"#e2e8f0",overflow:"hidden",flexShrink:0}}>
+                    <div style={{height:"100%",width:`${pct}%`,background:"#22c55e",borderRadius:3,transition:"width .6s"}}/>
                   </div>
-                ))}
+                  <span style={{fontSize:10,fontWeight:700,color:"#22c55e",minWidth:28,textAlign:"right"}}>{pct}%</span>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div className="mn-card">
+              <div className="mn-lbl">Ҳолати хонаҳо</div>
+              <div style={{height:160}}><canvas ref={refStatus}/></div>
+            </div>
+            <div className="mn-card">
+              <div className="mn-lbl">Пардохти моҳона · TJS</div>
+              <div style={{height:120}}><canvas ref={refSales6}/></div>
             </div>
           </div>
-        </SC>
+        </div>
 
-        {/* ══ S5: ҲАМАИ МОДУЛҲО ══ */}
-        <SC delay={0.4} style={{paddingBottom:24}}>
-          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:20}}>
-            <div style={{width:4,height:24,borderRadius:3,background:"#22c55e"}}/>
-            <span style={{fontSize:15,fontWeight:800,color:"#0f172a"}}>🗂 Ҳамаи модулҳо</span>
-          </div>
-          <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:12}}>
-            {modules.map(m=>(
-              <div key={m.key} onClick={()=>nav(m.href)}
-                style={{background:m.color,borderRadius:18,padding:"18px 12px",cursor:"pointer",textAlign:"center",border:"1px solid rgba(0,0,0,.06)",transition:"all .22s",boxShadow:"0 1px 4px rgba(0,0,0,.04)"}}
-                onMouseOver={e=>{e.currentTarget.style.transform="translateY(-5px)";e.currentTarget.style.boxShadow="0 12px 30px rgba(0,0,0,.12)";e.currentTarget.querySelector("span")!.style.transform="scale(1.2) rotate(-5deg)";}}
-                onMouseOut={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 1px 4px rgba(0,0,0,.04)";const s=e.currentTarget.querySelector("span");if(s)(s as HTMLElement).style.transform="";}}>
-                <span style={{fontSize:28,marginBottom:10,display:"inline-block",transition:"transform .22s"}}>{m.icon}</span>
-                <div style={{fontSize:11,fontWeight:700,color:"#0f172a"}}>{m.name}</div>
+        {/* ══ ROW 2: Finance | Production | Warehouse+Tasks ══ */}
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:16,marginBottom:16,animation:"mn-fade .5s ease .16s both"}}>
+          {hasAccess("finance","view")&&(
+            <div className="mn-card">
+              <div className="mn-sec"><div className="mn-sec-bar"/>💰 Молия
+                <ExportRow getRows={()=>({title:"Молия",headers:["Сана","Намуд","Категория","TJS"],rows:financeTx.slice(0,100).map(t=>[t.date||"",t.type==="income"?"Даромад":"Харҷ",CAT_L[t.category]||t.category,fmtM(t.amountTJS)])})}/></div>
+              {[{l:"Даромад TJS",v:totalIncome,g:true},{l:"Харҷ TJS",v:totalExpense,g:false},{l:"Фоида TJS",v:totalBal,g:totalBal>=0}].map(k=>(
+                <div key={k.l} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #f8fafc"}}>
+                  <span style={{fontSize:11,color:"#64748b"}}>{k.l}</span>
+                  <span style={{fontSize:13,fontWeight:800,color:k.l.includes("Харҷ")?"#334155":k.g?"#22c55e":"#dc2626"}}>{fmtM(k.v)}</span>
+                </div>
+              ))}
+              <div style={{marginTop:12,height:120}}><canvas ref={refMonTJS}/></div>
+            </div>
+          )}
+          <div className="mn-card">
+            <div className="mn-sec"><div className="mn-sec-bar"/>🏭 Истеҳсолот
+              <ExportRow getRows={()=>({title:"Истеҳсолот",headers:["Рақам","Сана","м³","Вазъ"],rows:batches.slice(0,50).map(b=>[b.batchNumber||"",b.date||"",String(b.volumeM3),b.status])})}/></div>
+            {[{l:"Дархостҳо",v:batches.length+""},{l:"Истеҳсол",v:totalM3.toLocaleString("ru")+" м³"},{l:"Фиристода",v:shippedM3.toLocaleString("ru")+" м³"}].map(k=>(
+              <div key={k.l} style={{display:"flex",justifyContent:"space-between",padding:"8px 0",borderBottom:"1px solid #f8fafc"}}>
+                <span style={{fontSize:11,color:"#64748b"}}>{k.l}</span>
+                <span style={{fontSize:13,fontWeight:800,color:"#0f172a"}}>{k.v}</span>
               </div>
             ))}
+            <div style={{marginTop:12,height:120}}><canvas ref={refProd}/></div>
           </div>
-        </SC>
+          <div style={{display:"flex",flexDirection:"column",gap:12}}>
+            <div className="mn-card">
+              <div className="mn-sec" style={{marginBottom:10}}><div className="mn-sec-bar"/>📦 Анбор</div>
+              {[{l:"Позицияҳо",v:stock.length,w:false},{l:"Захираи кам",v:lowStock,w:lowStock>0},{l:"Критикӣ",v:critStock.length,w:(critStock as any[]).length>0}].map(k=>(
+                <div key={k.l} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid #f8fafc"}}>
+                  <span style={{fontSize:11,color:"#64748b"}}>{k.l}</span>
+                  <span style={{fontSize:12,fontWeight:700,color:k.w?"#dc2626":"#0f172a"}}>{k.v}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mn-card" style={{flex:1}}>
+              <div className="mn-sec" style={{marginBottom:10}}><div className="mn-sec-bar"/>✅ Вазифаҳо</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                {[{l:"Умумӣ",v:tasks.length,w:false},{l:"Таъхир",v:urgTasks,w:urgTasks>0},
+                  {l:"Иҷро",v:tasks.filter((t:any)=>t.status==="in_progress").length,w:false},
+                  {l:"Тамом",v:tasks.filter((t:any)=>t.status==="done").length,w:false}].map(k=>(
+                  <div key={k.l} style={{background:"#f8fafc",borderRadius:10,padding:"8px 6px",textAlign:"center",border:"1px solid #e2e8f0"}}>
+                    <div className="mn-lbl">{k.l}</div>
+                    <div style={{fontSize:20,fontWeight:900,color:k.w?"#dc2626":"#0f172a"}}>{k.v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ══ ROW 3: Alerts + Log + Modules ══ */}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 2fr",gap:16,animation:"mn-fade .5s ease .24s both"}}>
+          <div className="mn-card">
+            <div className="mn-sec" style={{marginBottom:10}}><div className="mn-sec-bar"/>🔔 Огоҳиҳо</div>
+            {alerts.length===0
+              ?<div style={{background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:10,padding:"10px 12px",fontSize:11,color:"#16a34a"}}>✓ Ҳама хуб аст</div>
+              :alerts.map((a,i)=>(
+                <div key={i} style={{background:a.bg,borderRadius:9,padding:"8px 10px",fontSize:11,color:a.tc,display:"flex",gap:7,marginBottom:6,lineHeight:1.4}}>
+                  <span style={{flexShrink:0}}>{a.icon}</span><span>{a.text}</span>
+                </div>
+              ))}
+          </div>
+          <div className="mn-card">
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
+              <div className="mn-sec" style={{margin:0}}><div className="mn-sec-bar"/>📋 Охирин амал</div>
+              <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>Ҳама →</button>
+            </div>
+            {(logs as any[]).length===0
+              ?<div style={{fontSize:11,color:"#94a3b8",textAlign:"center",padding:"16px 0"}}>Журнал холӣ</div>
+              :(logs as any[]).slice(0,6).map((l:any)=>(
+                <div key={l.id} style={{display:"flex",gap:8,padding:"6px 0",borderBottom:"1px solid #f8fafc"}}>
+                  <div style={{width:6,height:6,borderRadius:"50%",background:l.color,flexShrink:0,marginTop:4}}/>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:10,fontWeight:600,color:"#334155",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.action}</div>
+                    <div style={{fontSize:9,color:"#94a3b8",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.detail}</div>
+                  </div>
+                </div>
+              ))}
+          </div>
+          <div className="mn-card">
+            <div className="mn-sec" style={{marginBottom:12}}><div className="mn-sec-bar"/>🗂 Модулҳо</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+              {modules.map(m=>(
+                <div key={m.key} onClick={()=>nav(m.href)}
+                  style={{background:"#f8fafc",borderRadius:12,padding:"14px 8px",textAlign:"center",cursor:"pointer",border:"1px solid #e2e8f0",transition:"all .18s"}}
+                  onMouseOver={e=>{e.currentTarget.style.background="#fff";e.currentTarget.style.borderColor="rgba(34,197,94,.35)";e.currentTarget.style.boxShadow="0 4px 12px rgba(34,197,94,.1)";}}
+                  onMouseOut={e=>{e.currentTarget.style.background="#f8fafc";e.currentTarget.style.borderColor="#e2e8f0";e.currentTarget.style.boxShadow="";}}>
+                  <div style={{fontSize:22,marginBottom:6}}>{m.icon}</div>
+                  <div style={{fontSize:10,fontWeight:700,color:"#334155"}}>{m.name}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
 
       </div>
     </div>
