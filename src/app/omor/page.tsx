@@ -355,363 +355,362 @@ export default function OmorPage() {
   const sub = { fontSize: 9, color: "#94a3b8", marginBottom: 3, fontWeight: 600 };
   const tile = (c: string) => ({ background: "rgba(255,255,255,.7)", borderRadius: 12, padding: "10px 8px", textAlign: "center" as const, border: "1px solid rgba(0,0,0,.06)" });
 
+  /* ── section header helper ── */
+  const SecTitle = ({color,icon,label,href,btn="Кушодан →"}:{color:string;icon:string;label:string;href:string;btn?:string}) => (
+    <div style={{display:"flex",alignItems:"center",gap:0,marginBottom:22}}>
+      <div style={{width:4,height:32,borderRadius:4,background:color,marginRight:12,flexShrink:0}}/>
+      <span style={{fontSize:15,fontWeight:800,color:"#0f172a",flex:1}}>{icon} {label}</span>
+      <button onClick={()=>nav(href)} style={{fontSize:11,color:color,fontWeight:700,background:"none",border:`1px solid ${color}30`,borderRadius:20,padding:"4px 14px",cursor:"pointer",transition:"all .15s",whiteSpace:"nowrap"}}
+        onMouseOver={e=>{e.currentTarget.style.background=color+"15"}}
+        onMouseOut={e=>{e.currentTarget.style.background="none"}}>{btn}</button>
+    </div>
+  );
+
+  /* ── big stat card ── */
+  const BigStat = ({value,label,sub,color,icon,pct,delay=0}:{value:string;label:string;sub?:string;color:string;icon:string;pct?:number;delay?:number}) => (
+    <div style={{background:"#fff",borderRadius:20,padding:"22px 20px",border:"1px solid rgba(0,0,0,.06)",boxShadow:"0 2px 12px rgba(0,0,0,.05)",position:"relative",overflow:"hidden",animation:`mn-fade .5s ease ${delay}s both`}}>
+      <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:color,borderRadius:"20px 20px 0 0"}}/>
+      <div style={{position:"absolute",top:14,right:16,fontSize:24,opacity:.15}}>{icon}</div>
+      <div style={{fontSize:10,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:"2px",marginBottom:10}}>{label}</div>
+      <div style={{fontSize:32,fontWeight:900,color:"#0f172a",letterSpacing:-1.5,lineHeight:1,marginBottom:6}}>{value}</div>
+      {sub&&<div style={{fontSize:11,color:color,fontWeight:600}}>{sub}</div>}
+      {pct!==undefined&&(
+        <div style={{marginTop:12}}>
+          <div style={{height:4,borderRadius:2,background:"#f1f5f9",overflow:"hidden"}}>
+            <div style={{height:"100%",width:`${pct}%`,background:color,borderRadius:2,transition:"width 1s ease"}}/>
+          </div>
+          <div style={{fontSize:9,color:"#94a3b8",marginTop:4,textAlign:"right"}}>{pct}%</div>
+        </div>
+      )}
+    </div>
+  );
+
+  /* ── currency row card ── */
+  const CurRow = ({label,tjs,usd,color}:{label:string;tjs:string;usd:string;color:string}) => (
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px",borderRadius:14,background:"#f8fafc",border:"1px solid #e2e8f0",gap:12}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <div style={{width:8,height:8,borderRadius:"50%",background:color,flexShrink:0}}/>
+        <span style={{fontSize:11,color:"#64748b",fontWeight:500}}>{label}</span>
+      </div>
+      <div style={{display:"flex",gap:12}}>
+        <span style={{fontSize:12,fontWeight:800,color:"#0f172a"}}>{tjs}</span>
+        <span style={{fontSize:11,fontWeight:700,color:"#2563eb",opacity:.8}}>{usd}</span>
+      </div>
+    </div>
+  );
+
   /* ══════════════════════════════════════
      RENDER
   ══════════════════════════════════════ */
   return (
-    <div className="omor-root">
-      <div style={{ position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden", zIndex: 0 }}>
-        <div className="omor-orb omor-orb-1" /><div className="omor-orb omor-orb-2" />
-      </div>
-
+    <div style={{background:"#f8fafc",minHeight:"100vh"}}>
       <NavbarDark />
 
-      <div style={{ position: "relative", zIndex: 1, maxWidth: 1200, margin: "0 auto", padding: "0 20px 56px" }}>
+      {/* ── keyframes injected inline ── */}
+      <style>{`@keyframes mn-fade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}`}</style>
 
-        {/* ══ HERO ══════════════════════════════════ */}
-        <div className="omor-hero omor-fade" style={{ marginBottom: 24 }}>
+      <div style={{ maxWidth: 1240, margin: "0 auto", padding: "24px 20px 56px" }}>
 
-          {/* Live label row */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 22 }}>
-            <span className="omor-live-dot" />
-            <span style={{ fontSize: 10, color: "rgba(255,255,255,.36)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 2 }}>
-              ҶДММ «Бурҷи Бохтар» · Баланс дар вақти воқеӣ
-            </span>
-            <span style={{ marginLeft: "auto", fontSize: 10, color: "rgba(255,255,255,.25)" }}>
-              {new Date().toLocaleDateString("ru", { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
+        {/* ══ PAGE HEADER ══ */}
+        <div style={{background:"linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#0f2410 100%)",borderRadius:24,padding:"32px 36px",marginBottom:24,position:"relative",overflow:"hidden",boxShadow:"0 20px 60px rgba(0,0,0,.18)",animation:"mn-fade .5s ease both"}}>
+          {/* glow orbs */}
+          <div style={{position:"absolute",top:-80,right:-60,width:280,height:280,borderRadius:"50%",background:"radial-gradient(circle,rgba(37,194,110,.2) 0%,transparent 70%)",pointerEvents:"none"}}/>
+          <div style={{position:"absolute",bottom:-70,left:-40,width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(59,130,246,.15) 0%,transparent 70%)",pointerEvents:"none"}}/>
+
+          {/* top row */}
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:28,position:"relative",zIndex:1}}>
+            <div style={{width:8,height:8,borderRadius:"50%",background:"#25C26E",animation:"mn-pulse 2s infinite",flexShrink:0}}/>
+            <span style={{fontSize:10,color:"rgba(255,255,255,.4)",fontWeight:700,textTransform:"uppercase",letterSpacing:2}}>Омор · ҶДММ «Бурҷи Бохтар»</span>
+            <span style={{marginLeft:"auto",fontSize:10,color:"rgba(255,255,255,.3)"}}>
+              {new Date().toLocaleDateString("ru",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
             </span>
           </div>
 
-          {/* TJS ─── divider ─── USD */}
-          <div
-            className="omor-hero-grid"
-            style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 32, alignItems: "center", marginBottom: 28 }}
-          >
-            {/* TJS */}
-            <div>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, marginBottom: 10 }}>
-                Умумий баланс · TJS
-              </div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-                <span style={{ fontSize: "clamp(28px,3.8vw,46px)", fontWeight: 900, letterSpacing: -1.5, lineHeight: 1, color: mBal >= 0 ? "#4ade80" : "#f87171" }}>
-                  {mBal >= 0 ? "+" : "−"}{fmtN(Math.abs(mBal))}
-                </span>
-                <span style={{ fontSize: 15, fontWeight: 600, color: "rgba(255,255,255,.28)" }}>TJS</span>
-              </div>
-              <div style={{ display: "flex", gap: 24, marginTop: 14 }}>
-                {[{ l: "Даромад", v: fmtM(mIncTJS), c: "#4ade80" }, { l: "Харҷ", v: fmtM(mExpTJS), c: "#f87171" }].map(k => (
-                  <div key={k.l}>
-                    <div style={{ fontSize: 9, color: "rgba(255,255,255,.26)", marginBottom: 3, textTransform: "uppercase", letterSpacing: 1 }}>{k.l}</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: k.c }}>{k.v}</div>
-                  </div>
-                ))}
-              </div>
-              {/* progress bar */}
-              <div style={{ marginTop: 16 }}>
-                <div style={{ height: 5, borderRadius: 3, background: "rgba(255,255,255,.1)", overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${mIncTJS > 0 ? Math.min(mExpTJS / mIncTJS * 100, 100) : 0}%`, background: "linear-gradient(90deg,#25C26E,#16a34a)", borderRadius: 3, transition: "width 1.3s cubic-bezier(.4,0,.2,1)" }} />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 5, fontSize: 9, color: "rgba(255,255,255,.22)" }}>
-                  <span>↑ {fmtM(mIncTJS)}</span><span>↓ {fmtM(mExpTJS)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Divider */}
-            <div className="omor-hero-divider" style={{ width: 1, height: 110, background: "rgba(255,255,255,.08)" }} />
-
-            {/* USD */}
-            <div>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 2, marginBottom: 10 }}>
-                Умумий баланс · USD
-              </div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-                <span style={{ fontSize: "clamp(28px,3.8vw,46px)", fontWeight: 900, letterSpacing: -1.5, lineHeight: 1, color: uBalUSD >= 0 ? "#93c5fd" : "#f87171" }}>
-                  {uBalUSD >= 0 ? "+$" : "−$"}{fmtN(Math.abs(uBalUSD))}
-                </span>
-                <span style={{ fontSize: 15, fontWeight: 600, color: "rgba(255,255,255,.28)" }}>USD</span>
-              </div>
-              <div style={{ display: "flex", gap: 24, marginTop: 14 }}>
-                {[{ l: "Даромад", v: fmtU(uIncUSD), c: "#93c5fd" }, { l: "Харҷ", v: fmtU(uExpUSD), c: "#f87171" }].map(k => (
-                  <div key={k.l}>
-                    <div style={{ fontSize: 9, color: "rgba(255,255,255,.26)", marginBottom: 3, textTransform: "uppercase", letterSpacing: 1 }}>{k.l}</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: k.c }}>{k.v}</div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(96,165,250,.12)", border: "1px solid rgba(96,165,250,.2)", borderRadius: 20, padding: "6px 14px" }}>
-                <span style={{ fontSize: 10, color: "rgba(255,255,255,.35)" }}>Курс:</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: "#93c5fd" }}>1 USD = {rate.toFixed(2)} TJS</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom mini-stats strip */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+          {/* 4 hero stats */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:1,position:"relative",zIndex:1}} className="mn-hero-grid">
             {[
-              { l: "Лоиҳаҳо",       v: active.length,      u: "",      c: "#a78bfa" },
-              { l: "Фурӯхта",       v: sold.length,        u: "хона",  c: "#4ade80" },
-              { l: "Брон",          v: res.length,          u: "хона",  c: "#fbbf24" },
-              { l: "Истеҳсол",      v: totalM3.toFixed(0),  u: "м³",    c: "#fb923c" },
-              { l: "Таъхир",        v: urgTasks,             u: "",      c: urgTasks > 0 ? "#f87171" : "#4ade80" },
-            ].map((k, i) => (
-              <div key={k.l} style={{ textAlign: "center", padding: "0 8px", borderLeft: i > 0 ? "1px solid rgba(255,255,255,.07)" : "none" }}>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.26)", marginBottom: 7, textTransform: "uppercase", letterSpacing: 1 }}>{k.l}</div>
-                <div style={{ fontSize: 20, fontWeight: 900, color: k.c, letterSpacing: -0.5 }}>
-                  {k.v} <span style={{ fontSize: 9, opacity: .5, fontWeight: 600 }}>{k.u}</span>
+              {l:"Умумий баланс",v:fmtN(Math.abs(mBal)),u:"TJS",color:mBal>=0?"#4ade80":"#f87171",sign:mBal>=0?"+":"−"},
+              {l:"Баланс USD",   v:fmtN(Math.abs(uBalUSD)),u:"USD",color:uBalUSD>=0?"#93c5fd":"#f87171",sign:uBalUSD>=0?"+$":"−$"},
+              {l:"Даромад умумӣ",v:fmtM(mIncTJS),u:"",color:"#4ade80",sign:""},
+              {l:"Харҷ умумӣ",   v:fmtM(mExpTJS),u:"",color:"#fca5a5",sign:""},
+            ].map((k,i)=>(
+              <div key={k.l} style={{padding:"0 24px",borderLeft:i>0?"1px solid rgba(255,255,255,.07)":"none",textAlign:"center"}}>
+                <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>{k.l}</div>
+                <div style={{fontSize:"clamp(18px,2.2vw,28px)",fontWeight:900,color:k.color,letterSpacing:-1,lineHeight:1}}>
+                  {k.sign}{k.v}{k.u&&<span style={{fontSize:"40%",fontWeight:600,color:"rgba(255,255,255,.3)",marginLeft:4}}>{k.u}</span>}
                 </div>
+              </div>
+            ))}
+          </div>
+
+          {/* income progress bar */}
+          <div style={{marginTop:24,position:"relative",zIndex:1}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6,fontSize:9,color:"rgba(255,255,255,.25)"}}>
+              <span>↑ Даромад: {fmtM(mIncTJS)}</span>
+              <span>↓ Харҷ: {fmtM(mExpTJS)}</span>
+            </div>
+            <div style={{height:5,borderRadius:3,background:"rgba(255,255,255,.1)",overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${mIncTJS>0?Math.min(mExpTJS/mIncTJS*100,100):0}%`,background:"linear-gradient(90deg,#25C26E,#16a34a)",borderRadius:3,transition:"width 1.2s cubic-bezier(.4,0,.2,1)"}}/>
+            </div>
+          </div>
+
+          {/* bottom strip */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",marginTop:22,paddingTop:18,borderTop:"1px solid rgba(255,255,255,.07)",position:"relative",zIndex:1}}>
+            {[
+              {l:"Лоиҳаҳо",v:active.length,u:"",c:"#a78bfa"},
+              {l:"Фурӯхта",v:sold.length,u:"хона",c:"#4ade80"},
+              {l:"Брон",   v:res.length,  u:"хона",c:"#fbbf24"},
+              {l:"Истеҳсол",v:totalM3.toFixed(0),u:"м³",c:"#fb923c"},
+              {l:"Курс",  v:rate.toFixed(2),u:"TJS/$",c:"#93c5fd"},
+            ].map((k,i)=>(
+              <div key={k.l} style={{textAlign:"center",padding:"0 8px",borderLeft:i>0?"1px solid rgba(255,255,255,.07)":"none"}}>
+                <div style={{fontSize:9,color:"rgba(255,255,255,.28)",marginBottom:5,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
+                <div style={{fontSize:18,fontWeight:900,color:k.c}}>{k.v} <span style={{fontSize:9,opacity:.5}}>{k.u}</span></div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* ══ S1: ФУРӮШИ ХОНАҲО ════════════════════ */}
-        <section className="omor-section omor-fade-1" style={{ marginBottom: 20 }}>
-          <SH icon="🏢" label="Фурӯши хонаҳо" color="#25C26E" href="/crm" onNav={nav} />
+        {/* ══ S1: ФУРӮШИ ХОНАҲО ══ */}
+        <div style={{background:"#fff",borderRadius:20,padding:"28px 28px 24px",marginBottom:20,border:"1px solid #e2e8f0",boxShadow:"0 1px 8px rgba(0,0,0,.04)",animation:"mn-fade .5s ease .08s both"}}>
+          <SecTitle color="#22c55e" icon="🏢" label="Фурӯши хонаҳо" href="/crm"/>
 
-          {/* Mineaction-style gradient stat cards */}
-          <div className="omor-4col" style={{ ...g4, marginBottom: 20 }}>
-            {[
-              {icon:"💵",label:"Пардохта · TJS",val:fmtM(salesPaidTJS),sub:`${sold.length} хона фурӯхта`,bg:"linear-gradient(135deg,#dcfce7,#bbf7d0)",ic:"rgba(22,163,74,.15)",c:"#15803d"},
-              {icon:"💲",label:"Пардохта · USD",val:fmtU(salesPaidUSD),sub:`≈ ${fmtM(salesPaidUSD*rate)}`,bg:"linear-gradient(135deg,#dbeafe,#bfdbfe)",ic:"rgba(37,99,235,.15)",c:"#1d4ed8"},
-              {icon:"⚠️",label:"Қисмпардохт",  val:fmtM(salesDebt),   sub:"Умумий қарздорӣ",             bg:"linear-gradient(135deg,#fee2e2,#fecaca)",ic:"rgba(220,38,38,.15)", c:"#dc2626"},
-              {icon:"🏗",label:"Потенсиал",    val:fmtM(potential),   sub:`${free.length} хонаи холӣ`,  bg:"linear-gradient(135deg,#ede9fe,#ddd6fe)",ic:"rgba(109,40,217,.15)",c:"#7c3aed"},
-            ].map((k,i)=>(
-              <div key={k.label} className="omor-stat-card omor-fade" style={{background:k.bg,animationDelay:`${i*.07}s`}}>
-                <div className="omor-stat-icon" style={{background:k.ic}}>{k.icon}</div>
-                <div style={{fontSize:10,color:k.c,fontWeight:600,marginBottom:6,opacity:.7}}>{k.label}</div>
-                <div style={{fontSize:16,fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1.1}}>{k.val}</div>
-                <div style={{fontSize:9,color:k.c,opacity:.65,marginTop:5}}>{k.sub}</div>
-              </div>
-            ))}
+          {/* 4 big stats */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:20}}>
+            <BigStat value={salesPaidTJS>=1e6?(salesPaidTJS/1e6).toFixed(2)+"М":Math.round(salesPaidTJS).toLocaleString("ru")} label="Пардохта TJS" sub={`${sold.length} хона фурӯхта`} color="#22c55e" icon="💵" delay={.04}/>
+            <BigStat value={"$"+fmtN(Math.round(salesPaidUSD))} label="Пардохта USD" sub={`≈ ${fmtM(salesPaidUSD*rate)}`} color="#2563eb" icon="💲" delay={.08}/>
+            <BigStat value={salesDebt>=1e6?(salesDebt/1e6).toFixed(2)+"М":Math.round(salesDebt).toLocaleString("ru")} label="Қисмпардохт" sub="Умумий қарздорӣ" color="#ef4444" icon="⚠️" pct={sold.length>0?Math.round(100-salesDebt/(sold.length*500000||1)*10):0} delay={.12}/>
+            <BigStat value={potential>=1e6?(potential/1e6).toFixed(2)+"М":Math.round(potential).toLocaleString("ru")} label="Потенсиал TJS" sub={`${free.length} хонаи холӣ`} color="#8b5cf6" icon="🏗" delay={.16}/>
           </div>
 
-          {/* Charts */}
-          <div style={{ ...g2, marginBottom: 16 }}>
-            <div className="omor-chart-card">
-              <div className="omor-chart-title">Ҳолати хонаҳо</div>
-              <div style={{ height: 210 }}><canvas ref={refStatus} /></div>
+          {/* charts row */}
+          <div style={{display:"grid",gridTemplateColumns:"5fr 7fr",gap:16,marginBottom:16}}>
+            <div style={{background:"#f8fafc",borderRadius:16,padding:18,border:"1px solid #e2e8f0"}}>
+              <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:14}}>Ҳолати хонаҳо</div>
+              <div style={{height:200}}><canvas ref={refStatus}/></div>
             </div>
-            <div className="omor-chart-card">
-              <div className="omor-chart-title">Пардохти моҳона · TJS</div>
-              <div style={{ height: 210 }}><canvas ref={refSales6} /></div>
+            <div style={{background:"#f8fafc",borderRadius:16,padding:18,border:"1px solid #e2e8f0"}}>
+              <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:14}}>Пардохти моҳона · TJS</div>
+              <div style={{height:200}}><canvas ref={refSales6}/></div>
             </div>
           </div>
 
-          {/* Project progress */}
-          {active.length > 0 && (
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(active.length, 4)}, 1fr)`, gap: 12 }}>
-              {active.slice(0, 4).map(p => {
-                const pa   = getApts(p.id);
-                const s    = pa.filter(a => a.status === "sold").length;
-                const pct  = pa.length > 0 ? Math.round(s / pa.length * 100) : 0;
-                const paid = pa.reduce((sum, a) => sum + (payments[a.id] ?? []).reduce((x, py) => x + py.sumTJS, 0), 0);
-                const paidU= pa.reduce((sum, a) => sum + (payments[a.id] ?? []).filter(py => py.currency === "USD").reduce((x, py) => x + py.sumOrig, 0), 0);
-                return (
-                  <div key={p.id} className="omor-project-card" onClick={() => nav("/crm")}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                      <span style={{ fontSize: 18 }}>{p.icon}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+          {/* project progress */}
+          {active.length>0&&(
+            <div style={{display:"grid",gridTemplateColumns:`repeat(${Math.min(active.length,4)},1fr)`,gap:12}}>
+              {active.slice(0,4).map(p=>{
+                const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
+                const pct=pa.length>0?Math.round(s/pa.length*100):0;
+                const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x,py)=>x+py.sumTJS,0),0);
+                const paidU=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).filter((py:any)=>py.currency==="USD").reduce((x:number,py:any)=>x+py.sumOrig,0),0);
+                return(
+                  <div key={p.id} onClick={()=>nav("/crm")} style={{background:"#f8fafc",borderRadius:14,padding:"14px 16px",cursor:"pointer",border:"1px solid #e2e8f0",transition:"all .2s"}}
+                    onMouseOver={e=>{e.currentTarget.style.borderColor="#22c55e30";e.currentTarget.style.boxShadow="0 4px 14px rgba(34,197,94,.1)";}}
+                    onMouseOut={e=>{e.currentTarget.style.borderColor="#e2e8f0";e.currentTarget.style.boxShadow="none";}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+                      <span style={{fontSize:18}}>{p.icon}</span>
+                      <span style={{fontSize:11,fontWeight:700,color:"#1e293b",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
                     </div>
-                    <div className="omor-progress-wrap"><div className="omor-progress-bar" style={{ width: `${pct}%` }} /></div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8", marginTop: 6 }}>
-                      <span>{s}/{pa.length} хона</span>
-                      <span style={{ fontWeight: 800, color: "#25C26E" }}>{pct}%</span>
+                    <div style={{height:6,borderRadius:3,background:"#e2e8f0",overflow:"hidden",marginBottom:6}}>
+                      <div style={{height:"100%",width:`${pct}%`,background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:3,transition:"width .8s ease"}}/>
                     </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 9, color: "#16a34a", fontWeight: 700 }}>{fmtM(paid)}</span>
-                      {paidU > 0 && <span style={{ fontSize: 9, color: "#2563eb", fontWeight: 700 }}>{fmtU(paidU)}</span>}
+                    <div style={{display:"flex",justifyContent:"space-between",fontSize:10}}>
+                      <span style={{color:"#94a3b8"}}>{s}/{pa.length}</span>
+                      <span style={{fontWeight:800,color:"#16a34a"}}>{pct}%</span>
+                    </div>
+                    <div style={{display:"flex",gap:8,marginTop:4}}>
+                      <span style={{fontSize:9,color:"#16a34a",fontWeight:700}}>{fmtM(paid)}</span>
+                      {paidU>0&&<span style={{fontSize:9,color:"#2563eb",fontWeight:700}}>${fmtN(Math.round(paidU))}</span>}
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </section>
+        </div>
 
-        {/* ══ S2: МОЛИЯ ════════════════════════════ */}
-        {hasAccess("finance", "view") && (
-          <section className="omor-section omor-fade-2" style={{ marginBottom: 20 }}>
-            <SH icon="💰" label="Молия · Даромад ва Харҷ" color="#8b5cf6" href="/finance" onNav={nav} />
+        {/* ══ S2: МОЛИЯ ══ */}
+        {hasAccess("finance","view")&&(
+          <div style={{background:"#fff",borderRadius:20,padding:"28px 28px 24px",marginBottom:20,border:"1px solid #e2e8f0",boxShadow:"0 1px 8px rgba(0,0,0,.04)",animation:"mn-fade .5s ease .16s both"}}>
+            <SecTitle color="#8b5cf6" icon="💰" label="Молия · Даромад ва Харҷ" href="/finance"/>
 
-            {/* TJS block | USD block */}
-            <div style={{ ...g2, marginBottom: 18 }}>
-
-              {/* TJS */}
-              <div className="omor-cur-block" style={{ "--cb": "rgba(37,194,110,.06)", "--cbr": "rgba(37,194,110,.2)" } as React.CSSProperties}>
-                <div className="omor-cur-header">
-                  <div className="omor-cur-badge" style={{ background: "#25C26E", color: "#fff" }}>TJS</div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#334155" }}>Транзаксияҳои сомонӣ</span>
+            {/* TJS | USD */}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:18}}>
+              {/* TJS block */}
+              <div style={{background:"linear-gradient(135deg,rgba(34,197,94,.05),rgba(34,197,94,.02))",borderRadius:16,padding:18,border:"1px solid rgba(34,197,94,.15)"}}>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+                  <span style={{background:"#22c55e",color:"#fff",fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:6,letterSpacing:.5}}>TJS</span>
+                  <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои сомонӣ</span>
                 </div>
-                <div style={{ ...g3, marginBottom: 14 }}>
-                  {[{ l: "Даромад", v: fmtM(tIncTJS), c: "#16a34a" }, { l: "Харҷ", v: fmtM(tExpTJS), c: "#dc2626" }, { l: "Фоида", v: fmtM(tBalTJS), c: tBalTJS >= 0 ? "#2563eb" : "#dc2626" }].map(k => (
-                    <div key={k.l} style={tile(k.c)}>
-                      <div style={sub}>{k.l}</div>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: k.c }}>{k.v}</div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
+                  {[{l:"Даромад",v:fmtM(tIncTJS),c:"#16a34a"},{l:"Харҷ",v:fmtM(tExpTJS),c:"#dc2626"},{l:"Фоида",v:fmtM(tBalTJS),c:tBalTJS>=0?"#2563eb":"#dc2626"}].map(k=>(
+                    <div key={k.l} style={{background:"#fff",borderRadius:10,padding:"10px 8px",textAlign:"center",border:"1px solid rgba(0,0,0,.06)"}}>
+                      <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
+                      <div style={{fontSize:13,fontWeight:800,color:k.c}}>{k.v}</div>
                     </div>
                   ))}
                 </div>
-                <div className="omor-chart-title" style={{ marginBottom: 10 }}>Даромад vs Харҷ · 6 моҳ</div>
-                <div style={{ height: 170 }}><canvas ref={refMonTJS} /></div>
+                <div style={{height:160}}><canvas ref={refMonTJS}/></div>
               </div>
 
-              {/* USD */}
-              <div className="omor-cur-block" style={{ "--cb": "rgba(59,130,246,.06)", "--cbr": "rgba(59,130,246,.2)" } as React.CSSProperties}>
-                <div className="omor-cur-header">
-                  <div className="omor-cur-badge" style={{ background: "#3b82f6", color: "#fff" }}>USD</div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#334155" }}>Транзаксияҳои доллар</span>
+              {/* USD block */}
+              <div style={{background:"linear-gradient(135deg,rgba(59,130,246,.05),rgba(59,130,246,.02))",borderRadius:16,padding:18,border:"1px solid rgba(59,130,246,.15)"}}>
+                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+                  <span style={{background:"#3b82f6",color:"#fff",fontSize:10,fontWeight:900,padding:"3px 10px",borderRadius:6,letterSpacing:.5}}>USD</span>
+                  <span style={{fontSize:12,fontWeight:700,color:"#334155"}}>Транзаксияҳои доллар</span>
                 </div>
-                <div style={{ ...g3, marginBottom: 14 }}>
-                  {[{ l: "Даромад", v: fmtU(uIncUSD), c: "#16a34a" }, { l: "Харҷ", v: fmtU(uExpUSD), c: "#dc2626" }, { l: "Фоида", v: fmtU(uBalUSD), c: uBalUSD >= 0 ? "#2563eb" : "#dc2626" }].map(k => (
-                    <div key={k.l} style={tile(k.c)}>
-                      <div style={sub}>{k.l}</div>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: k.c }}>{k.v}</div>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:14}}>
+                  {[{l:"Даромад",v:fmtU(uIncUSD),c:"#16a34a"},{l:"Харҷ",v:fmtU(uExpUSD),c:"#dc2626"},{l:"Фоида",v:fmtU(uBalUSD),c:uBalUSD>=0?"#2563eb":"#dc2626"}].map(k=>(
+                    <div key={k.l} style={{background:"#fff",borderRadius:10,padding:"10px 8px",textAlign:"center",border:"1px solid rgba(0,0,0,.06)"}}>
+                      <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:700,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
+                      <div style={{fontSize:13,fontWeight:800,color:k.c}}>{k.v}</div>
                     </div>
                   ))}
                 </div>
-                <div className="omor-chart-title" style={{ marginBottom: 10 }}>Даромад vs Харҷ · 6 моҳ · USD</div>
-                <div style={{ height: 170 }}><canvas ref={refMonUSD} /></div>
+                <div style={{height:160}}><canvas ref={refMonUSD}/></div>
               </div>
             </div>
 
-            {/* Expense category donut */}
-            <div className="omor-chart-card">
-              <div className="omor-chart-title">Харҷ аз рӯи категория · TJS</div>
-              <div style={{ height: 210 }}><canvas ref={refCat} /></div>
+            {/* Expense categories */}
+            <div style={{background:"#f8fafc",borderRadius:16,padding:18,border:"1px solid #e2e8f0"}}>
+              <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:14}}>Харҷ аз рӯи категория · TJS</div>
+              <div style={{height:200}}><canvas ref={refCat}/></div>
             </div>
-          </section>
+          </div>
         )}
 
-        {/* ══ S3: ИСТЕҲСОЛОТ + АНБОР ═══════════════ */}
-        <section className="omor-section omor-fade-3" style={{ marginBottom: 20 }}>
-          <div className="omor-prod-col" style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 24 }}>
-
+        {/* ══ S3: ИСТЕҲСОЛОТ + АНБОР ══ */}
+        <div style={{background:"#fff",borderRadius:20,padding:"28px 28px 24px",marginBottom:20,border:"1px solid #e2e8f0",boxShadow:"0 1px 8px rgba(0,0,0,.04)",animation:"mn-fade .5s ease .24s both"}}>
+          <div style={{display:"grid",gridTemplateColumns:"3fr 2fr",gap:24}}>
             {/* Production */}
             <div>
-              <SH icon="🏭" label="Истеҳсолот" color="#f59e0b" href="/production" onNav={nav} />
-              <div style={{ ...g3, marginBottom: 14 }}>
+              <SecTitle color="#f59e0b" icon="🏭" label="Истеҳсолот" href="/production"/>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:16}}>
                 {[
-                  { l: "Дархостҳо",  v: batches.length + "",                    c: "#0f172a" },
-                  { l: "Истеҳсол",   v: totalM3.toLocaleString("ru") + " м³",   c: "#d97706" },
-                  { l: "Фиристода",  v: shippedM3.toLocaleString("ru") + " м³", c: "#16a34a" },
-                ].map(k => (
-                  <div key={k.l} className="omor-mini-stat">
-                    <div style={sub}>{k.l}</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: k.c }}>{k.v}</div>
+                  {l:"Дархостҳо",v:batches.length+"",     c:"#0f172a"},
+                  {l:"Истеҳсол", v:totalM3.toLocaleString("ru")+" м³",c:"#d97706"},
+                  {l:"Фиристода",v:shippedM3.toLocaleString("ru")+" м³",c:"#16a34a"},
+                ].map(k=>(
+                  <div key={k.l} style={{background:"#f8fafc",borderRadius:12,padding:"12px 10px",textAlign:"center",border:"1px solid #e2e8f0"}}>
+                    <div style={{fontSize:9,color:"#94a3b8",marginBottom:4,fontWeight:600,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
+                    <div style={{fontSize:16,fontWeight:800,color:k.c}}>{k.v}</div>
                   </div>
                 ))}
               </div>
-              <div className="omor-chart-card">
-                <div className="omor-chart-title">Охирин дархостҳо · м³</div>
-                <div style={{ height: 190 }}><canvas ref={refProd} /></div>
+              <div style={{background:"#f8fafc",borderRadius:16,padding:16,border:"1px solid #e2e8f0"}}>
+                <div style={{fontSize:10,fontWeight:800,color:"#94a3b8",textTransform:"uppercase",letterSpacing:2,marginBottom:12}}>Охирин дархостҳо · м³</div>
+                <div style={{height:180}}><canvas ref={refProd}/></div>
               </div>
             </div>
 
             {/* Warehouse */}
             <div>
-              <SH icon="📦" label="Анбор" color="#06b6d4" href="/warehouse" btnLabel="Анбор →" onNav={nav} />
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <SecTitle color="#06b6d4" icon="📦" label="Анбор" href="/warehouse" btn="Анбор →"/>
+              <div style={{display:"flex",flexDirection:"column",gap:10}}>
                 {[
-                  { l: "Умумии позиция", v: stock.length, icon: "📦", c: "#0891b2" },
-                  { l: "Захираи кам",    v: lowStock,      icon: "⚠️",  c: lowStock > 0 ? "#dc2626" : "#16a34a" },
-                  { l: "Вазифаи таъхир",v: urgTasks,       icon: "🔔",  c: urgTasks > 0 ? "#dc2626" : "#16a34a" },
-                ].map(k => (
-                  <div key={k.l} className="omor-info-row">
-                    <span style={{ fontSize: 20 }}>{k.icon}</span>
+                  {l:"Умумии позиция",v:stock.length,       icon:"📦",c:"#0891b2"},
+                  {l:"Захираи кам",   v:lowStock,             icon:"⚠️",c:lowStock>0?"#dc2626":"#16a34a"},
+                  {l:"Вазифаи таъхир",v:urgTasks,            icon:"🔔",c:urgTasks>0?"#dc2626":"#16a34a"},
+                ].map(k=>(
+                  <div key={k.l} style={{display:"flex",alignItems:"center",gap:12,background:"#f8fafc",borderRadius:12,padding:"12px 14px",border:"1px solid #e2e8f0"}}>
+                    <span style={{fontSize:20}}>{k.icon}</span>
                     <div>
-                      <div style={sub}>{k.l}</div>
-                      <div style={{ fontSize: 17, fontWeight: 800, color: k.c }}>{k.v}</div>
+                      <div style={{fontSize:9,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:2}}>{k.l}</div>
+                      <div style={{fontSize:18,fontWeight:800,color:k.c}}>{k.v}</div>
                     </div>
                   </div>
                 ))}
-                {critStock.slice(0, 3).map(s => (
-                  <div key={s.id} style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10, padding: "8px 12px", fontSize: 10, color: "#dc2626" }}>
+                {critStock.slice(0,3).map((s:any)=>(
+                  <div key={s.id} style={{background:"#fef2f2",borderRadius:10,padding:"8px 12px",fontSize:10,color:"#dc2626",border:"1px solid #fecaca"}}>
                     ⚠️ {s.name} — {s.currentQty} {s.unit}
                   </div>
                 ))}
               </div>
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* ══ S4: ВАЗИФАҲО + ОГОҲИҲО + ЖУРНАЛ ════ */}
-        <section className="omor-section omor-fade-4" style={{ marginBottom: 20 }}>
-          <div className="omor-3col" style={g3}>
+        {/* ══ S4: ВАЗИФАҲО + ОГОҲИҲО + ЖУРНАЛ ══ */}
+        <div style={{background:"#fff",borderRadius:20,padding:"28px 28px 24px",marginBottom:20,border:"1px solid #e2e8f0",boxShadow:"0 1px 8px rgba(0,0,0,.04)",animation:"mn-fade .5s ease .32s both"}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:16}}>
 
             {/* Alerts */}
             <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 2, marginBottom: 14 }}>🔔 Огоҳиҳо</div>
-              {alerts.length === 0
-                ? <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12, padding: "12px 14px", fontSize: 11, color: "#16a34a" }}>✓ Ҳама хуб аст</div>
-                : alerts.map((a, i) => (
-                  <div key={i} style={{ background: a.bg, borderRadius: 10, padding: "9px 12px", fontSize: 11, color: a.tc, display: "flex", gap: 8, marginBottom: 8, lineHeight: 1.4 }}>
-                    <span style={{ flexShrink: 0 }}>{a.icon}</span><span>{a.text}</span>
-                  </div>
-                ))}
+              <div style={{fontSize:12,fontWeight:800,color:"#0f172a",marginBottom:14,display:"flex",alignItems:"center",gap:8}}>
+                <div style={{width:3,height:18,borderRadius:2,background:"#ef4444"}}/>🔔 Огоҳиҳо
+              </div>
+              {alerts.length===0?(
+                <div style={{background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:12,padding:"12px 14px",fontSize:11,color:"#16a34a",display:"flex",alignItems:"center",gap:8}}>✓ Ҳама хуб аст</div>
+              ):alerts.map((a,i)=>(
+                <div key={i} style={{background:a.bg,borderRadius:10,padding:"9px 12px",fontSize:11,color:a.tc,display:"flex",gap:8,marginBottom:7,lineHeight:1.4}}>
+                  <span style={{flexShrink:0}}>{a.icon}</span><span>{a.text}</span>
+                </div>
+              ))}
             </div>
 
             {/* Tasks */}
             <div>
-              <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 2, marginBottom: 14 }}>✅ Вазифаҳо</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+              <div style={{fontSize:12,fontWeight:800,color:"#0f172a",marginBottom:14,display:"flex",alignItems:"center",gap:8}}>
+                <div style={{width:3,height:18,borderRadius:2,background:"#3b82f6"}}/>✅ Вазифаҳо
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
                 {[
-                  { l: "Умумӣ",  v: tasks.length,                                      c: "#3b82f6" },
-                  { l: "Таъхир", v: urgTasks,                                            c: "#ef4444" },
-                  { l: "Иҷро",   v: tasks.filter(t => t.status === "in_progress").length, c: "#f59e0b" },
-                  { l: "Тамом",  v: tasks.filter(t => t.status === "done").length,        c: "#22c55e" },
-                ].map(k => (
-                  <div key={k.l} style={{ background: "#f8fafc", border: "1px solid rgba(0,0,0,.06)", borderRadius: 12, padding: "10px 8px", textAlign: "center" }}>
-                    <div style={sub}>{k.l}</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: k.c }}>{k.v}</div>
+                  {l:"Умумӣ",  v:tasks.length,                                          c:"#2563eb"},
+                  {l:"Таъхир", v:urgTasks,                                                c:"#dc2626"},
+                  {l:"Иҷро",   v:tasks.filter((t:any)=>t.status==="in_progress").length,  c:"#d97706"},
+                  {l:"Тамом",  v:tasks.filter((t:any)=>t.status==="done").length,          c:"#16a34a"},
+                ].map(k=>(
+                  <div key={k.l} style={{background:"#f8fafc",borderRadius:12,padding:"12px 8px",textAlign:"center",border:"1px solid #e2e8f0"}}>
+                    <div style={{fontSize:9,color:"#94a3b8",marginBottom:3,fontWeight:600,textTransform:"uppercase",letterSpacing:1}}>{k.l}</div>
+                    <div style={{fontSize:22,fontWeight:900,color:k.c}}>{k.v}</div>
                   </div>
                 ))}
               </div>
-              <button
-                onClick={() => nav("/tasks")}
-                style={{ width: "100%", padding: 9, borderRadius: 12, background: "#f0f9ff", border: "1px solid #bfdbfe", color: "#2563eb", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
-                onMouseOver={e => (e.currentTarget.style.background = "#dbeafe")}
-                onMouseOut={e  => (e.currentTarget.style.background = "#f0f9ff")}
-              >Ҳамаи вазифаҳо →</button>
+              <button onClick={()=>nav("/tasks")} style={{width:"100%",padding:9,borderRadius:12,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#2563eb",fontSize:11,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
+                onMouseOver={e=>(e.currentTarget.style.background="#dbeafe")}
+                onMouseOut={e=>(e.currentTarget.style.background="#eff6ff")}>Ҳамаи вазифаҳо →</button>
             </div>
 
             {/* Log */}
             <div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 2 }}>📋 Охирин амал</div>
-                <button onClick={() => nav("/log")} style={{ fontSize: 10, color: "#94a3b8", background: "none", border: "none", cursor: "pointer" }}>Ҳама →</button>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+                <div style={{fontSize:12,fontWeight:800,color:"#0f172a",display:"flex",alignItems:"center",gap:8}}>
+                  <div style={{width:3,height:18,borderRadius:2,background:"#a78bfa"}}/>📋 Охирин амал
+                </div>
+                <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>Ҳама →</button>
               </div>
-              {logs.length === 0
-                ? <div style={{ fontSize: 11, color: "#94a3b8", textAlign: "center", padding: "16px 0" }}>Журнал холӣ</div>
-                : logs.slice(0, 7).map(l => (
-                  <div key={l.id} style={{ display: "flex", gap: 10, padding: "7px 0", borderBottom: "1px solid #f1f5f9" }}>
-                    <div style={{ width: 7, height: 7, borderRadius: "50%", background: l.color, flexShrink: 0, marginTop: 4 }} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 10, fontWeight: 600, color: "#334155", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.action}</div>
-                      <div style={{ fontSize: 9, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.detail}</div>
+              {logs.length===0
+                ?<div style={{fontSize:11,color:"#94a3b8",textAlign:"center",padding:"20px 0"}}>Журнал холӣ</div>
+                :logs.slice(0,7).map((l:any)=>(
+                  <div key={l.id} style={{display:"flex",gap:10,padding:"7px 0",borderBottom:"1px solid #f1f5f9"}}>
+                    <div style={{width:7,height:7,borderRadius:"50%",background:l.color,flexShrink:0,marginTop:4}}/>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{fontSize:10,fontWeight:600,color:"#334155",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.action}</div>
+                      <div style={{fontSize:9,color:"#94a3b8",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.detail}</div>
                     </div>
                   </div>
                 ))}
             </div>
           </div>
-        </section>
+        </div>
 
-        {/* ══ S5: ВСЕ МОДУЛИ ═══════════════════════ */}
-        <section className="omor-section omor-fade-5">
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-            <span className="omor-pill">🗂 Ҳамаи модулҳо</span>
-            <div className="omor-sec-hdr-line" />
+        {/* ══ S5: ҲАМАИ МОДУЛҲО ══ */}
+        <div style={{background:"#fff",borderRadius:20,padding:"28px 28px 24px",border:"1px solid #e2e8f0",boxShadow:"0 1px 8px rgba(0,0,0,.04)",animation:"mn-fade .5s ease .4s both"}}>
+          <div style={{fontSize:15,fontWeight:800,color:"#0f172a",marginBottom:18,display:"flex",alignItems:"center",gap:10}}>
+            <div style={{width:3,height:22,borderRadius:2,background:"#25C26E"}}/>🗂 Ҳамаи модулҳо
           </div>
-          <div className="omor-6col" style={{ display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: 12 }}>
-            {modules.map(m => (
-              <div key={m.key} className="omor-module" onClick={() => nav(m.href)}>
-                <div className="omor-module-icon" style={{ width: 44, height: 44, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, margin: "0 auto 10px", background: m.color }}>
-                  {m.icon}
-                </div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", textAlign: "center" }}>{m.name}</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:12}}>
+            {modules.map(m=>(
+              <div key={m.key} onClick={()=>nav(m.href)}
+                style={{background:m.color,borderRadius:18,padding:"18px 12px",cursor:"pointer",textAlign:"center",border:`1px solid rgba(0,0,0,.06)`,transition:"all .22s",boxShadow:"0 1px 4px rgba(0,0,0,.04)"}}
+                onMouseOver={e=>{e.currentTarget.style.transform="translateY(-4px)";e.currentTarget.style.boxShadow="0 10px 28px rgba(0,0,0,.1)";}}
+                onMouseOut={e=>{e.currentTarget.style.transform="";e.currentTarget.style.boxShadow="0 1px 4px rgba(0,0,0,.04)";}}>
+                <div style={{fontSize:28,marginBottom:10,transition:"transform .22s",display:"block"}}>{m.icon}</div>
+                <div style={{fontSize:11,fontWeight:700,color:"#0f172a"}}>{m.name}</div>
               </div>
             ))}
           </div>
-        </section>
+        </div>
 
       </div>
     </div>
