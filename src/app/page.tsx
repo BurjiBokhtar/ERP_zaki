@@ -430,291 +430,330 @@ export default function OmorPage() {
     );
   };
 
-  /* ══ RENDER — Mineaction full-section scroll layout ══ */
+  /* ══ RENDER ══ */
+  /* Color palette: #1a1a1a (dark), #22c55e (green), #f7f7f5 (bg), white */
+  const G = "#22c55e";                  // green accent
+  const D = "#1a1a1a";                  // dark text
+  const hasSalesUSD = salesIncomeUSD > 0;
+  const hasFinUSD   = (incUSD - expUSD) !== 0 || incUSD > 0;
+
   return (
     <div style={{background:"#f7f7f5",minHeight:"100vh"}}>
       <Navbar/>
       <style>{`
-        @keyframes hero-gradient{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-        @keyframes hero-orb{0%,100%{transform:translate(0,0) scale(1);opacity:.18}40%{transform:translate(40px,-30px) scale(1.15);opacity:.28}70%{transform:translate(-20px,25px) scale(.9);opacity:.14}}
-        @keyframes hero-orb2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-35px,20px) scale(1.1)}}
-        @keyframes mo-reveal{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes mo-bar{from{width:0}to{width:var(--w,0%)}}
-        @keyframes mo-count{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
-        .mo-section{padding:60px 0;border-bottom:1px solid #e8e8e6}
-        .mo-section:last-child{border-bottom:none}
-        .mo-inner{max-width:1140px;margin:0 auto;padding:0 24px}
-        .mo-sec-tag{display:inline-flex;align-items:center;gap:8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:3px;color:#22c55e;margin-bottom:14px}
-        .mo-sec-tag::before{content:"";display:block;width:20px;height:2px;background:#22c55e;border-radius:2px}
-        .mo-title{font-size:clamp(24px,3vw,36px);font-weight:900;color:#1a1a1a;letter-spacing:-.5px;line-height:1.15;margin-bottom:8px}
-        .mo-sub{font-size:14px;color:#64748b;margin-bottom:36px}
-        .mo-stats{display:grid;gap:0;margin-bottom:44px}
-        .mo-stat{padding:24px 28px;border-right:1px solid #e8e8e6;position:relative}
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&display=swap');
+        @keyframes hero-shift{0%,100%{background-position:0% 60%}50%{background-position:100% 40%}}
+        @keyframes orb-float{0%,100%{transform:translate(0,0) scale(1);opacity:.22}40%{transform:translate(30px,-25px) scale(1.12);opacity:.32}70%{transform:translate(-18px,20px) scale(.92);opacity:.18}}
+        @keyframes orb2{0%,100%{transform:translate(0,0)}50%{transform:translate(-30px,18px)}}
+        @keyframes mo-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes bar-in{from{width:0}to{width:var(--w,0%)}}
+        .mo-page *{font-family:'Space Grotesk','Inter',sans-serif!important}
+        .mo-page h1,.mo-page h2,.mo-page .mo-big{font-family:'Space Grotesk',sans-serif!important}
+        .mo-sec{padding:56px 0;border-bottom:1px solid #e8e8e5}
+        .mo-sec:last-child{border-bottom:none}
+        .mo-w{max-width:1140px;margin:0 auto;padding:0 24px}
+        .mo-tag{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:3px;color:${G};display:flex;align-items:center;gap:8px;margin-bottom:12px}
+        .mo-tag::before{content:"";width:22px;height:2.5px;background:${G};border-radius:2px;display:block}
+        .mo-h{font-size:clamp(22px,2.8vw,34px);font-weight:800;color:${D};letter-spacing:-.5px;line-height:1.15;margin-bottom:6px}
+        .mo-sub{font-size:13px;color:#64748b;margin-bottom:32px;font-weight:400}
+        .mo-stats{display:grid;margin-bottom:36px}
+        .mo-stat{padding:22px 24px;border-right:1px solid #e8e8e5;background:#fff}
         .mo-stat:last-child{border-right:none}
-        .mo-stat-lbl{font-size:10px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:10px}
-        .mo-stat-val{font-size:clamp(26px,3vw,40px);font-weight:900;color:#1a1a1a;letter-spacing:-1.5px;line-height:1;margin-bottom:6px}
-        .mo-stat-sub{font-size:11px;color:#64748b;font-weight:500}
-        .mo-stat-accent{color:#22c55e}
-        .mo-stat-warn{color:#dc2626}
-        .mo-chart-wrap{background:#fff;border:1px solid #e8e8e6;border-radius:16px;padding:20px 24px;box-shadow:0 1px 6px rgba(0,0,0,.04)}
-        .mo-chart-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2.5px;color:#94a3b8;margin-bottom:14px}
-        .mo-prog-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #f5f5f3}
-        .mo-prog-row:last-child{border-bottom:none}
-        .mo-prog-bar-wrap{flex:1;height:5px;background:#f0f0ee;border-radius:3px;overflow:hidden}
-        .mo-prog-bar{height:100%;background:#1a1a1a;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1)}
-        .mo-two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-        .mo-three{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-        .mo-row-item{padding:18px 20px;background:#fff;border:1px solid #e8e8e6;border-radius:14px;transition:box-shadow .2s}
-        .mo-row-item:hover{box-shadow:0 6px 20px rgba(0,0,0,.07)}
-        .mo-modules{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
-        .mo-mod{background:#fff;border:1px solid #e8e8e6;border-radius:14px;padding:20px 12px;text-align:center;cursor:pointer;transition:all .2s}
-        .mo-mod:hover{border-color:#22c55e;box-shadow:0 6px 20px rgba(34,197,94,.1);transform:translateY(-3px)}
-        @media(max-width:900px){.mo-two,.mo-three{grid-template-columns:1fr}.mo-modules{grid-template-columns:repeat(3,1fr)}.mo-stats{grid-template-columns:1fr 1fr}}
-        @media(max-width:600px){.mo-stats{grid-template-columns:1fr}.mo-modules{grid-template-columns:repeat(2,1fr)}}
+        .mo-slbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2.5px;margin-bottom:8px}
+        .mo-sval{font-size:clamp(22px,2.8vw,36px);font-weight:800;color:${D};letter-spacing:-1.5px;line-height:1;margin-bottom:4px}
+        .mo-ssub{font-size:11px;color:#64748b}
+        .mo-green{color:${G}!important}
+        .mo-red{color:#dc2626!important}
+        .mo-chart{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:20px 22px;box-shadow:0 1px 5px rgba(0,0,0,.04)}
+        .mo-clbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2.5px;color:#94a3b8;margin-bottom:12px}
+        .mo-prog{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #f4f4f2}
+        .mo-prog:last-child{border-bottom:none}
+        .mo-pbar{flex:1;height:5px;background:#f0f0ee;border-radius:3px;overflow:hidden}
+        .mo-pfill{height:100%;background:${D};border-radius:3px}
+        .mo-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+        .mo-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+        .mo-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+        .mo-card{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:18px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s}
+        .mo-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.07)}
+        .mo-mods{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+        .mo-mod{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:18px 10px;text-align:center;cursor:pointer;transition:all .2s}
+        .mo-mod:hover{border-color:${G};box-shadow:0 6px 18px rgba(34,197,94,.1);transform:translateY(-3px)}
+        .usd-badge{display:inline-flex;align-items:center;gap:3px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:6px;letter-spacing:.5px}
+        @media(max-width:900px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr 1fr}.mo-mods{grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:600px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr}.mo-mods{grid-template-columns:repeat(2,1fr)}}
       `}</style>
 
-      {/* ══ HERO ══ */}
-      <div style={{
-        background:"#1a1a1a",
-        backgroundImage:"linear-gradient(135deg,#1a1a1a 0%,#0f2410 40%,#1a1a1a 70%,#0a1a0e 100%)",
-        backgroundSize:"300% 300%",
-        animation:"hero-gradient 12s ease infinite",
-        position:"relative",overflow:"hidden",padding:"56px 0 48px",
-      }}>
-        {/* animated orbs */}
-        <div style={{position:"absolute",top:-80,right:-60,width:400,height:400,borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(34,197,94,.22) 0%,transparent 65%)",
-          animation:"hero-orb 10s ease-in-out infinite",pointerEvents:"none"}}/>
-        <div style={{position:"absolute",bottom:-100,left:-40,width:320,height:320,borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(34,197,94,.12) 0%,transparent 65%)",
-          animation:"hero-orb2 14s ease-in-out infinite",pointerEvents:"none"}}/>
-        {/* sweep shimmer */}
-        <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 35%,rgba(34,197,94,.04) 50%,transparent 65%)",
-          backgroundSize:"200% 100%",animation:"hero-gradient 6s linear infinite",pointerEvents:"none"}}/>
+      <div className="mo-page">
 
-        <div className="mo-inner" style={{position:"relative",zIndex:1,textAlign:"center"}}>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:20}}>
-            <div style={{width:8,height:8,borderRadius:"50%",background:"#22c55e",boxShadow:"0 0 12px rgba(34,197,94,.6)"}}/>
-            <span style={{fontSize:11,color:"rgba(255,255,255,.4)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
-              ҶДММ «Бурҷи Бохтар» · Омор · Дар вақти воқеӣ
-            </span>
-          </div>
-          <div style={{fontSize:"clamp(36px,5vw,60px)",fontWeight:900,color:"#fff",letterSpacing:-2,lineHeight:1,marginBottom:8}}>
-            {fmtM(totalBal)}
-          </div>
-          <div style={{fontSize:14,color:"rgba(255,255,255,.4)",marginBottom:36}}>Умумий баланс · {new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}</div>
+        {/* ══ HERO — brighter animated green gradient ══ */}
+        <div style={{
+          background:"linear-gradient(135deg,#0e3d20 0%,#166534 35%,#15803d 55%,#0e3d20 80%,#052e16 100%)",
+          backgroundSize:"300% 300%",animation:"hero-shift 10s ease infinite",
+          position:"relative",overflow:"hidden",padding:"52px 0 44px",
+        }}>
+          <div style={{position:"absolute",top:-70,right:-50,width:380,height:380,borderRadius:"50%",
+            background:"radial-gradient(circle,rgba(134,239,172,.28) 0%,transparent 65%)",
+            animation:"orb-float 10s ease-in-out infinite",pointerEvents:"none"}}/>
+          <div style={{position:"absolute",bottom:-90,left:-30,width:300,height:300,borderRadius:"50%",
+            background:"radial-gradient(circle,rgba(74,222,128,.18) 0%,transparent 60%)",
+            animation:"orb2 13s ease-in-out infinite",pointerEvents:"none"}}/>
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 30%,rgba(255,255,255,.04) 50%,transparent 70%)",
+            backgroundSize:"200% 100%",animation:"hero-shift 5s linear infinite",pointerEvents:"none"}}/>
 
-          {/* 4 hero mini-stats */}
-          <div style={{display:"inline-grid",gridTemplateColumns:"repeat(4,1fr)",gap:0,border:"1px solid rgba(255,255,255,.1)",borderRadius:16,overflow:"hidden",background:"rgba(255,255,255,.04)"}}>
-            {[
-              {l:"Фурӯши хонаҳо",v:fmtM(salesIncomeAll)},
-              {l:"Хонаҳо фурӯхта",v:sold.length+" хона"},
-              {l:"Лоиҳаҳо",v:active.length+" лоиҳа"},
-              {l:"Курс USD",v:rate.toFixed(2)+" TJS"},
-            ].map((k,i)=>(
-              <div key={k.l} style={{padding:"16px 28px",borderLeft:i>0?"1px solid rgba(255,255,255,.08)":"none",textAlign:"center"}}>
-                <div style={{fontSize:9,color:"rgba(255,255,255,.3)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>{k.l}</div>
-                <div style={{fontSize:16,fontWeight:800,color:"#22c55e"}}>{k.v}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ══ S1: ФУРӮШИ ХОНАҲО ══ */}
-      <div className="mo-section">
-        <div className="mo-inner">
-          <div className="mo-sec-tag">01 · Фурӯши хонаҳо</div>
-          <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",flexWrap:"wrap",gap:12,marginBottom:8}}>
-            <div className="mo-title">Фурӯш ва пардохтҳо</div>
-            <ExportRow getRows={()=>({title:"Фурӯши хонаҳо",headers:["Лоиҳа","Фурӯхта","Брон","Холӣ","Пардохта TJS"],rows:active.map(p=>{const pa=getApts(p.id);const s=pa.filter(a=>a.status==="sold").length;const r=pa.filter(a=>a.status==="res").length;const f=pa.filter(a=>a.status==="free").length;const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);return[p.name,String(s),String(r),String(f),fmtM(paid)];})})}/></div>
-          <div className="mo-sub">Статистикаи хонаҳо, пардохт ва лоиҳаҳо</div>
-
-          {/* 4 big stats */}
-          <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e6",borderRadius:16,overflow:"hidden",background:"#fff",boxShadow:"0 1px 6px rgba(0,0,0,.04)",marginBottom:40}}>
-            {[
-              {l:"Пардохта TJS",  v:fmtM(salesIncomeAll), s:`${sold.length} хона фурӯхта`, a:true},
-              {l:"Қисмпардохт",   v:fmtM(salesDebt),      s:"Пардохт нашудааст",          w:salesDebt>0},
-              {l:"Потенсиал",     v:fmtM(salesPotential), s:`${free.length} хонаи холӣ`,  a:false},
-              {l:"Ҳолати брон",   v:res.length+" хона",   s:`${res.length} мизоҷ`,        a:false},
-            ].map(k=>(
-              <div key={k.l} className="mo-stat">
-                <div className="mo-stat-lbl">{k.l}</div>
-                <div className={`mo-stat-val ${(k as any).a?"mo-stat-accent":(k as any).w?"mo-stat-warn":""}`}>{k.v}</div>
-                <div className="mo-stat-sub">{k.s}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* Charts row */}
-          <div className="mo-two" style={{marginBottom:36}}>
-            <div className="mo-chart-wrap">
-              <div className="mo-chart-lbl">Ҳолати хонаҳо</div>
-              <div style={{height:220}}><canvas ref={refStatus}/></div>
+          <div className="mo-w" style={{position:"relative",zIndex:1,textAlign:"center"}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:18}}>
+              <div style={{width:8,height:8,borderRadius:"50%",background:"#4ade80",boxShadow:"0 0 14px rgba(74,222,128,.7)"}}/>
+              <span style={{fontSize:11,color:"rgba(255,255,255,.5)",fontWeight:700,textTransform:"uppercase",letterSpacing:3,fontFamily:"Space Grotesk,sans-serif"}}>
+                ҶДММ «Бурҷи Бохтар» · Омор · Дар вақти воқеӣ
+              </span>
             </div>
-            <div className="mo-chart-wrap">
-              <div className="mo-chart-lbl">Пардохти моҳона · TJS</div>
-              <div style={{height:220}}><canvas ref={refSales6}/></div>
+            <div style={{fontSize:"clamp(38px,5.5vw,64px)",fontWeight:800,color:"#fff",letterSpacing:-2.5,lineHeight:1,marginBottom:6,fontFamily:"Space Grotesk,sans-serif"}}>
+              {fmtM(totalBal)}
             </div>
-          </div>
-
-          {/* Project progress */}
-          <div className="mo-chart-wrap">
-            <div className="mo-chart-lbl">Прогресси лоиҳаҳо</div>
-            {active.slice(0,5).map(p=>{
-              const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
-              const pct=pa.length>0?Math.round(s/pa.length*100):0;
-              const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);
-              return(
-                <div key={p.id} className="mo-prog-row" onClick={()=>nav("/crm")} style={{cursor:"pointer"}}>
-                  <span style={{fontSize:16,flexShrink:0}}>{p.icon}</span>
-                  <span style={{fontSize:12,fontWeight:600,color:"#1a1a1a",width:120,flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
-                  <div className="mo-prog-bar-wrap"><div className="mo-prog-bar" style={{width:`${pct}%`}}/></div>
-                  <span style={{fontSize:11,fontWeight:700,color:"#1a1a1a",minWidth:36,textAlign:"right"}}>{pct}%</span>
-                  <span style={{fontSize:10,color:"#22c55e",fontWeight:700,minWidth:90,textAlign:"right",flexShrink:0}}>{fmtM(paid)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* ══ S2: МОЛИЯ ══ */}
-      {hasAccess("finance","view")&&(
-        <div className="mo-section" style={{background:"#fff"}}>
-          <div className="mo-inner">
-            <div className="mo-sec-tag">02 · Молия</div>
-            <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",flexWrap:"wrap",gap:12,marginBottom:8}}>
-              <div className="mo-title">Даромад ва харҷи молия</div>
-              <ExportRow getRows={()=>({title:"Молия",headers:["Сана","Намуд","Категория","TJS"],rows:financeTx.slice(0,200).map(t=>[t.date||"",t.type==="income"?"Даромад":"Харҷ",CAT_L[t.category]||t.category,fmtM(t.amountTJS)])})}/></div>
-            <div className="mo-sub">Умумии молиявии 6 моҳи охир</div>
-
-            <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e6",borderRadius:16,overflow:"hidden",boxShadow:"0 1px 6px rgba(0,0,0,.04)",marginBottom:40}}>
+            {hasFinUSD && (
+              <div style={{fontSize:18,fontWeight:700,color:"rgba(255,255,255,.55)",marginBottom:12,letterSpacing:-.5}}>
+                ≈ {fmtU(incUSD - expUSD)} USD
+              </div>
+            )}
+            <div style={{fontSize:13,color:"rgba(255,255,255,.45)",marginBottom:32}}>
+              Умумий баланс · {new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}
+            </div>
+            <div style={{display:"inline-grid",gridTemplateColumns:"repeat(4,1fr)",border:"1px solid rgba(255,255,255,.15)",borderRadius:14,overflow:"hidden",background:"rgba(0,0,0,.12)",backdropFilter:"blur(8px)"}}>
               {[
-                {l:"Умумий даромад TJS",v:fmtM(totalIncome),  a:true},
-                {l:"Умумий харҷ TJS",  v:fmtM(totalExpense), w:false},
-                {l:"Фоида TJS",        v:fmtM(totalBal),      a:totalBal>=0, w:totalBal<0},
+                {l:"Фурӯши хонаҳо",v:fmtM(salesIncomeAll)},
+                {l:"Хонаҳо фурӯхта",v:sold.length+" хона"},
+                {l:"Лоиҳаҳо",v:active.length+" лоиҳа"},
+                {l:"Курс USD",v:rate.toFixed(2)+" TJS"},
+              ].map((k,i)=>(
+                <div key={k.l} style={{padding:"14px 22px",borderLeft:i>0?"1px solid rgba(255,255,255,.1)":"none",textAlign:"center"}}>
+                  <div style={{fontSize:9,color:"rgba(255,255,255,.35)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:6}}>{k.l}</div>
+                  <div style={{fontSize:15,fontWeight:700,color:"#4ade80",fontFamily:"Space Grotesk,sans-serif"}}>{k.v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* ══ S: ФУРӮШИ ХОНАҲО ══ */}
+        <div className="mo-sec">
+          <div className="mo-w">
+            <div className="mo-tag">Фурӯши хонаҳо</div>
+            <div className="mo-h">Фурӯш ва пардохтҳо</div>
+            <div className="mo-sub">Статистикаи пардохт, лоиҳаҳо ва ҳолати хонаҳо</div>
+
+            <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
+              {[
+                {l:"Пардохта TJS",  v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD)+" USD":null, g:true},
+                {l:"Қисмпардохт",   v:fmtM(salesDebt),       u:null, r:salesDebt>0},
+                {l:"Потенсиал",     v:fmtM(salesPotential),  u:null},
+                {l:"Ҳолати хонаҳо",v:`${sold.length} фурӯхта · ${res.length} брон`, u:`${free.length} холӣ`, g:false},
               ].map(k=>(
                 <div key={k.l} className="mo-stat">
-                  <div className="mo-stat-lbl">{k.l}</div>
-                  <div className={`mo-stat-val ${k.a?"mo-stat-accent":k.w?"mo-stat-warn":""}`}>{k.v}</div>
+                  <div className="mo-slbl">{k.l}</div>
+                  <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
+                  {k.u&&<div className="mo-ssub">{k.u}</div>}
                 </div>
               ))}
             </div>
 
-            <div className="mo-chart-wrap">
-              <div className="mo-chart-lbl">Даромад vs Харҷ · 6 моҳ · TJS</div>
-              <div style={{height:260}}><canvas ref={refMonTJS}/></div>
+            <div className="mo-2" style={{marginBottom:32}}>
+              <div className="mo-chart">
+                <div className="mo-clbl">Ҳолати хонаҳо</div>
+                <div style={{height:220}}><canvas ref={refStatus}/></div>
+              </div>
+              <div className="mo-chart">
+                <div className="mo-clbl">Пардохти моҳона · TJS</div>
+                <div style={{height:220}}><canvas ref={refSales6}/></div>
+              </div>
+            </div>
+
+            <div className="mo-chart">
+              <div className="mo-clbl">Прогресси лоиҳаҳо</div>
+              {active.slice(0,5).map(p=>{
+                const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
+                const pct=pa.length>0?Math.round(s/pa.length*100):0;
+                const paid=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0),0);
+                const paidU=pa.reduce((sum,a)=>sum+(payments[a.id]??[]).filter((py:any)=>py.currency==="USD").reduce((x:number,py:any)=>x+py.sumOrig,0),0);
+                return(
+                  <div key={p.id} className="mo-prog" onClick={()=>nav("/crm")} style={{cursor:"pointer"}}>
+                    <span style={{fontSize:16}}>{p.icon}</span>
+                    <span style={{fontSize:12,fontWeight:600,color:D,width:130,flexShrink:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</span>
+                    <div className="mo-pbar"><div className="mo-pfill" style={{width:`${pct}%`}}/></div>
+                    <span style={{fontSize:11,fontWeight:700,color:D,minWidth:32,textAlign:"right"}}>{pct}%</span>
+                    <span style={{fontSize:10,color:G,fontWeight:700,minWidth:90,textAlign:"right"}}>{fmtM(paid)}</span>
+                    {paidU>0&&<span className="usd-badge">{fmtU(paidU)}</span>}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
-      )}
 
-      {/* ══ S3: ИСТЕҲСОЛОТ + АНБОР ══ */}
-      <div className="mo-section">
-        <div className="mo-inner">
-          <div className="mo-sec-tag">03 · Истеҳсолот ва Анбор</div>
-          <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",flexWrap:"wrap",gap:12,marginBottom:8}}>
-            <div className="mo-title">Истеҳсолот ва захираи мол</div>
-            <ExportRow getRows={()=>({title:"Истеҳсолот",headers:["Рақам","Сана","м³","Вазъ"],rows:batches.slice(0,100).map(b=>[b.batchNumber||"",b.date||"",String(b.volumeM3),b.status])})}/></div>
-          <div className="mo-sub">Дархостҳои истеҳсолот ва вазъи анбор</div>
+        {/* ══ S: МОЛИЯ ══ */}
+        {hasAccess("finance","view")&&(
+          <div className="mo-sec" style={{background:"#fff"}}>
+            <div className="mo-w">
+              <div className="mo-tag">Молия</div>
+              <div className="mo-h">Даромад ва харҷи молия</div>
+              <div className="mo-sub">Умумии молиявии 6 моҳ бо тафкик аз рӯи асъор</div>
 
-          <div className="mo-two" style={{marginBottom:40}}>
-            {/* Production */}
-            <div>
-              <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e6",borderRadius:16,overflow:"hidden",background:"#fff",boxShadow:"0 1px 6px rgba(0,0,0,.04)",marginBottom:20}}>
-                {[{l:"Дархостҳо",v:batches.length+""},{l:"Истеҳсол",v:totalM3.toLocaleString("ru")+" м³"},{l:"Фиристода",v:shippedM3.toLocaleString("ru")+" м³"}].map(k=>(
-                  <div key={k.l} className="mo-stat">
-                    <div className="mo-stat-lbl">{k.l}</div>
-                    <div className="mo-stat-val" style={{fontSize:24}}>{k.v}</div>
+              {/* TJS stats */}
+              <div className="mo-3" style={{marginBottom:20}}>
+                {[
+                  {l:"Умумий даромад · TJS",v:fmtM(totalIncome),g:true},
+                  {l:"Умумий харҷ · TJS",  v:fmtM(totalExpense),g:false},
+                  {l:"Фоида · TJS",         v:fmtM(totalBal),   g:totalBal>=0,r:totalBal<0},
+                ].map(k=>(
+                  <div key={k.l} style={{background:"#f7f7f5",borderRadius:14,padding:"20px 22px",border:"1px solid #e8e8e5"}}>
+                    <div className="mo-slbl">{k.l}</div>
+                    <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
                   </div>
                 ))}
               </div>
-              <div className="mo-chart-wrap">
-                <div className="mo-chart-lbl">Охирин дархостҳо · м³</div>
-                <div style={{height:200}}><canvas ref={refProd}/></div>
-              </div>
-            </div>
 
-            {/* Warehouse */}
-            <div>
-              <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e6",borderRadius:16,overflow:"hidden",background:"#fff",boxShadow:"0 1px 6px rgba(0,0,0,.04)",marginBottom:20}}>
-                {[{l:"Позицияҳо",v:stock.length,w:false},{l:"Захираи кам",v:lowStock,w:lowStock>0},{l:"Критикӣ",v:(critStock as any[]).length,w:(critStock as any[]).length>0}].map(k=>(
-                  <div key={k.l} className="mo-stat">
-                    <div className="mo-stat-lbl">{k.l}</div>
-                    <div className={`mo-stat-val ${k.w?"mo-stat-warn":""}`} style={{fontSize:28}}>{k.v}</div>
-                  </div>
-                ))}
-              </div>
-              {/* Critical stock list */}
-              <div className="mo-chart-wrap">
-                <div className="mo-chart-lbl">Захираи критикӣ</div>
-                {(critStock as any[]).length===0
-                  ?<div style={{fontSize:12,color:"#22c55e",padding:"12px 0"}}>✓ Ҳамаи захираҳо меъёр</div>
-                  :(critStock as any[]).slice(0,5).map((s:any)=>(
-                    <div key={s.id} className="mo-prog-row">
-                      <span style={{fontSize:12,color:"#1a1a1a",flex:1}}>{s.name}</span>
-                      <span style={{fontSize:11,color:"#dc2626",fontWeight:700}}>{s.currentQty} {s.unit}</span>
+              {/* USD stats if any */}
+              {hasFinUSD&&(
+                <div className="mo-3" style={{marginBottom:20}}>
+                  {[
+                    {l:"Умумий даромад · USD",v:fmtU(incUSD),g:true},
+                    {l:"Умумий харҷ · USD",   v:fmtU(expUSD),g:false},
+                    {l:"Фоида · USD",          v:fmtU(incUSD-expUSD),g:(incUSD-expUSD)>=0,r:(incUSD-expUSD)<0},
+                  ].map(k=>(
+                    <div key={k.l} style={{background:"#eff6ff",borderRadius:14,padding:"20px 22px",border:"1px solid #bfdbfe"}}>
+                      <div className="mo-slbl" style={{color:"#1d4ed8"}}>{k.l}</div>
+                      <div className="mo-sval" style={{color:(k as any).r?"#dc2626":"#1d4ed8"}}>{k.v}</div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              <div className="mo-chart">
+                <div className="mo-clbl">Даромад vs Харҷ · 6 моҳ · TJS</div>
+                <div style={{height:260}}><canvas ref={refMonTJS}/></div>
               </div>
             </div>
           </div>
+        )}
+
+        {/* ══ S: ИСТЕҲСОЛОТ ══ */}
+        <div className="mo-sec">
+          <div className="mo-w">
+            <div className="mo-tag">Истеҳсолот</div>
+            <div className="mo-h">Дархостҳои истеҳсолот</div>
+            <div className="mo-sub">Вазъи дархостҳо, ҳаҷм ва таҳвил</div>
+
+            <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
+              {[
+                {l:"Дархостҳо",v:batches.length+""},
+                {l:"Истеҳсол",  v:totalM3.toLocaleString("ru")+" м³"},
+                {l:"Фиристода", v:shippedM3.toLocaleString("ru")+" м³", g:true},
+              ].map(k=>(
+                <div key={k.l} className="mo-stat">
+                  <div className="mo-slbl">{k.l}</div>
+                  <div className={`mo-sval ${(k as any).g?"mo-green":""}`}>{k.v}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mo-chart">
+              <div className="mo-clbl">Охирин дархостҳо · м³</div>
+              <div style={{height:240}}><canvas ref={refProd}/></div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* ══ S4: ВАЗИФАҲО + ОГОҲИҲО ══ */}
-      <div className="mo-section" style={{background:"#fff"}}>
-        <div className="mo-inner">
-          <div className="mo-sec-tag">04 · Вазифаҳо ва Огоҳиҳо</div>
-          <div className="mo-title" style={{marginBottom:8}}>Вазифаҳо ва хабарҳо</div>
-          <div className="mo-sub">Вазъи иҷрои вазифаҳо ва огоҳиҳои муҳим</div>
+        {/* ══ S: АНБОР ══ */}
+        <div className="mo-sec" style={{background:"#fff"}}>
+          <div className="mo-w">
+            <div className="mo-tag">Анбор</div>
+            <div className="mo-h">Захираи молҳо</div>
+            <div className="mo-sub">Вазъи захира, камбуд ва молҳои критикӣ</div>
 
-          <div className="mo-two">
-            {/* Tasks */}
-            <div>
-              <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e6",borderRadius:16,overflow:"hidden",background:"#f7f7f5",boxShadow:"0 1px 6px rgba(0,0,0,.04)",marginBottom:20}}>
-                {[
-                  {l:"Умумӣ",  v:tasks.length,                                             w:false},
-                  {l:"Таъхир", v:urgTasks,                                                  w:urgTasks>0},
-                  {l:"Иҷро",   v:tasks.filter((t:any)=>t.status==="in_progress").length,   w:false},
-                  {l:"Тамом",  v:tasks.filter((t:any)=>t.status==="done").length,           w:false},
-                ].map(k=>(
-                  <div key={k.l} className="mo-stat">
-                    <div className="mo-stat-lbl">{k.l}</div>
-                    <div className={`mo-stat-val ${k.w?"mo-stat-warn":""}`} style={{fontSize:32}}>{k.v}</div>
+            <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
+              {[
+                {l:"Умумии позиция", v:stock.length+"",     g:false},
+                {l:"Захираи кам",    v:lowStock+"",          r:lowStock>0},
+                {l:"Критикӣ",        v:critStock.length+"",  r:(critStock as any[]).length>0},
+              ].map(k=>(
+                <div key={k.l} className="mo-stat">
+                  <div className="mo-slbl">{k.l}</div>
+                  <div className={`mo-sval ${(k as any).r?"mo-red":""}`}>{k.v}</div>
+                </div>
+              ))}
+            </div>
+
+            {(critStock as any[]).length>0&&(
+              <div className="mo-chart">
+                <div className="mo-clbl">Молҳои критикӣ</div>
+                {(critStock as any[]).slice(0,6).map((s:any)=>(
+                  <div key={s.id} className="mo-prog">
+                    <span style={{fontSize:12,fontWeight:600,color:D,flex:1}}>{s.name}</span>
+                    <span style={{fontSize:11,color:"#dc2626",fontWeight:700}}>{s.currentQty} {s.unit}</span>
+                    <span style={{fontSize:10,color:"#94a3b8",marginLeft:8}}>мин: {s.minQty}</span>
                   </div>
                 ))}
               </div>
-              <button onClick={()=>nav("/tasks")} style={{padding:"10px 24px",borderRadius:12,background:"#1a1a1a",color:"#fff",border:"none",fontSize:12,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
-                onMouseOver={e=>(e.currentTarget.style.background="#333")} onMouseOut={e=>(e.currentTarget.style.background="#1a1a1a")}>
-                Ҳамаи вазифаҳо →
-              </button>
+            )}
+          </div>
+        </div>
+
+        {/* ══ S: ВАЗИФАҲО ══ */}
+        <div className="mo-sec">
+          <div className="mo-w">
+            <div className="mo-tag">Вазифаҳо</div>
+            <div className="mo-h">Вазъи иҷрои вазифаҳо</div>
+            <div className="mo-sub">Умумии вазифаҳо, таъхир ва иҷро</div>
+
+            <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
+              {[
+                {l:"Умумӣ",   v:tasks.length,                                                  g:false},
+                {l:"Таъхир",  v:urgTasks,                                                       r:urgTasks>0},
+                {l:"Иҷро",    v:tasks.filter((t:any)=>t.status==="in_progress").length,         g:false},
+                {l:"Тамом",   v:tasks.filter((t:any)=>t.status==="done").length,                g:true},
+              ].map(k=>(
+                <div key={k.l} className="mo-stat">
+                  <div className="mo-slbl">{k.l}</div>
+                  <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
+                </div>
+              ))}
             </div>
 
-            {/* Alerts + Log */}
-            <div style={{display:"flex",flexDirection:"column",gap:16}}>
-              <div className="mo-chart-wrap">
-                <div className="mo-chart-lbl">Огоҳиҳо</div>
+            <button onClick={()=>nav("/tasks")} style={{padding:"11px 28px",borderRadius:12,background:D,color:"#fff",border:"none",fontSize:13,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
+              onMouseOver={e=>(e.currentTarget.style.background="#333")} onMouseOut={e=>(e.currentTarget.style.background=D)}>
+              Ҳамаи вазифаҳо →
+            </button>
+          </div>
+        </div>
+
+        {/* ══ S: ОГОҲИҲО + ЖУРНАЛ ══ */}
+        <div className="mo-sec" style={{background:"#fff"}}>
+          <div className="mo-w">
+            <div className="mo-tag">Огоҳиҳо ва Журнал</div>
+            <div className="mo-h">Хабарҳои муҳим ва охирин амалиётҳо</div>
+            <div className="mo-sub">Огоҳиҳои системавӣ ва журнали амалиётҳо</div>
+
+            <div className="mo-2">
+              <div className="mo-chart">
+                <div className="mo-clbl">Огоҳиҳо</div>
                 {alerts.length===0
-                  ?<div style={{fontSize:12,color:"#22c55e",padding:"8px 0"}}>✓ Ҳама хуб аст</div>
+                  ?<div style={{color:G,fontSize:13,padding:"8px 0"}}>✓ Ҳама хуб аст</div>
                   :alerts.map((a,i)=>(
-                    <div key={i} style={{background:a.bg,borderRadius:9,padding:"9px 12px",fontSize:11,color:a.tc,display:"flex",gap:8,marginBottom:7,lineHeight:1.4}}>
+                    <div key={i} style={{background:a.bg,borderRadius:9,padding:"9px 12px",fontSize:12,color:a.tc,display:"flex",gap:8,marginBottom:8,lineHeight:1.4}}>
                       <span>{a.icon}</span><span>{a.text}</span>
                     </div>
                   ))}
               </div>
-              <div className="mo-chart-wrap" style={{flex:1}}>
+              <div className="mo-chart">
                 <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
-                  <div className="mo-chart-lbl" style={{margin:0}}>Охирин амалиётҳо</div>
+                  <div className="mo-clbl" style={{margin:0}}>Охирин амалиётҳо</div>
                   <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>Ҳама →</button>
                 </div>
-                {(logs as any[]).slice(0,5).map((l:any)=>(
-                  <div key={l.id} className="mo-prog-row">
-                    <div style={{width:6,height:6,borderRadius:"50%",background:l.color,flexShrink:0}}/>
+                {(logs as any[]).slice(0,6).map((l:any)=>(
+                  <div key={l.id} className="mo-prog">
+                    <div style={{width:7,height:7,borderRadius:"50%",background:l.color,flexShrink:0}}/>
                     <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:11,fontWeight:600,color:"#1a1a1a",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.action}</div>
-                      <div style={{fontSize:9,color:"#94a3b8"}}>{l.detail}</div>
+                      <div style={{fontSize:11,fontWeight:600,color:D,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.action}</div>
+                      <div style={{fontSize:10,color:"#94a3b8"}}>{l.detail}</div>
                     </div>
                   </div>
                 ))}
@@ -722,25 +761,25 @@ export default function OmorPage() {
             </div>
           </div>
         </div>
-      </div>
 
-      {/* ══ S5: МОДУЛҲО ══ */}
-      <div className="mo-section">
-        <div className="mo-inner">
-          <div className="mo-sec-tag">05 · Системаи ERP</div>
-          <div className="mo-title" style={{marginBottom:8}}>Ҳамаи модулҳо</div>
-          <div className="mo-sub">Ба ҳар модул клик кунед</div>
-          <div className="mo-modules">
-            {modules.map(m=>(
-              <div key={m.key} className="mo-mod" onClick={()=>nav(m.href)}>
-                <div style={{fontSize:28,marginBottom:10}}>{m.icon}</div>
-                <div style={{fontSize:11,fontWeight:700,color:"#1a1a1a"}}>{m.name}</div>
-              </div>
-            ))}
+        {/* ══ S: МОДУЛҲО ══ */}
+        <div className="mo-sec">
+          <div className="mo-w">
+            <div className="mo-tag">Системаи ERP</div>
+            <div className="mo-h">Ҳамаи модулҳо</div>
+            <div className="mo-sub">Ба ҳар модул клик кунед</div>
+            <div className="mo-mods">
+              {modules.map(m=>(
+                <div key={m.key} className="mo-mod" onClick={()=>nav(m.href)}>
+                  <div style={{fontSize:28,marginBottom:10}}>{m.icon}</div>
+                  <div style={{fontSize:11,fontWeight:700,color:D}}>{m.name}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
+      </div>
     </div>
   );
 }

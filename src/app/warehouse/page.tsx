@@ -87,24 +87,61 @@ export default function WarehousePage() {
           </div>
         </div>
 
-        <div className="flex gap-2 flex-wrap">
-            <button className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 bg-white" onClick={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],colWidths:[25,15,8,10,10,12,14,14],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])},"anbor.xlsx")}>📊 Excel</button>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Моли нав</button>}
-          </div>
+        <style>{`
+          @keyframes wh-pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
+          @keyframes wh-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+          .wh-btn-new{
+            position:relative;overflow:hidden;
+            display:inline-flex;align-items:center;gap:8px;
+            padding:10px 22px;border-radius:14px;border:none;cursor:pointer;
+            background:linear-gradient(135deg,#16a34a,#22c55e,#15803d);
+            background-size:200% 100%;
+            color:#fff;font-size:13px;font-weight:700;font-family:inherit;
+            box-shadow:0 4px 18px rgba(34,197,94,.45);
+            animation:wh-pulse 2.5s ease-in-out infinite;
+            transition:transform .18s,box-shadow .18s;
+          }
+          .wh-btn-new::after{
+            content:"";position:absolute;inset:0;
+            background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%);
+            background-size:200% 100%;
+            animation:wh-shimmer 2s ease-in-out infinite;
+          }
+          .wh-btn-new:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(34,197,94,.6)}
+          .wh-btn-new:active{transform:scale(.96)}
+          .wh-kpi{
+            background:#fff;border-radius:18px;padding:18px 20px;
+            border:1px solid #e8e8e5;box-shadow:0 1px 8px rgba(0,0,0,.05);
+            display:flex;align-items:center;gap:14px;transition:transform .2s,box-shadow .2s;
+          }
+          .wh-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.09)}
+          .wh-kpi-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+        `}</style>
 
-        {/* KPI strip */}
-        <div className="grid grid-cols-4 gap-3 mb-4">
+        <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:20}}>
+          <button className="wh-btn-new" onClick={()=>setShowAdd(true)}>
+            <span style={{position:"relative",zIndex:1,fontSize:16}}>+</span>
+            <span style={{position:"relative",zIndex:1}}>Моли нав</span>
+          </button>
+          <button style={{padding:"9px 18px",border:"1px solid #e2e8f0",borderRadius:12,background:"#fff",fontSize:12,cursor:"pointer",color:"#64748b",fontFamily:"inherit"}}
+            onClick={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],colWidths:[25,15,8,10,10,12,14,14],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])},"anbor.xlsx")}>
+            📊 Excel
+          </button>
+        </div>
+
+        {/* KPI strip — beautiful cards */}
+        <div className="grid grid-cols-4 gap-3 mb-5">
           {[
-            {l:"Умумии арзиш", v:fmtM(totalValue), c:"text-blue-600",  icon:"💰"},
-            {l:"Намудҳо",      v:stock.length,      c:"",               icon:"📦"},
-            {l:"Камбуд",       v:lowCount,          c:lowCount>0?"text-amber-600":"text-green-600", icon:"⚠️"},
-            {l:"Критикӣ",      v:criticalCount,     c:criticalCount>0?"text-red-600":"text-green-600", icon:"🔴"},
+            {l:"Умумии арзиш", v:fmtM(totalValue),  icon:"💰", bg:"#f0fdf4", ic:"rgba(34,197,94,.15)", vc:"#16a34a"},
+            {l:"Намудҳои мол", v:String(stock.length), icon:"📦", bg:"#f8fafc", ic:"rgba(15,23,42,.08)",  vc:"#1a1a1a"},
+            {l:"Захираи кам",  v:String(lowCount),   icon:"⚠️", bg:lowCount>0?"#fefce8":"#f0fdf4", ic:lowCount>0?"rgba(202,138,4,.15)":"rgba(34,197,94,.12)", vc:lowCount>0?"#a16207":"#16a34a"},
+            {l:"Критикӣ",      v:String(criticalCount), icon:"🔴", bg:criticalCount>0?"#fef2f2":"#f0fdf4", ic:criticalCount>0?"rgba(220,38,38,.15)":"rgba(34,197,94,.12)", vc:criticalCount>0?"#dc2626":"#16a34a"},
           ].map(k=>(
-            <div key={k.l} className="bg-white border border-gray-100 rounded-2xl px-4 py-3 flex items-center gap-3">
-              <span className="text-lg">{k.icon}</span>
+            <div key={k.l} className="wh-kpi" style={{background:k.bg}}>
+              <div className="wh-kpi-icon" style={{background:k.ic}}>{k.icon}</div>
               <div>
-                <div className="text-[10px] text-gray-400">{k.l}</div>
-                <div className={`text-[16px] font-bold ${k.c}`}>{k.v}</div>
+                <div style={{fontSize:10,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:4}}>{k.l}</div>
+                <div style={{fontSize:20,fontWeight:800,color:k.vc,letterSpacing:-.5}}>{k.v}</div>
               </div>
             </div>
           ))}

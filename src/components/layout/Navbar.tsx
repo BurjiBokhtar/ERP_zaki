@@ -106,52 +106,55 @@ export default function Navbar() {
   return (
     <>
       {/* ── DESKTOP NAV ── */}
-      <nav className="hidden sm:flex bg-white border-b border-gray-100 h-14 items-center px-5 gap-0 sticky top-0 z-40 print:hidden">
-        {/* Logo */}
-        <div className="flex items-center gap-2.5 mr-5 cursor-pointer flex-shrink-0" onClick={() => router.push("/")}>
-          <img src="/logo.png" className="w-8 h-8 object-contain rounded-lg" alt="logo" />
-          <div>
-            <div className="text-[12px] font-bold leading-tight">{COMPANY.nameShort}</div>
-            <div className="text-[9px] text-gray-400">ҶДММ</div>
-          </div>
-        </div>
-
-        {/* Links */}
-        <div className="flex gap-0.5 overflow-x-auto scrollbar-none flex-1">
-          {visibleLinks.map(l => {
-            const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
-            return (
-              <button key={l.href} onClick={() => router.push(l.href)}
-                className={`relative flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] transition-all whitespace-nowrap ${active ? "bg-[#1a1a1a] text-white font-medium" : "text-gray-500 hover:bg-gray-50"}`}>
-                {l.label}
-                {l.badge ? <span className="w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">{l.badge}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search */}
-        <div className="mx-3 w-48">
-          <GlobalSearch />
-        </div>
-
-        {/* User */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {lowStock > 0 && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" title={`${lowStock} материал кам`} />}
-          <button onClick={() => router.push("/users")}
-            className="flex items-center gap-2 pl-1.5 pr-3 py-1 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors">
-            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
-              style={{ background: currentUser?.avatarColor ?? "#1a1a1a" }}>
-              {currentUser?.initials ?? "?"}
+      <nav className="hidden sm:flex bg-white border-b border-gray-100 h-14 sticky top-0 z-40 print:hidden items-center">
+        {/* centered inner wrapper */}
+        <div className="flex items-center w-full max-w-[1240px] mx-auto px-5 gap-0">
+          {/* Logo */}
+          <div className="flex items-center gap-2.5 mr-5 cursor-pointer flex-shrink-0" onClick={() => router.push("/")}>
+            <img src="/logo.png" className="w-8 h-8 object-contain rounded-lg" alt="logo" />
+            <div>
+              <div className="text-[12px] font-bold leading-tight">{COMPANY.nameShort}</div>
+              <div className="text-[9px] text-gray-400">ҶДММ</div>
             </div>
-            <span className="text-[11px] text-gray-600">{currentUser?.name?.split(" ")[0]}</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${roleCls[currentUser?.role ?? ""] ?? "bg-gray-100 text-gray-500"}`}>
-              {roleLabel[currentUser?.role ?? ""] ?? currentUser?.role}
-            </span>
-          </button>
-          <button onClick={() => { logout(); router.push("/login"); }}
-            className="w-8 h-8 rounded-lg bg-gray-50 hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-gray-400 transition-colors text-[12px]"
-            title="Баромадан">⏻</button>
+          </div>
+
+          {/* Links — centered */}
+          <div className="flex gap-0.5 overflow-x-auto scrollbar-none flex-1 justify-center">
+            {visibleLinks.map(l => {
+              const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+              return (
+                <button key={l.href} onClick={() => router.push(l.href)}
+                  className={`relative flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] transition-all whitespace-nowrap ${active ? "bg-[#1a1a1a] text-white font-medium" : "text-gray-500 hover:bg-gray-50"}`}>
+                  {l.label}
+                  {l.badge ? <span className="w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">{l.badge}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search */}
+          <div className="mx-3 w-48">
+            <GlobalSearch />
+          </div>
+
+          {/* User */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {lowStock > 0 && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" title={`${lowStock} материал кам`} />}
+            <button onClick={() => router.push("/users")}
+              className="flex items-center gap-2 pl-1.5 pr-3 py-1 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors">
+              <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
+                style={{ background: currentUser?.avatarColor ?? "#1a1a1a" }}>
+                {currentUser?.initials ?? "?"}
+              </div>
+              <span className="text-[11px] text-gray-600">{currentUser?.name?.split(" ")[0]}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${roleCls[currentUser?.role ?? ""] ?? "bg-gray-100 text-gray-500"}`}>
+                {roleLabel[currentUser?.role ?? ""] ?? currentUser?.role}
+              </span>
+            </button>
+            <button onClick={() => { logout(); router.push("/login"); }}
+              className="w-8 h-8 rounded-lg bg-gray-50 hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-gray-400 transition-colors text-[12px]"
+              title="Баромадан">⏻</button>
+          </div>
         </div>
       </nav>
 
