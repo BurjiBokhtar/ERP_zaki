@@ -1,0 +1,118 @@
+/* ════════════════════════════════════════
+   ОМОР — Mineaction-inspired design
+   Импортируй только в omor/page.tsx
+   Оригинальный globals.css не тронут
+════════════════════════════════════════ */
+
+/* Фон страницы */
+.omor-root { background: #f0f9f4; min-height: 100vh; }
+
+/* Анимации входа (как в Mineaction) */
+@keyframes omorFadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes omorGlowOrb1 {
+  0%,100% { transform: translate(0,0) scale(1); }
+  50%     { transform: translate(30px,-20px) scale(1.12); }
+}
+@keyframes omorGlowOrb2 {
+  0%,100% { transform: translate(0,0) scale(1); }
+  50%     { transform: translate(-20px,30px) scale(1.08); }
+}
+
+.omor-fade   { animation: omorFadeUp .6s ease both; }
+.omor-fade-1 { animation: omorFadeUp .6s ease .12s both; }
+.omor-fade-2 { animation: omorFadeUp .6s ease .24s both; }
+.omor-fade-3 { animation: omorFadeUp .6s ease .36s both; }
+.omor-fade-4 { animation: omorFadeUp .6s ease .48s both; }
+
+/* Фоновые орбы-свечения */
+.omor-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+}
+.omor-orb-1 {
+  width: 600px; height: 600px;
+  background: rgba(37,194,110,.07);
+  top: -180px; left: -200px;
+  animation: omorGlowOrb1 14s ease-in-out infinite alternate;
+}
+.omor-orb-2 {
+  width: 500px; height: 500px;
+  background: rgba(37,194,110,.05);
+  bottom: -120px; right: -160px;
+  animation: omorGlowOrb2 18s ease-in-out infinite alternate;
+}
+
+/* Карточки KPI с цветной полосой сверху (как stat-card у Mineaction) */
+.omor-stat {
+  background: #fff;
+  border: 1px solid rgba(0,0,0,.06);
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  position: relative;
+  overflow: hidden;
+  transition: transform .25s, box-shadow .25s;
+}
+.omor-stat:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 32px rgba(0,0,0,.08);
+}
+.omor-stat::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--omor-c, #25C26E);
+}
+
+/* Секционные pill-заголовки (как section-label у Mineaction) */
+.omor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  background: rgba(37,194,110,.1);
+  border: 1px solid rgba(37,194,110,.25);
+  color: #198248;
+  font-size: .67rem;
+  font-weight: 700;
+  padding: .22rem .85rem;
+  border-radius: 20px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+/* Карточки белые с hover */
+.omor-card {
+  background: #fff;
+  border: 1px solid rgba(0,0,0,.06);
+  border-radius: 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  transition: box-shadow .25s, border-color .25s;
+}
+.omor-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,.07); }
+
+/* Модульные карточки */
+.omor-module {
+  background: #fff;
+  border: 1px solid rgba(0,0,0,.06);
+  border-radius: 18px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.omor-module:hover {
+  border-color: rgba(37,194,110,.4);
+  box-shadow: 0 8px 24px rgba(37,194,110,.1);
+  transform: translateY(-2px);
+}
+.omor-module:hover .omor-module-icon {
+  transform: scale(1.12);
+}
+.omor-module-icon {
+  transition: transform .2s;
+}
