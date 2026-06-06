@@ -3,6 +3,20 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { dbGetAll, dbUpsert, dbDelete, isConfigured } from "./supabase";
 
+// ── Password hashing (sync, FNV-based double-pass) ────────────
+const PWD_PREFIX = "§bb:";
+function hashPwd(raw: string): string {
+  const s = "burji-erp-2024:" + raw;
+  let h1 = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0;
+  let h2 = 0x811c9dc5 >>> 0;
+  for (let i = s.length - 1; i >= 0; i--) h2 = Math.imul(h2 ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return PWD_PREFIX + h1.toString(16).padStart(8,"0") + h2.toString(16).padStart(8,"0");
+}
+function checkPwd(raw: string, stored: string): boolean {
+  return stored.startsWith(PWD_PREFIX) ? hashPwd(raw) === stored : raw === stored;
+}
+
 export type ModuleKey = "crm"|"production"|"warehouse"|"finance"|"tasks"|"sms"|"log"|"users"|"settings";
 export type AccessLevel = "none"|"view"|"edit"|"admin";
 
@@ -34,7 +48,7 @@ export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {
 
 const FALLBACK_ADMIN: AuthUser = {
   id:"admin", name:"Администратор", initials:"АД", role:"admin",
-  email:"admin@burji.tj", password:"admin123", isActive:true,
+  email:"admin@burji.tj", password: hashPwd("admin123"), isActive:true,
   access: DEFAULT_ACCESS.admin,
 };
 
@@ -94,7 +108,7 @@ export const useAuthStore = create<AuthStore>()(
 
         const user = users.find(u =>
           u.email.toLowerCase()===email.toLowerCase() &&
-          u.password===password &&
+          checkPwd(password, u.password) &&
           u.isActive!==false
         );
         if (!user) {
@@ -103,8 +117,11 @@ export const useAuthStore = create<AuthStore>()(
           else set({ wrongAttempts:attempts });
           return "wrong";
         }
+        // Auto-upgrade legacy plain-text passwords to hashed
+        if (!user.password.startsWith(PWD_PREFIX)) {
+          setTimeout(() => get().updateUser(user.id, { password: hashPwd(password) }), 0);
+        }
         const now = Date.now();
-        // Enforce correct access for agent role (override stored access)
         const enforcedUser = user.role === "agent"
           ? { ...user, access: DEFAULT_ACCESS.agent }
           : user;

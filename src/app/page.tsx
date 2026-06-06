@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
@@ -242,35 +242,52 @@ export default function OmorPage() {
     setMounted(true);
   }, []);
 
-  /* ── Data ───────────────────────────── */
-  const rate   = usdRate || 10.92;
-  const active = mounted ? projects.filter(p => !p.status || p.status === "active") : [];
-  const allApts= active.flatMap(p => getApts(p.id));
-  const sold   = allApts.filter(a => a.status === "sold");
-  const res    = allApts.filter(a => a.status === "res");
-  const free   = allApts.filter(a => a.status === "free");
+  /* ── Data (memoized) ──────────────────── */
+  const rate = usdRate || 10.92;
 
-  const allPay = Object.values(payments).flat() as any[];
-  const salesIncomeTJS  = allPay.filter((p:any) => p.currency === "TJS").reduce((a:number,p:any) => a+p.sumTJS, 0);
-  const salesIncomeUSD  = allPay.filter((p:any) => p.currency === "USD").reduce((a:number,p:any) => a+p.sumOrig, 0);
-  const salesIncomeAll  = allPay.reduce((a:number,p:any) => a+p.sumTJS, 0);
-  const salesDebt       = sold.reduce((s,a) => { const t=aptTotalPrice(a.area,a.pricePerSqm); const p=(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0); return s+Math.max(0,t-p); }, 0);
-  const salesPotential  = free.reduce((s,a) => s+aptTotalPrice(a.area,a.pricePerSqm), 0);
+  const { active, allApts, sold, res, free } = useMemo(() => {
+    if (!mounted) return { active:[], allApts:[], sold:[], res:[], free:[] };
+    const active = projects.filter(p => !p.status || p.status === "active");
+    const allApts = active.flatMap(p => getApts(p.id));
+    return {
+      active,
+      allApts,
+      sold: allApts.filter(a => a.status === "sold"),
+      res:  allApts.filter(a => a.status === "res"),
+      free: allApts.filter(a => a.status === "free"),
+    };
+  }, [mounted, projects, payments]);
 
-  const totalIncome  = financeTx.filter(t=>t.type==="income") .reduce((a,t)=>a+t.amountTJS, 0);
-  const totalExpense = financeTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS, 0);
-  const totalBal     = totalIncome - totalExpense;
-  const incUSD       = financeTx.filter(t=>t.type==="income"  && t.currency==="USD").reduce((a,t)=>a+t.amount, 0);
-  const expUSD       = financeTx.filter(t=>t.type==="expense" && t.currency==="USD").reduce((a,t)=>a+t.amount, 0);
+  const allPay = useMemo(() => Object.values(payments).flat() as any[], [payments]);
 
-  const totalM3   = batches.reduce((a,b)=>a+b.volumeM3, 0);
-  const shippedM3 = batches.filter(b=>b.status==="shipped").reduce((a,b)=>a+b.volumeM3, 0);
-  const lowStock  = stock.filter((s:any)=>s.currentQty<s.minQty*0.5).length;
-  const critStock = stock.filter((s:any)=>s.currentQty<s.minQty*0.3);
-  const urgTasks  = tasks.filter((t:any)=>t.status!=="done"&&(t.priority==="urgent"||new Date(t.dueDate)<new Date())).length;
+  const { salesIncomeUSD, salesIncomeAll, salesDebt, salesPotential } = useMemo(() => ({
+    salesIncomeUSD:  allPay.filter((p:any) => p.currency === "USD").reduce((a:number,p:any) => a+p.sumOrig, 0),
+    salesIncomeAll:  allPay.reduce((a:number,p:any) => a+p.sumTJS, 0),
+    salesDebt:       sold.reduce((s,a) => { const t=aptTotalPrice(a.area,a.pricePerSqm); const p=(payments[a.id]??[]).reduce((x:number,py:any)=>x+py.sumTJS,0); return s+Math.max(0,t-p); }, 0),
+    salesPotential:  free.reduce((s,a) => s+aptTotalPrice(a.area,a.pricePerSqm), 0),
+  }), [allPay, sold, free, payments]);
+
+  const { totalIncome, totalExpense, totalBal, incUSD, expUSD } = useMemo(() => {
+    const totalIncome  = financeTx.filter(t=>t.type==="income") .reduce((a,t)=>a+t.amountTJS, 0);
+    const totalExpense = financeTx.filter(t=>t.type==="expense").reduce((a,t)=>a+t.amountTJS, 0);
+    return {
+      totalIncome, totalExpense,
+      totalBal: totalIncome - totalExpense,
+      incUSD: financeTx.filter(t=>t.type==="income"  && t.currency==="USD").reduce((a,t)=>a+t.amount, 0),
+      expUSD: financeTx.filter(t=>t.type==="expense" && t.currency==="USD").reduce((a,t)=>a+t.amount, 0),
+    };
+  }, [financeTx]);
+
+  const { totalM3, shippedM3, lowStock, critStock, urgTasks } = useMemo(() => ({
+    totalM3:   batches.reduce((a,b)=>a+b.volumeM3, 0),
+    shippedM3: batches.filter(b=>b.status==="shipped").reduce((a,b)=>a+b.volumeM3, 0),
+    lowStock:  stock.filter((s:any)=>s.currentQty<s.minQty*0.5).length,
+    critStock: stock.filter((s:any)=>s.currentQty<s.minQty*0.3),
+    urgTasks:  tasks.filter((t:any)=>t.status!=="done"&&(t.priority==="urgent"||new Date(t.dueDate)<new Date())).length,
+  }), [batches, stock, tasks]);
 
   /* Monthly data */
-  const months6 = Array.from({length:6},(_,i)=>{
+  const months6 = useMemo(() => Array.from({length:6},(_,i)=>{
     const d=new Date(); d.setMonth(d.getMonth()-(5-i));
     const key=d.toISOString().slice(0,7);
     const label=d.toLocaleDateString("ru",{month:"short"});
@@ -278,7 +295,7 @@ export default function OmorPage() {
     const exp=financeTx.filter(t=>t.type==="expense" && t.date?.startsWith(key)).reduce((a,t)=>a+t.amountTJS,0);
     const sales=allPay.filter((p:any)=>p.date?.startsWith(key)).reduce((a:number,p:any)=>a+p.sumTJS,0);
     return {label,inc,exp,sales};
-  });
+  }), [financeTx, allPay]);
 
   const CAT_C:Record<string,string> = {sales:"#22c55e",production:"#f59e0b",materials:"#3b82f6",salaries:"#8b5cf6",transport:"#f97316",admin:"#94a3b8",other:"#d1d5db",purchase:"#06b6d4"};
   const CAT_L:Record<string,string> = {sales:"Фурӯш",production:"Истеҳсолот",materials:"Ашёи хом",salaries:"Маош",transport:"Нақлиёт",admin:"Идора",other:"Дигар",purchase:"Харид"};
@@ -535,8 +552,8 @@ export default function OmorPage() {
         .mo-mod{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:18px 10px;text-align:center;cursor:pointer;transition:all .2s}
         .mo-mod:hover{border-color:${G};box-shadow:0 6px 18px rgba(34,197,94,.1);transform:translateY(-3px)}
         .usd-b{display:inline-flex;align-items:center;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:6px}
-        @media(max-width:900px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr 1fr}.mo-mods{grid-template-columns:repeat(3,1fr)}}
-        @media(max-width:600px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr}.mo-mods{grid-template-columns:repeat(2,1fr)}}
+        @media(max-width:900px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr 1fr}.mo-mods{grid-template-columns:repeat(3,1fr)}.mo-stats{grid-template-columns:repeat(2,1fr)!important}}
+        @media(max-width:600px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr}.mo-mods{grid-template-columns:repeat(2,1fr)}.mo-stats{grid-template-columns:1fr 1fr!important}.mo-sec{padding:36px 0}.mo-h{font-size:clamp(18px,5vw,28px)!important}.mo-sval{font-size:clamp(14px,4vw,22px)!important}}
       `}</style>
 
       <div className="mo-page">
@@ -555,16 +572,16 @@ export default function OmorPage() {
           <div style={{position:"absolute",top:-60,right:-40,width:320,height:320,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.22) 0%,transparent 65%)",animation:"orb-f 10s ease-in-out infinite",pointerEvents:"none"}}/>
           <div style={{position:"absolute",bottom:-80,left:-20,width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.14) 0%,transparent 65%)",animation:"orb2-f 13s ease-in-out infinite",pointerEvents:"none"}}/>
 
-          <div className="mo-w" style={{position:"relative",zIndex:1,textAlign:"center"}}>
+          <div className="mo-w" style={{position:"relative",zIndex:1,textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center"}}>
             {/* Daily quote */}
-            <div style={{marginBottom:20,maxWidth:560,margin:"0 auto 20px"}}>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:10}}>
-                <div style={{width:8,height:8,borderRadius:"50%",background:"#fff",animation:"hero-pulse 2s infinite",boxShadow:"0 0 14px rgba(255,255,255,.8)"}}/>
-                <span style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
-                  {T("hero_company")}
+            <div style={{marginBottom:18,maxWidth:560,margin:"0 auto 18px",textAlign:"center",width:"100%"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:8}}>
+                <div style={{width:7,height:7,borderRadius:"50%",background:"#fff",animation:"hero-pulse 2s infinite",boxShadow:"0 0 12px rgba(255,255,255,.8)"}}/>
+                <span style={{fontSize:9,color:"rgba(255,255,255,.45)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
+                  {lang==="en"?"Quote of the day":lang==="ru"?"Цитата дня":"Ҳикмати рӯз"}
                 </span>
               </div>
-              <div style={{fontSize:"clamp(14px,1.8vw,18px)",color:"rgba(255,255,255,.85)",fontStyle:"italic",lineHeight:1.55,textAlign:"center",padding:"0 12px"}}>
+              <div style={{fontSize:"clamp(13px,1.6vw,16px)",color:"rgba(255,255,255,.82)",fontStyle:"italic",lineHeight:1.6,padding:"0 16px"}}>
                 «{dailyQuote}»
               </div>
             </div>
@@ -599,26 +616,30 @@ export default function OmorPage() {
             <div className="mo-sub">{T("sub_sales")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(6,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
               {/* 3 financial stats */}
-              {[
-                {k:"paid_tjs",  v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD):null, g:true},
-                {k:"partial",   v:fmtM(salesDebt),       u:null, r:salesDebt>0},
-                {k:"potential", v:fmtM(salesPotential),  u:null},
-              ].map(k=>(
+              {([
+                {k:"paid_tjs",  v:salesIncomeAll, u:hasSalesUSD?salesIncomeUSD:null, g:true,  delay:0},
+                {k:"partial",   v:salesDebt,      u:null, r:salesDebt>0,             delay:0.08},
+                {k:"potential", v:salesPotential, u:null,                             delay:0.16},
+              ] as any[]).map((k:any)=>(
                 <div key={k.k} className="mo-stat">
                   <div className="mo-slbl">{T(k.k)}</div>
-                  <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
-                  {k.u&&<div className="mo-ssub" style={{color:"#1d4ed8"}}>{k.u} USD</div>}
+                  <div className={`mo-sval ${k.g?"mo-green":k.r?"mo-red":""}`}>
+                    <AnimNum n={k.v} fmt={fmtM} delay={k.delay}/>
+                  </div>
+                  {k.u!=null&&<div className="mo-ssub" style={{color:"#1d4ed8"}}><AnimNum n={k.u} fmt={fmtU} delay={k.delay+0.1}/> USD</div>}
                 </div>
               ))}
-              {/* 3 apartment status stats — separate */}
-              {[
-                {label:T("sold_label"), v:sold.length, c:"#dc2626", bg:"#fef2f2"},
-                {label:T("res_label"),  v:res.length,  c:"#d97706", bg:"#fffbeb"},
-                {label:T("free_label"), v:free.length, c:"#22c55e", bg:"#f0fdf4"},
-              ].map(k=>(
-                <div key={k.label} style={{padding:"22px 18px",borderLeft:"1px solid #e8e8e5",background:k.bg,textAlign:"center"}}>
+              {/* 3 apartment status stats — no background, animated */}
+              {([
+                {label:T("sold_label"), v:sold.length, c:"#dc2626"},
+                {label:T("res_label"),  v:res.length,  c:"#d97706"},
+                {label:T("free_label"), v:free.length, c:"#22c55e"},
+              ] as {label:string;v:number;c:string}[]).map((k,i)=>(
+                <div key={k.label} style={{padding:"22px 18px",borderLeft:"1px solid #e8e8e5",background:"transparent",textAlign:"center"}}>
                   <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:2,marginBottom:8}}>{k.label}</div>
-                  <div style={{fontSize:"clamp(20px,2.2vw,32px)",fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1}}>{k.v}</div>
+                  <div style={{fontSize:"clamp(20px,2.2vw,32px)",fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1}}>
+                    <AnimNum n={k.v} fmt={fmtN} delay={i*0.12}/>
+                  </div>
                   <div style={{fontSize:10,color:k.c,opacity:.6,marginTop:4}}>{lang==="en"?"apts":lang==="ru"?"кв.":"хона"}</div>
                 </div>
               ))}
@@ -657,19 +678,31 @@ export default function OmorPage() {
               <div className="mo-h">{T("title_finance")}</div>
               <div className="mo-sub">{T("sub_finance")}</div>
               <div className="mo-3" style={{marginBottom:hasFinUSD?20:36}}>
-                {[{k:"income_tjs",v:fmtM(totalIncome),g:true},{k:"expense_tjs",v:fmtM(totalExpense),g:false},{k:"profit_tjs",v:fmtM(totalBal),g:totalBal>=0,r:totalBal<0}].map(k=>(
+                {([
+                  {k:"income_tjs",  v:totalIncome,  g:true,  r:false,  delay:0},
+                  {k:"expense_tjs", v:totalExpense, g:false, r:false,  delay:0.1},
+                  {k:"profit_tjs",  v:totalBal,     g:totalBal>=0, r:totalBal<0, delay:0.2},
+                ] as any[]).map((k:any)=>(
                   <div key={k.k} style={{background:"#f7f7f5",borderRadius:14,padding:"20px 22px",border:"1px solid #e8e8e5"}}>
                     <div className="mo-slbl">{T(k.k)}</div>
-                    <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
+                    <div className={`mo-sval ${k.g?"mo-green":k.r?"mo-red":""}`}>
+                      <AnimNum n={k.v} fmt={fmtM} delay={k.delay}/>
+                    </div>
                   </div>
                 ))}
               </div>
               {hasFinUSD&&(
                 <div className="mo-3" style={{marginBottom:36}}>
-                  {[{k:"income_usd",v:fmtU(incUSD),g:true},{k:"expense_usd",v:fmtU(expUSD),g:false},{k:"profit_usd",v:fmtU(incUSD-expUSD),g:(incUSD-expUSD)>=0,r:(incUSD-expUSD)<0}].map(k=>(
+                  {([
+                    {k:"income_usd",  v:incUSD,         g:true,  r:false,             delay:0},
+                    {k:"expense_usd", v:expUSD,         g:false, r:false,             delay:0.1},
+                    {k:"profit_usd",  v:incUSD-expUSD,  g:(incUSD-expUSD)>=0, r:(incUSD-expUSD)<0, delay:0.2},
+                  ] as any[]).map((k:any)=>(
                     <div key={k.k} style={{background:"#eff6ff",borderRadius:14,padding:"20px 22px",border:"1px solid #bfdbfe"}}>
                       <div className="mo-slbl" style={{color:"#1d4ed8"}}>{T(k.k)}</div>
-                      <div className="mo-sval" style={{color:(k as any).r?"#dc2626":"#1d4ed8"}}>{k.v}</div>
+                      <div className="mo-sval" style={{color:k.r?"#dc2626":"#1d4ed8"}}>
+                        <AnimNum n={k.v} fmt={fmtU} delay={k.delay}/>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -686,10 +719,16 @@ export default function OmorPage() {
             <div className="mo-h">{T("title_prod")}</div>
             <div className="mo-sub">{T("sub_prod")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
-              {[{k:"orders",v:batches.length+""},{k:"produced",v:totalM3.toLocaleString("ru")+" м³"},{k:"shipped",v:shippedM3.toLocaleString("ru")+" м³",g:true}].map(k=>(
+              {([
+                {k:"orders",   v:batches.length, fmt:fmtN, g:false, delay:0},
+                {k:"produced", v:totalM3,        fmt:fmtN, g:false, delay:0.1, suf:" м³"},
+                {k:"shipped",  v:shippedM3,      fmt:fmtN, g:true,  delay:0.2, suf:" м³"},
+              ] as any[]).map((k:any)=>(
                 <div key={k.k} className="mo-stat">
                   <div className="mo-slbl">{T(k.k)}</div>
-                  <div className={`mo-sval ${(k as any).g?"mo-green":""}`}>{k.v}</div>
+                  <div className={`mo-sval ${k.g?"mo-green":""}`}>
+                    <AnimNum n={k.v} fmt={(n:number)=>fmtN(n)+(k.suf||"")} delay={k.delay}/>
+                  </div>
                 </div>
               ))}
             </div>
@@ -704,10 +743,16 @@ export default function OmorPage() {
             <div className="mo-h">{T("title_anbor")}</div>
             <div className="mo-sub">{T("sub_anbor")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
-              {[{k:"positions",v:stock.length+"",g:false},{k:"low_stock",v:lowStock+"",r:lowStock>0},{k:"critical",v:(critStock as any[]).length+"",r:(critStock as any[]).length>0}].map(k=>(
+              {([
+                {k:"positions", v:stock.length,              r:false, delay:0},
+                {k:"low_stock", v:lowStock,                  r:lowStock>0, delay:0.1},
+                {k:"critical",  v:(critStock as any[]).length, r:(critStock as any[]).length>0, delay:0.2},
+              ] as any[]).map((k:any)=>(
                 <div key={k.k} className="mo-stat">
                   <div className="mo-slbl">{T(k.k)}</div>
-                  <div className={`mo-sval ${(k as any).r?"mo-red":""}`}>{k.v}</div>
+                  <div className={`mo-sval ${k.r?"mo-red":""}`}>
+                    <AnimNum n={k.v} fmt={fmtN} delay={k.delay}/>
+                  </div>
                 </div>
               ))}
             </div>
@@ -733,10 +778,17 @@ export default function OmorPage() {
             <div className="mo-h">{T("title_tasks")}</div>
             <div className="mo-sub">{T("sub_tasks")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
-              {[{k:"tasks_total",v:tasks.length,g:false},{k:"tasks_overdue",v:urgTasks,r:urgTasks>0},{k:"tasks_progress",v:tasks.filter((t:any)=>t.status==="in_progress").length,g:false},{k:"tasks_done",v:tasks.filter((t:any)=>t.status==="done").length,g:true}].map(k=>(
+              {([
+                {k:"tasks_total",    v:tasks.length,                                          g:false, r:false,        delay:0},
+                {k:"tasks_overdue",  v:urgTasks,                                              g:false, r:urgTasks>0,   delay:0.08},
+                {k:"tasks_progress", v:tasks.filter((t:any)=>t.status==="in_progress").length,g:false, r:false,        delay:0.16},
+                {k:"tasks_done",     v:tasks.filter((t:any)=>t.status==="done").length,       g:true,  r:false,        delay:0.24},
+              ] as any[]).map((k:any)=>(
                 <div key={k.k} className="mo-stat">
                   <div className="mo-slbl">{T(k.k)}</div>
-                  <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
+                  <div className={`mo-sval ${k.g?"mo-green":k.r?"mo-red":""}`}>
+                    <AnimNum n={k.v} fmt={fmtN} delay={k.delay}/>
+                  </div>
                 </div>
               ))}
             </div>

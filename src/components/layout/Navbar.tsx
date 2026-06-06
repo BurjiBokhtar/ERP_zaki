@@ -106,28 +106,39 @@ export default function Navbar() {
   const roleLabel: Record<string, string> = { admin: "Админ", office: "Офис", production: "Завод", warehouse: "Анбор", finance: "Молия", agent: "Агент", viewer: "Назорат" };
   const roleCls: Record<string, string> = { admin: "bg-[#1a1a1a] text-white", office: "bg-green-50 text-green-800", production: "bg-amber-50 text-amber-800", warehouse: "bg-blue-50 text-blue-800", finance: "bg-purple-50 text-purple-800", agent: "bg-teal-50 text-teal-800", viewer: "bg-gray-100 text-gray-500" };
 
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [langOpen,   setLangOpen]   = useState(false);
+  const currentLang = LANGS.find(l => l.code === lang) ?? LANGS[0];
+
   return (
     <>
       {/* ── DESKTOP NAV ── */}
       <nav className="hidden sm:flex bg-white border-b border-gray-100 h-14 sticky top-0 z-40 print:hidden items-center">
-        {/* centered inner wrapper */}
-        <div className="flex items-center w-full max-w-[1240px] mx-auto px-5 gap-0">
-          {/* Logo */}
-          <div className="flex items-center gap-2.5 mr-5 cursor-pointer flex-shrink-0" onClick={() => router.push("/")}>
-            <img src="/logo.png" className="w-8 h-8 object-contain rounded-lg" alt="logo" />
-            <div>
-              <div className="text-[12px] font-bold leading-tight">{COMPANY.nameShort}</div>
-              <div className="text-[9px] text-gray-400">ҶДММ</div>
-            </div>
+        <div className="flex items-center w-full max-w-[1240px] mx-auto px-4 gap-2">
+
+          {/* Logo — compact */}
+          <div className="flex items-center gap-2 cursor-pointer flex-shrink-0" onClick={() => router.push("/")}>
+            <img src="/logo.png" className="w-8 h-8 object-contain rounded-lg" alt="logo"/>
+            <span className="text-[12px] font-bold leading-tight hidden md:block">{COMPANY.nameShort}</span>
           </div>
 
-          {/* Links — centered */}
+          {/* ── TABS — centered, green active ── */}
           <div className="flex gap-0.5 overflow-x-auto scrollbar-none flex-1 justify-center">
             {visibleLinks.map(l => {
               const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
               return (
                 <button key={l.href} onClick={() => router.push(l.href)}
-                  className={`relative flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] transition-all whitespace-nowrap ${active ? "bg-[#1a1a1a] text-white font-medium" : "text-gray-500 hover:bg-gray-50"}`}>
+                  style={active ? {
+                    background:"rgba(34,197,94,.08)",
+                    color:"#16a34a",
+                    border:"1px solid rgba(34,197,94,.35)",
+                    fontWeight:600,
+                  } : {
+                    background:"transparent",
+                    color:"#6b7280",
+                    border:"1px solid transparent",
+                  }}
+                  className="relative flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] transition-all whitespace-nowrap hover:bg-gray-50">
                   {l.label}
                   {l.badge ? <span className="w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">{l.badge}</span> : null}
                 </button>
@@ -135,39 +146,64 @@ export default function Navbar() {
             })}
           </div>
 
-          {/* Search */}
-          <div className="mx-3 w-48">
-            <GlobalSearch />
-          </div>
-
-          {/* Lang switcher */}
-          <div className="flex items-center gap-0.5 mr-2 flex-shrink-0 bg-gray-50 rounded-lg p-0.5 border border-gray-100">
-            {LANGS.map(l=>(
-              <button key={l.code} onClick={()=>setLang(l.code)}
-                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${lang===l.code?"bg-[#1a1a1a] text-white":"text-gray-400 hover:text-gray-600"}`}>
-                {l.label}
+          {/* ── SEARCH — collapsed ── */}
+          <div className="relative flex-shrink-0" style={{marginLeft:4}}>
+            {searchOpen ? (
+              <div className="flex items-center gap-1">
+                <div className="w-44"><GlobalSearch /></div>
+                <button onClick={() => setSearchOpen(false)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 text-[12px]">✕</button>
+              </div>
+            ) : (
+              <button onClick={() => setSearchOpen(true)}
+                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-50 text-gray-500 hover:bg-gray-100 border border-gray-200 transition-all"
+                title={lang==="en"?"Search":lang==="ru"?"Поиск":"Ҷустуҷӯ"}>
+                🔍
               </button>
-            ))}
+            )}
           </div>
 
-          {/* User */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {lowStock > 0 && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" title={`${lowStock} материал кам`} />}
+          {/* ── LANG — collapsed dropdown ── */}
+          <div className="relative flex-shrink-0" style={{marginLeft:2}}>
+            <button onClick={() => setLangOpen(p => !p)}
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gray-50 border border-gray-200 hover:bg-gray-100 transition-all"
+              title="Язык / Забон / Language">
+              <span style={{fontSize:14}}>{currentLang.flag}</span>
+              <span style={{fontSize:10,fontWeight:700,color:"#374151"}}>{currentLang.label}</span>
+              <span style={{fontSize:8,color:"#9ca3af",marginLeft:1}}>▾</span>
+            </button>
+            {langOpen && (
+              <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden" style={{minWidth:90}}>
+                {LANGS.map(l => (
+                  <button key={l.code} onClick={() => { setLang(l.code); setLangOpen(false); }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 text-[11px] hover:bg-gray-50 transition-colors ${lang===l.code?"bg-green-50 text-green-700 font-bold":"text-gray-600"}`}>
+                    <span style={{fontSize:14}}>{l.flag}</span>
+                    <span>{l.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ── USER — compact avatar ── */}
+          <div className="flex items-center gap-1 flex-shrink-0" style={{marginLeft:2}}>
+            {lowStock > 0 && <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0" title={`${lowStock}`}/>}
             <button onClick={() => router.push("/users")}
-              className="flex items-center gap-2 pl-1.5 pr-3 py-1 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors">
-              <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
-                style={{ background: currentUser?.avatarColor ?? "#1a1a1a" }}>
+              className="flex items-center gap-1.5 px-1.5 py-1 rounded-xl hover:bg-gray-50 transition-colors"
+              title={currentUser?.name ?? ""}>
+              <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0"
+                style={{ background: currentUser?.avatarColor ?? "#22c55e" }}>
                 {currentUser?.initials ?? "?"}
               </div>
-              <span className="text-[11px] text-gray-600">{currentUser?.name?.split(" ")[0]}</span>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${roleCls[currentUser?.role ?? ""] ?? "bg-gray-100 text-gray-500"}`}>
-                {roleLabel[currentUser?.role ?? ""] ?? currentUser?.role}
+              <span className="text-[11px] font-medium text-gray-700 hidden lg:block max-w-[80px] truncate">
+                {currentUser?.name?.split(" ")[0]}
               </span>
             </button>
             <button onClick={() => { logout(); router.push("/login"); }}
-              className="w-8 h-8 rounded-lg bg-gray-50 hover:bg-red-50 hover:text-red-600 flex items-center justify-center text-gray-400 transition-colors text-[12px]"
-              title="Баромадан">⏻</button>
+              className="w-7 h-7 rounded-lg bg-gray-50 hover:bg-red-50 hover:text-red-500 flex items-center justify-center text-gray-400 transition-colors text-[11px]"
+              title={lang==="en"?"Log out":lang==="ru"?"Выйти":"Баромадан"}>⏻</button>
           </div>
+
         </div>
       </nav>
 
@@ -232,7 +268,7 @@ export default function Navbar() {
                 return (
                   <button key={l.href}
                     onClick={() => { router.push(l.href); setMenuOpen(false); }}
-                    className={`relative flex flex-col items-center gap-1 py-3 rounded-xl text-[11px] transition-all ${active ? "bg-[#1a1a1a] text-white" : "bg-gray-50 text-gray-600 hover:bg-gray-100"}`}>
+                    className={`relative flex flex-col items-center gap-1 py-3 rounded-xl text-[11px] transition-all ${active ? "bg-green-50 text-green-700 border border-green-200" : "bg-gray-50 text-gray-600 hover:bg-gray-100 border border-transparent"}`}>
                     <span className="text-[20px] leading-none">{l.icon}</span>
                     <span className="leading-tight text-center">{l.label}</span>
                     {l.badge ? <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[9px] rounded-full flex items-center justify-center font-bold">{l.badge}</span> : null}
@@ -269,11 +305,11 @@ export default function Navbar() {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
             return (
               <button key={l.href} onClick={() => router.push(l.href)}
-                className={`relative flex-1 flex flex-col items-center gap-0.5 py-2 transition-all ${active ? "text-[#1a1a1a]" : "text-gray-400"}`}>
+                className={`relative flex-1 flex flex-col items-center gap-0.5 py-2 transition-all ${active ? "text-green-600" : "text-gray-400"}`}>
                 <span className="text-[18px] leading-none">{l.icon}</span>
                 <span className={`text-[9px] leading-tight ${active ? "font-semibold" : ""}`}>{l.label.split(" ")[0]}</span>
                 {l.badge ? <span className="absolute top-1 right-2 w-3.5 h-3.5 bg-red-500 text-white text-[8px] rounded-full flex items-center justify-center font-bold">{l.badge}</span> : null}
-                {active && <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-[#1a1a1a] rounded-full" />}
+                {active && <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-green-500 rounded-full" />}
               </button>
             );
           })}

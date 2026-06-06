@@ -248,7 +248,7 @@ export default function FinancePage() {
             {TABS.map(([k,l])=>(
               <button key={k} onClick={()=>setTab(k)}
                 style={{padding:"6px 12px",borderRadius:10,fontSize:11,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
-                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>{l}</button>
+                  background:tab===k?"#16a34a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>{l}</button>
             ))}
           </div>
         </div>
