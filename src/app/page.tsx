@@ -440,6 +440,56 @@ export default function OmorPage() {
   const hasSalesUSD = salesIncomeUSD > 0;
   const hasFinUSD   = incUSD > 0 || expUSD > 0;
 
+  /* Daily quotes — rotates every day */
+  const QUOTES: Record<typeof lang, string[]> = {
+    tj: [
+      "Дониш — нури дил аст, ҷаҳолат — торикӣ.",
+      "Кор накарда — нон нахӯр, дарё набурда — об нанӯш.",
+      "Замин бе борон зиндагӣ намекунад, инсон бе дӯст.",
+      "Ҳар рӯз ниёгонам гуфтаанд: имрӯзро беҳ аз дирӯз кун.",
+      "Давлати беилм бемаъно, илми беамал безабон аст.",
+      "Мардум монанди дарёанд — ҳар яке роҳи худро дорад.",
+      "Иқбол ба касе меояд, ки аз кор наметарсад.",
+      "Хушбахтӣ дар дили ором ва кори шоиста аст.",
+      "Дӯсти рӯзи сахтӣ — дӯсти ҳақиқӣ аст.",
+      "Баробарии ҳалол — офтоби ҳар хона.",
+      "Бузургтарин сармоя — вақт аст, онро беҳуда нагузарон.",
+      "Ҳар нон бо дасти худат даст нарасад, аз дасти дигарон нагир.",
+      "Ватан бузургтарин ганҷ аст.",
+      "Сухани нек — дарёи нур аст.",
+    ],
+    ru: [
+      "Знание — свет, невежество — тьма.",
+      "Не поработаешь — не поешь.",
+      "Земля без дождя не живёт, человек без друга.",
+      "Каждый день делай лучше, чем вчера.",
+      "Счастье — в спокойном сердце и честном труде.",
+      "Время — самый ценный ресурс, не трать его зря.",
+      "Настоящий друг познаётся в трудный час.",
+      "Равный честный труд — солнце каждого дома.",
+      "Родина — самое большое богатство.",
+      "Доброе слово — река света.",
+      "Удача приходит к тем, кто не боится работать.",
+      "Богатство без знаний бессмысленно.",
+      "Люди как реки — у каждого свой путь.",
+    ],
+    en: [
+      "Knowledge is light, ignorance is darkness.",
+      "No work, no bread.",
+      "Earth cannot live without rain, nor man without friends.",
+      "Make each day better than yesterday.",
+      "Happiness is a calm heart and honest work.",
+      "Time is the most valuable resource — don't waste it.",
+      "A true friend is known in difficult times.",
+      "The greatest treasure is your homeland.",
+      "A kind word is a river of light.",
+      "Fortune favors those who are not afraid to work.",
+      "Wealth without knowledge is meaningless.",
+    ],
+  };
+  const dayIdx = Math.floor(Date.now() / 86400000) % QUOTES[lang].length;
+  const dailyQuote = QUOTES[lang][dayIdx];
+
   return (
     <div style={{background:"#f7f7f5",minHeight:"100vh"}}>
       <Navbar/>
@@ -463,11 +513,11 @@ export default function OmorPage() {
         .mo-h{font-size:clamp(22px,2.8vw,34px);font-weight:800;color:${D};letter-spacing:-.3px;line-height:1.2;margin-bottom:6px}
         .mo-sub{font-size:13px;color:#64748b;margin-bottom:32px}
         .mo-stats{display:grid;margin-bottom:36px}
-        .mo-stat{padding:22px 24px;border-right:1px solid #e8e8e5;background:#fff}
+        .mo-stat{padding:22px 18px;border-right:1px solid #e8e8e5;background:#fff;text-align:center}
         .mo-stat:last-child{border-right:none}
-        .mo-slbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2.5px;margin-bottom:8px}
-        .mo-sval{font-size:clamp(20px,2.6vw,34px);font-weight:800;color:${D};letter-spacing:-1px;line-height:1;margin-bottom:4px}
-        .mo-ssub{font-size:11px;color:#64748b}
+        .mo-slbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+        .mo-sval{font-size:clamp(16px,1.9vw,24px);font-weight:800;color:${D};letter-spacing:-.5px;line-height:1.15;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .mo-ssub{font-size:10px;color:#64748b;text-align:center}
         .mo-green{color:${G}!important}
         .mo-red{color:#dc2626!important}
         .mo-chart{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:20px 22px;box-shadow:0 1px 5px rgba(0,0,0,.04)}
@@ -506,11 +556,17 @@ export default function OmorPage() {
           <div style={{position:"absolute",bottom:-80,left:-20,width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.14) 0%,transparent 65%)",animation:"orb2-f 13s ease-in-out infinite",pointerEvents:"none"}}/>
 
           <div className="mo-w" style={{position:"relative",zIndex:1,textAlign:"center"}}>
-            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:16}}>
-              <div style={{width:9,height:9,borderRadius:"50%",background:"#fff",animation:"hero-pulse 2s infinite",boxShadow:"0 0 14px rgba(255,255,255,.8)"}}/>
-              <span style={{fontSize:11,color:"rgba(255,255,255,.8)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
-                {T("hero_company")} · {T("hero_live")}
-              </span>
+            {/* Daily quote */}
+            <div style={{marginBottom:20,maxWidth:560,margin:"0 auto 20px"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:10}}>
+                <div style={{width:8,height:8,borderRadius:"50%",background:"#fff",animation:"hero-pulse 2s infinite",boxShadow:"0 0 14px rgba(255,255,255,.8)"}}/>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
+                  {T("hero_company")}
+                </span>
+              </div>
+              <div style={{fontSize:"clamp(14px,1.8vw,18px)",color:"rgba(255,255,255,.85)",fontStyle:"italic",lineHeight:1.55,textAlign:"center",padding:"0 12px"}}>
+                «{dailyQuote}»
+              </div>
             </div>
             <div style={{fontSize:"clamp(36px,5.5vw,62px)",fontWeight:900,color:"#fff",letterSpacing:-2,lineHeight:1,marginBottom:6,textShadow:"0 2px 20px rgba(0,0,0,.15)"}}>
               {fmtM(totalBal)}
@@ -541,17 +597,29 @@ export default function OmorPage() {
             <div className="mo-tag">{T("sec_sales")}</div>
             <div className="mo-h">{T("title_sales")}</div>
             <div className="mo-sub">{T("sub_sales")}</div>
-            <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
+            <div className="mo-stats" style={{gridTemplateColumns:"repeat(6,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
+              {/* 3 financial stats */}
               {[
-                {k:"paid_tjs",   v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD)+" USD":null, g:true},
-                {k:"partial",    v:fmtM(salesDebt),       u:null, r:salesDebt>0},
-                {k:"potential",  v:fmtM(salesPotential),  u:null},
-                {k:"apt_status", v:`${sold.length} ${T("sold_label")} · ${res.length} ${T("res_label")}`, u:`${free.length} ${T("free_label")}`},
+                {k:"paid_tjs",  v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD):null, g:true},
+                {k:"partial",   v:fmtM(salesDebt),       u:null, r:salesDebt>0},
+                {k:"potential", v:fmtM(salesPotential),  u:null},
               ].map(k=>(
                 <div key={k.k} className="mo-stat">
                   <div className="mo-slbl">{T(k.k)}</div>
                   <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
-                  {k.u&&<div className="mo-ssub">{k.u}</div>}
+                  {k.u&&<div className="mo-ssub" style={{color:"#1d4ed8"}}>{k.u} USD</div>}
+                </div>
+              ))}
+              {/* 3 apartment status stats — separate */}
+              {[
+                {label:T("sold_label"), v:sold.length, c:"#dc2626", bg:"#fef2f2"},
+                {label:T("res_label"),  v:res.length,  c:"#d97706", bg:"#fffbeb"},
+                {label:T("free_label"), v:free.length, c:"#22c55e", bg:"#f0fdf4"},
+              ].map(k=>(
+                <div key={k.label} style={{padding:"22px 18px",borderLeft:"1px solid #e8e8e5",background:k.bg,textAlign:"center"}}>
+                  <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:2,marginBottom:8}}>{k.label}</div>
+                  <div style={{fontSize:"clamp(20px,2.2vw,32px)",fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1}}>{k.v}</div>
+                  <div style={{fontSize:10,color:k.c,opacity:.6,marginTop:4}}>{lang==="en"?"apts":lang==="ru"?"кв.":"хона"}</div>
                 </div>
               ))}
             </div>

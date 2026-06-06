@@ -19,7 +19,7 @@ export const TRANSLATIONS: Record<string, Record<Lang, string>> = {
   /* ── Hero / Omor ── */
   hero_company:    { tj:"ҶДММ «Бурҷи Бохтар»",ru:"ООО «Бурчи Бохтар»",en:"LLC «Burji Bokhtar»" },
   hero_live:       { tj:"Дар вақти воқеӣ",   ru:"В реальном времени", en:"Real-time"   },
-  hero_balance:    { tj:"Умумий баланс",      ru:"Общий баланс",        en:"Total Balance" },
+  hero_balance:    { tj:"Тавозуни умумӣ",     ru:"Общий баланс",        en:"Total Balance" },
   hero_sales:      { tj:"Фурӯши хонаҳо",     ru:"Продажи квартир",     en:"Apartment Sales" },
   hero_sold:       { tj:"Хонаҳои фурӯхта",   ru:"Продано квартир",     en:"Sold Apartments" },
   hero_projects:   { tj:"Лоиҳаҳо",           ru:"Проекты",             en:"Projects"   },
@@ -44,7 +44,7 @@ export const TRANSLATIONS: Record<string, Record<Lang, string>> = {
   title_modules:   { tj:"Ҳамаи модулҳо",             ru:"Все модули",               en:"All Modules"           },
 
   /* ── Sub descriptions ── */
-  sub_sales:       { tj:"Статистикаи пардохт, лоиҳаҳо ва ҳолати хонаҳо", ru:"Статистика платежей, проектов и квартир", en:"Payment stats, projects and apartments" },
+  sub_sales:       { tj:"Омори пардохтҳо, лоиҳаҳо ва ҳолати хонаҳо", ru:"Статистика платежей, проектов и квартир", en:"Payment stats, projects and apartments" },
   sub_finance:     { tj:"Умумии молиявии 6 моҳ бо тафкик аз рӯи асъор",  ru:"Финансовые итоги за 6 месяцев по валютам", en:"6-month financial summary by currency"   },
   sub_prod:        { tj:"Вазъи дархостҳо, ҳаҷм ва таҳвили маҳсулот",     ru:"Статус заявок, объём и отгрузка",          en:"Order status, volume and shipment"       },
   sub_anbor:       { tj:"Вазъи захира, камбуд ва молҳои критикӣ",        ru:"Состояние запасов, нехватка и критические", en:"Stock status, shortages and critical items"},
