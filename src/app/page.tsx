@@ -3,6 +3,8 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { useAuthStore } from "@/lib/authStore";
 import { aptTotalPrice } from "@/lib/utils";
 import { Chart, registerables } from "chart.js";
@@ -216,6 +218,8 @@ export default function OmorPage() {
 
   const { projects, getApts, payments, financeTx, batches, stock, tasks, logs, usdRate } = useStore();
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
+  const T = (k: string) => tr(k, lang);
   const [mounted, setMounted] = useState(false);
 
   /* chart refs */
@@ -431,41 +435,43 @@ export default function OmorPage() {
   };
 
   /* ══ RENDER ══ */
-  /* Color palette: #1a1a1a (dark), #22c55e (green), #f7f7f5 (bg), white */
-  const G = "#22c55e";                  // green accent
-  const D = "#1a1a1a";                  // dark text
+  const G = "#22c55e";
+  const D = "#1a1a1a";
   const hasSalesUSD = salesIncomeUSD > 0;
-  const hasFinUSD   = (incUSD - expUSD) !== 0 || incUSD > 0;
+  const hasFinUSD   = incUSD > 0 || expUSD > 0;
 
   return (
     <div style={{background:"#f7f7f5",minHeight:"100vh"}}>
       <Navbar/>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&display=swap');
+        /* Noto Sans supports all Tajik Cyrillic characters */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap');
         @keyframes hero-shift{0%,100%{background-position:0% 60%}50%{background-position:100% 40%}}
-        @keyframes orb-float{0%,100%{transform:translate(0,0) scale(1);opacity:.22}40%{transform:translate(30px,-25px) scale(1.12);opacity:.32}70%{transform:translate(-18px,20px) scale(.92);opacity:.18}}
-        @keyframes orb2{0%,100%{transform:translate(0,0)}50%{transform:translate(-30px,18px)}}
+        @keyframes orb-f{0%,100%{transform:translate(0,0) scale(1);opacity:.25}40%{transform:translate(30px,-25px) scale(1.1);opacity:.38}70%{transform:translate(-18px,20px) scale(.93);opacity:.2}}
+        @keyframes orb2-f{0%,100%{transform:translate(0,0)}50%{transform:translate(-30px,18px)}}
+        @keyframes hero-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+        @keyframes hero-pulse{0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 12px rgba(74,222,128,0)}}
         @keyframes mo-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
         @keyframes bar-in{from{width:0}to{width:var(--w,0%)}}
-        .mo-page *{font-family:'Space Grotesk','Inter',sans-serif!important}
-        .mo-page h1,.mo-page h2,.mo-page .mo-big{font-family:'Space Grotesk',sans-serif!important}
+        .mo-page{font-family:'Noto Sans','Inter',system-ui,sans-serif}
+        .mo-page .mo-h{font-family:'Noto Sans',system-ui,sans-serif;font-weight:800}
         .mo-sec{padding:56px 0;border-bottom:1px solid #e8e8e5}
         .mo-sec:last-child{border-bottom:none}
         .mo-w{max-width:1140px;margin:0 auto;padding:0 24px}
-        .mo-tag{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:3px;color:${G};display:flex;align-items:center;gap:8px;margin-bottom:12px}
+        .mo-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:3px;color:${G};display:flex;align-items:center;gap:8px;margin-bottom:12px;font-family:'Noto Sans',sans-serif}
         .mo-tag::before{content:"";width:22px;height:2.5px;background:${G};border-radius:2px;display:block}
-        .mo-h{font-size:clamp(22px,2.8vw,34px);font-weight:800;color:${D};letter-spacing:-.5px;line-height:1.15;margin-bottom:6px}
-        .mo-sub{font-size:13px;color:#64748b;margin-bottom:32px;font-weight:400}
+        .mo-h{font-size:clamp(22px,2.8vw,34px);font-weight:800;color:${D};letter-spacing:-.3px;line-height:1.2;margin-bottom:6px}
+        .mo-sub{font-size:13px;color:#64748b;margin-bottom:32px}
         .mo-stats{display:grid;margin-bottom:36px}
         .mo-stat{padding:22px 24px;border-right:1px solid #e8e8e5;background:#fff}
         .mo-stat:last-child{border-right:none}
         .mo-slbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:2.5px;margin-bottom:8px}
-        .mo-sval{font-size:clamp(22px,2.8vw,36px);font-weight:800;color:${D};letter-spacing:-1.5px;line-height:1;margin-bottom:4px}
+        .mo-sval{font-size:clamp(20px,2.6vw,34px);font-weight:800;color:${D};letter-spacing:-1px;line-height:1;margin-bottom:4px}
         .mo-ssub{font-size:11px;color:#64748b}
         .mo-green{color:${G}!important}
         .mo-red{color:#dc2626!important}
         .mo-chart{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:20px 22px;box-shadow:0 1px 5px rgba(0,0,0,.04)}
-        .mo-clbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:2.5px;color:#94a3b8;margin-bottom:12px}
+        .mo-clbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:2.5px;color:#94a3b8;margin-bottom:12px}
         .mo-prog{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #f4f4f2}
         .mo-prog:last-child{border-bottom:none}
         .mo-pbar{flex:1;height:5px;background:#f0f0ee;border-radius:3px;overflow:hidden}
@@ -478,97 +484,83 @@ export default function OmorPage() {
         .mo-mods{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
         .mo-mod{background:#fff;border:1px solid #e8e8e5;border-radius:14px;padding:18px 10px;text-align:center;cursor:pointer;transition:all .2s}
         .mo-mod:hover{border-color:${G};box-shadow:0 6px 18px rgba(34,197,94,.1);transform:translateY(-3px)}
-        .usd-badge{display:inline-flex;align-items:center;gap:3px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:6px;letter-spacing:.5px}
+        .usd-b{display:inline-flex;align-items:center;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:6px}
         @media(max-width:900px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr 1fr}.mo-mods{grid-template-columns:repeat(3,1fr)}}
         @media(max-width:600px){.mo-2,.mo-3,.mo-4{grid-template-columns:1fr}.mo-mods{grid-template-columns:repeat(2,1fr)}}
       `}</style>
 
       <div className="mo-page">
 
-        {/* ══ HERO — brighter animated green gradient ══ */}
+        {/* ══ HERO — bright green like "Мол нав" button ══ */}
         <div style={{
-          background:"linear-gradient(135deg,#0e3d20 0%,#166534 35%,#15803d 55%,#0e3d20 80%,#052e16 100%)",
-          backgroundSize:"300% 300%",animation:"hero-shift 10s ease infinite",
+          background:"linear-gradient(135deg,#16a34a 0%,#22c55e 35%,#4ade80 55%,#22c55e 75%,#15803d 100%)",
+          backgroundSize:"300% 300%",
+          animation:"hero-shift 8s ease infinite",
           position:"relative",overflow:"hidden",padding:"52px 0 44px",
+          boxShadow:"0 4px 32px rgba(34,197,94,.35)",
         }}>
-          <div style={{position:"absolute",top:-70,right:-50,width:380,height:380,borderRadius:"50%",
-            background:"radial-gradient(circle,rgba(134,239,172,.28) 0%,transparent 65%)",
-            animation:"orb-float 10s ease-in-out infinite",pointerEvents:"none"}}/>
-          <div style={{position:"absolute",bottom:-90,left:-30,width:300,height:300,borderRadius:"50%",
-            background:"radial-gradient(circle,rgba(74,222,128,.18) 0%,transparent 60%)",
-            animation:"orb2 13s ease-in-out infinite",pointerEvents:"none"}}/>
-          <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 30%,rgba(255,255,255,.04) 50%,transparent 70%)",
-            backgroundSize:"200% 100%",animation:"hero-shift 5s linear infinite",pointerEvents:"none"}}/>
+          {/* shimmer sweep */}
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%)",backgroundSize:"200% 100%",animation:"hero-shimmer 3s ease-in-out infinite",pointerEvents:"none"}}/>
+          {/* orbs */}
+          <div style={{position:"absolute",top:-60,right:-40,width:320,height:320,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.22) 0%,transparent 65%)",animation:"orb-f 10s ease-in-out infinite",pointerEvents:"none"}}/>
+          <div style={{position:"absolute",bottom:-80,left:-20,width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.14) 0%,transparent 65%)",animation:"orb2-f 13s ease-in-out infinite",pointerEvents:"none"}}/>
 
           <div className="mo-w" style={{position:"relative",zIndex:1,textAlign:"center"}}>
-            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:18}}>
-              <div style={{width:8,height:8,borderRadius:"50%",background:"#4ade80",boxShadow:"0 0 14px rgba(74,222,128,.7)"}}/>
-              <span style={{fontSize:11,color:"rgba(255,255,255,.5)",fontWeight:700,textTransform:"uppercase",letterSpacing:3,fontFamily:"Space Grotesk,sans-serif"}}>
-                ҶДММ «Бурҷи Бохтар» · Омор · Дар вақти воқеӣ
+            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:16}}>
+              <div style={{width:9,height:9,borderRadius:"50%",background:"#fff",animation:"hero-pulse 2s infinite",boxShadow:"0 0 14px rgba(255,255,255,.8)"}}/>
+              <span style={{fontSize:11,color:"rgba(255,255,255,.8)",fontWeight:700,textTransform:"uppercase",letterSpacing:3}}>
+                {T("hero_company")} · {T("hero_live")}
               </span>
             </div>
-            <div style={{fontSize:"clamp(38px,5.5vw,64px)",fontWeight:800,color:"#fff",letterSpacing:-2.5,lineHeight:1,marginBottom:6,fontFamily:"Space Grotesk,sans-serif"}}>
+            <div style={{fontSize:"clamp(36px,5.5vw,62px)",fontWeight:900,color:"#fff",letterSpacing:-2,lineHeight:1,marginBottom:6,textShadow:"0 2px 20px rgba(0,0,0,.15)"}}>
               {fmtM(totalBal)}
             </div>
-            {hasFinUSD && (
-              <div style={{fontSize:18,fontWeight:700,color:"rgba(255,255,255,.55)",marginBottom:12,letterSpacing:-.5}}>
-                ≈ {fmtU(incUSD - expUSD)} USD
-              </div>
-            )}
-            <div style={{fontSize:13,color:"rgba(255,255,255,.45)",marginBottom:32}}>
-              Умумий баланс · {new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}
+            {hasFinUSD&&<div style={{fontSize:18,fontWeight:700,color:"rgba(255,255,255,.75)",marginBottom:10,letterSpacing:-.5}}>≈ {fmtU(incUSD-expUSD)} USD</div>}
+            <div style={{fontSize:13,color:"rgba(255,255,255,.7)",marginBottom:30}}>
+              {T("hero_balance")} · {new Date().toLocaleDateString(lang==="en"?"en-US":lang==="ru"?"ru-RU":"tg-TJ",{day:"numeric",month:"long",year:"numeric"})}
             </div>
-            <div style={{display:"inline-grid",gridTemplateColumns:"repeat(4,1fr)",border:"1px solid rgba(255,255,255,.15)",borderRadius:14,overflow:"hidden",background:"rgba(0,0,0,.12)",backdropFilter:"blur(8px)"}}>
+            <div style={{display:"inline-grid",gridTemplateColumns:"repeat(4,1fr)",border:"1px solid rgba(255,255,255,.3)",borderRadius:14,overflow:"hidden",background:"rgba(0,0,0,.1)",backdropFilter:"blur(8px)"}}>
               {[
-                {l:"Фурӯши хонаҳо",v:fmtM(salesIncomeAll)},
-                {l:"Хонаҳо фурӯхта",v:sold.length+" хона"},
-                {l:"Лоиҳаҳо",v:active.length+" лоиҳа"},
-                {l:"Курс USD",v:rate.toFixed(2)+" TJS"},
+                {k:"hero_sales",   v:fmtM(salesIncomeAll)},
+                {k:"hero_sold",    v:sold.length+(lang==="en"?" apts":lang==="ru"?" кв.":" хона")},
+                {k:"hero_projects",v:active.length+(lang==="en"?" proj":lang==="ru"?" пр.":" лоиҳа")},
+                {k:"hero_rate",    v:rate.toFixed(2)+" TJS"},
               ].map((k,i)=>(
-                <div key={k.l} style={{padding:"14px 22px",borderLeft:i>0?"1px solid rgba(255,255,255,.1)":"none",textAlign:"center"}}>
-                  <div style={{fontSize:9,color:"rgba(255,255,255,.35)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:6}}>{k.l}</div>
-                  <div style={{fontSize:15,fontWeight:700,color:"#4ade80",fontFamily:"Space Grotesk,sans-serif"}}>{k.v}</div>
+                <div key={k.k} style={{padding:"14px 20px",borderLeft:i>0?"1px solid rgba(255,255,255,.15)":"none",textAlign:"center"}}>
+                  <div style={{fontSize:9,color:"rgba(255,255,255,.6)",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:6}}>{T(k.k)}</div>
+                  <div style={{fontSize:15,fontWeight:700,color:"#fff"}}>{k.v}</div>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* ══ S: ФУРӮШИ ХОНАҲО ══ */}
+        {/* ══ Фурӯши хонаҳо ══ */}
         <div className="mo-sec">
           <div className="mo-w">
-            <div className="mo-tag">Фурӯши хонаҳо</div>
-            <div className="mo-h">Фурӯш ва пардохтҳо</div>
-            <div className="mo-sub">Статистикаи пардохт, лоиҳаҳо ва ҳолати хонаҳо</div>
-
+            <div className="mo-tag">{T("sec_sales")}</div>
+            <div className="mo-h">{T("title_sales")}</div>
+            <div className="mo-sub">{T("sub_sales")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
               {[
-                {l:"Пардохта TJS",  v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD)+" USD":null, g:true},
-                {l:"Қисмпардохт",   v:fmtM(salesDebt),       u:null, r:salesDebt>0},
-                {l:"Потенсиал",     v:fmtM(salesPotential),  u:null},
-                {l:"Ҳолати хонаҳо",v:`${sold.length} фурӯхта · ${res.length} брон`, u:`${free.length} холӣ`, g:false},
+                {k:"paid_tjs",   v:fmtM(salesIncomeAll), u:hasSalesUSD?fmtU(salesIncomeUSD)+" USD":null, g:true},
+                {k:"partial",    v:fmtM(salesDebt),       u:null, r:salesDebt>0},
+                {k:"potential",  v:fmtM(salesPotential),  u:null},
+                {k:"apt_status", v:`${sold.length} ${T("sold_label")} · ${res.length} ${T("res_label")}`, u:`${free.length} ${T("free_label")}`},
               ].map(k=>(
-                <div key={k.l} className="mo-stat">
-                  <div className="mo-slbl">{k.l}</div>
+                <div key={k.k} className="mo-stat">
+                  <div className="mo-slbl">{T(k.k)}</div>
                   <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
                   {k.u&&<div className="mo-ssub">{k.u}</div>}
                 </div>
               ))}
             </div>
-
             <div className="mo-2" style={{marginBottom:32}}>
-              <div className="mo-chart">
-                <div className="mo-clbl">Ҳолати хонаҳо</div>
-                <div style={{height:220}}><canvas ref={refStatus}/></div>
-              </div>
-              <div className="mo-chart">
-                <div className="mo-clbl">Пардохти моҳона · TJS</div>
-                <div style={{height:220}}><canvas ref={refSales6}/></div>
-              </div>
+              <div className="mo-chart"><div className="mo-clbl">{T("ch_apt_status")}</div><div style={{height:220}}><canvas ref={refStatus}/></div></div>
+              <div className="mo-chart"><div className="mo-clbl">{T("ch_monthly_pay")}</div><div style={{height:220}}><canvas ref={refSales6}/></div></div>
             </div>
-
             <div className="mo-chart">
-              <div className="mo-clbl">Прогресси лоиҳаҳо</div>
+              <div className="mo-clbl">{T("ch_proj_prog")}</div>
               {active.slice(0,5).map(p=>{
                 const pa=getApts(p.id),s=pa.filter(a=>a.status==="sold").length;
                 const pct=pa.length>0?Math.round(s/pa.length*100):0;
@@ -581,7 +573,7 @@ export default function OmorPage() {
                     <div className="mo-pbar"><div className="mo-pfill" style={{width:`${pct}%`}}/></div>
                     <span style={{fontSize:11,fontWeight:700,color:D,minWidth:32,textAlign:"right"}}>{pct}%</span>
                     <span style={{fontSize:10,color:G,fontWeight:700,minWidth:90,textAlign:"right"}}>{fmtM(paid)}</span>
-                    {paidU>0&&<span className="usd-badge">{fmtU(paidU)}</span>}
+                    {paidU>0&&<span className="usd-b">{fmtU(paidU)}</span>}
                   </div>
                 );
               })}
@@ -589,107 +581,76 @@ export default function OmorPage() {
           </div>
         </div>
 
-        {/* ══ S: МОЛИЯ ══ */}
+        {/* ══ Молия ══ */}
         {hasAccess("finance","view")&&(
           <div className="mo-sec" style={{background:"#fff"}}>
             <div className="mo-w">
-              <div className="mo-tag">Молия</div>
-              <div className="mo-h">Даромад ва харҷи молия</div>
-              <div className="mo-sub">Умумии молиявии 6 моҳ бо тафкик аз рӯи асъор</div>
-
-              {/* TJS stats */}
-              <div className="mo-3" style={{marginBottom:20}}>
-                {[
-                  {l:"Умумий даромад · TJS",v:fmtM(totalIncome),g:true},
-                  {l:"Умумий харҷ · TJS",  v:fmtM(totalExpense),g:false},
-                  {l:"Фоида · TJS",         v:fmtM(totalBal),   g:totalBal>=0,r:totalBal<0},
-                ].map(k=>(
-                  <div key={k.l} style={{background:"#f7f7f5",borderRadius:14,padding:"20px 22px",border:"1px solid #e8e8e5"}}>
-                    <div className="mo-slbl">{k.l}</div>
+              <div className="mo-tag">{T("sec_finance")}</div>
+              <div className="mo-h">{T("title_finance")}</div>
+              <div className="mo-sub">{T("sub_finance")}</div>
+              <div className="mo-3" style={{marginBottom:hasFinUSD?20:36}}>
+                {[{k:"income_tjs",v:fmtM(totalIncome),g:true},{k:"expense_tjs",v:fmtM(totalExpense),g:false},{k:"profit_tjs",v:fmtM(totalBal),g:totalBal>=0,r:totalBal<0}].map(k=>(
+                  <div key={k.k} style={{background:"#f7f7f5",borderRadius:14,padding:"20px 22px",border:"1px solid #e8e8e5"}}>
+                    <div className="mo-slbl">{T(k.k)}</div>
                     <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
                   </div>
                 ))}
               </div>
-
-              {/* USD stats if any */}
               {hasFinUSD&&(
-                <div className="mo-3" style={{marginBottom:20}}>
-                  {[
-                    {l:"Умумий даромад · USD",v:fmtU(incUSD),g:true},
-                    {l:"Умумий харҷ · USD",   v:fmtU(expUSD),g:false},
-                    {l:"Фоида · USD",          v:fmtU(incUSD-expUSD),g:(incUSD-expUSD)>=0,r:(incUSD-expUSD)<0},
-                  ].map(k=>(
-                    <div key={k.l} style={{background:"#eff6ff",borderRadius:14,padding:"20px 22px",border:"1px solid #bfdbfe"}}>
-                      <div className="mo-slbl" style={{color:"#1d4ed8"}}>{k.l}</div>
+                <div className="mo-3" style={{marginBottom:36}}>
+                  {[{k:"income_usd",v:fmtU(incUSD),g:true},{k:"expense_usd",v:fmtU(expUSD),g:false},{k:"profit_usd",v:fmtU(incUSD-expUSD),g:(incUSD-expUSD)>=0,r:(incUSD-expUSD)<0}].map(k=>(
+                    <div key={k.k} style={{background:"#eff6ff",borderRadius:14,padding:"20px 22px",border:"1px solid #bfdbfe"}}>
+                      <div className="mo-slbl" style={{color:"#1d4ed8"}}>{T(k.k)}</div>
                       <div className="mo-sval" style={{color:(k as any).r?"#dc2626":"#1d4ed8"}}>{k.v}</div>
                     </div>
                   ))}
                 </div>
               )}
-
-              <div className="mo-chart">
-                <div className="mo-clbl">Даромад vs Харҷ · 6 моҳ · TJS</div>
-                <div style={{height:260}}><canvas ref={refMonTJS}/></div>
-              </div>
+              <div className="mo-chart"><div className="mo-clbl">{T("ch_income_exp")}</div><div style={{height:260}}><canvas ref={refMonTJS}/></div></div>
             </div>
           </div>
         )}
 
-        {/* ══ S: ИСТЕҲСОЛОТ ══ */}
+        {/* ══ Истеҳсолот ══ */}
         <div className="mo-sec">
           <div className="mo-w">
-            <div className="mo-tag">Истеҳсолот</div>
-            <div className="mo-h">Дархостҳои истеҳсолот</div>
-            <div className="mo-sub">Вазъи дархостҳо, ҳаҷм ва таҳвил</div>
-
+            <div className="mo-tag">{T("sec_prod")}</div>
+            <div className="mo-h">{T("title_prod")}</div>
+            <div className="mo-sub">{T("sub_prod")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
-              {[
-                {l:"Дархостҳо",v:batches.length+""},
-                {l:"Истеҳсол",  v:totalM3.toLocaleString("ru")+" м³"},
-                {l:"Фиристода", v:shippedM3.toLocaleString("ru")+" м³", g:true},
-              ].map(k=>(
-                <div key={k.l} className="mo-stat">
-                  <div className="mo-slbl">{k.l}</div>
+              {[{k:"orders",v:batches.length+""},{k:"produced",v:totalM3.toLocaleString("ru")+" м³"},{k:"shipped",v:shippedM3.toLocaleString("ru")+" м³",g:true}].map(k=>(
+                <div key={k.k} className="mo-stat">
+                  <div className="mo-slbl">{T(k.k)}</div>
                   <div className={`mo-sval ${(k as any).g?"mo-green":""}`}>{k.v}</div>
                 </div>
               ))}
             </div>
-
-            <div className="mo-chart">
-              <div className="mo-clbl">Охирин дархостҳо · м³</div>
-              <div style={{height:240}}><canvas ref={refProd}/></div>
-            </div>
+            <div className="mo-chart"><div className="mo-clbl">{T("ch_last_orders")}</div><div style={{height:240}}><canvas ref={refProd}/></div></div>
           </div>
         </div>
 
-        {/* ══ S: АНБОР ══ */}
+        {/* ══ Анбор ══ */}
         <div className="mo-sec" style={{background:"#fff"}}>
           <div className="mo-w">
-            <div className="mo-tag">Анбор</div>
-            <div className="mo-h">Захираи молҳо</div>
-            <div className="mo-sub">Вазъи захира, камбуд ва молҳои критикӣ</div>
-
+            <div className="mo-tag">{T("sec_anbor")}</div>
+            <div className="mo-h">{T("title_anbor")}</div>
+            <div className="mo-sub">{T("sub_anbor")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(3,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
-              {[
-                {l:"Умумии позиция", v:stock.length+"",     g:false},
-                {l:"Захираи кам",    v:lowStock+"",          r:lowStock>0},
-                {l:"Критикӣ",        v:critStock.length+"",  r:(critStock as any[]).length>0},
-              ].map(k=>(
-                <div key={k.l} className="mo-stat">
-                  <div className="mo-slbl">{k.l}</div>
+              {[{k:"positions",v:stock.length+"",g:false},{k:"low_stock",v:lowStock+"",r:lowStock>0},{k:"critical",v:(critStock as any[]).length+"",r:(critStock as any[]).length>0}].map(k=>(
+                <div key={k.k} className="mo-stat">
+                  <div className="mo-slbl">{T(k.k)}</div>
                   <div className={`mo-sval ${(k as any).r?"mo-red":""}`}>{k.v}</div>
                 </div>
               ))}
             </div>
-
             {(critStock as any[]).length>0&&(
               <div className="mo-chart">
-                <div className="mo-clbl">Молҳои критикӣ</div>
+                <div className="mo-clbl">{T("ch_critical")}</div>
                 {(critStock as any[]).slice(0,6).map((s:any)=>(
                   <div key={s.id} className="mo-prog">
                     <span style={{fontSize:12,fontWeight:600,color:D,flex:1}}>{s.name}</span>
                     <span style={{fontSize:11,color:"#dc2626",fontWeight:700}}>{s.currentQty} {s.unit}</span>
-                    <span style={{fontSize:10,color:"#94a3b8",marginLeft:8}}>мин: {s.minQty}</span>
+                    <span style={{fontSize:10,color:"#94a3b8",marginLeft:8}}>min: {s.minQty}</span>
                   </div>
                 ))}
               </div>
@@ -697,46 +658,38 @@ export default function OmorPage() {
           </div>
         </div>
 
-        {/* ══ S: ВАЗИФАҲО ══ */}
+        {/* ══ Вазифаҳо ══ */}
         <div className="mo-sec">
           <div className="mo-w">
-            <div className="mo-tag">Вазифаҳо</div>
-            <div className="mo-h">Вазъи иҷрои вазифаҳо</div>
-            <div className="mo-sub">Умумии вазифаҳо, таъхир ва иҷро</div>
-
+            <div className="mo-tag">{T("sec_tasks")}</div>
+            <div className="mo-h">{T("title_tasks")}</div>
+            <div className="mo-sub">{T("sub_tasks")}</div>
             <div className="mo-stats" style={{gridTemplateColumns:"repeat(4,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:28}}>
-              {[
-                {l:"Умумӣ",   v:tasks.length,                                                  g:false},
-                {l:"Таъхир",  v:urgTasks,                                                       r:urgTasks>0},
-                {l:"Иҷро",    v:tasks.filter((t:any)=>t.status==="in_progress").length,         g:false},
-                {l:"Тамом",   v:tasks.filter((t:any)=>t.status==="done").length,                g:true},
-              ].map(k=>(
-                <div key={k.l} className="mo-stat">
-                  <div className="mo-slbl">{k.l}</div>
+              {[{k:"tasks_total",v:tasks.length,g:false},{k:"tasks_overdue",v:urgTasks,r:urgTasks>0},{k:"tasks_progress",v:tasks.filter((t:any)=>t.status==="in_progress").length,g:false},{k:"tasks_done",v:tasks.filter((t:any)=>t.status==="done").length,g:true}].map(k=>(
+                <div key={k.k} className="mo-stat">
+                  <div className="mo-slbl">{T(k.k)}</div>
                   <div className={`mo-sval ${(k as any).g?"mo-green":(k as any).r?"mo-red":""}`}>{k.v}</div>
                 </div>
               ))}
             </div>
-
-            <button onClick={()=>nav("/tasks")} style={{padding:"11px 28px",borderRadius:12,background:D,color:"#fff",border:"none",fontSize:13,fontWeight:700,cursor:"pointer",transition:"background .15s"}}
+            <button onClick={()=>nav("/tasks")} style={{padding:"11px 28px",borderRadius:12,background:D,color:"#fff",border:"none",fontSize:13,fontWeight:700,cursor:"pointer",transition:"background .15s",fontFamily:"inherit"}}
               onMouseOver={e=>(e.currentTarget.style.background="#333")} onMouseOut={e=>(e.currentTarget.style.background=D)}>
-              Ҳамаи вазифаҳо →
+              {T("all_tasks")} →
             </button>
           </div>
         </div>
 
-        {/* ══ S: ОГОҲИҲО + ЖУРНАЛ ══ */}
+        {/* ══ Огоҳиҳо + Журнал ══ */}
         <div className="mo-sec" style={{background:"#fff"}}>
           <div className="mo-w">
-            <div className="mo-tag">Огоҳиҳо ва Журнал</div>
-            <div className="mo-h">Хабарҳои муҳим ва охирин амалиётҳо</div>
-            <div className="mo-sub">Огоҳиҳои системавӣ ва журнали амалиётҳо</div>
-
+            <div className="mo-tag">{T("sec_alerts")}</div>
+            <div className="mo-h">{T("title_alerts")}</div>
+            <div className="mo-sub">{T("sub_alerts")}</div>
             <div className="mo-2">
               <div className="mo-chart">
-                <div className="mo-clbl">Огоҳиҳо</div>
+                <div className="mo-clbl">{T("ch_alerts")}</div>
                 {alerts.length===0
-                  ?<div style={{color:G,fontSize:13,padding:"8px 0"}}>✓ Ҳама хуб аст</div>
+                  ?<div style={{color:G,fontSize:13,padding:"8px 0"}}>✓ {T("ch_all_ok")}</div>
                   :alerts.map((a,i)=>(
                     <div key={i} style={{background:a.bg,borderRadius:9,padding:"9px 12px",fontSize:12,color:a.tc,display:"flex",gap:8,marginBottom:8,lineHeight:1.4}}>
                       <span>{a.icon}</span><span>{a.text}</span>
@@ -745,8 +698,8 @@ export default function OmorPage() {
               </div>
               <div className="mo-chart">
                 <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
-                  <div className="mo-clbl" style={{margin:0}}>Охирин амалиётҳо</div>
-                  <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>Ҳама →</button>
+                  <div className="mo-clbl" style={{margin:0}}>{T("ch_log")}</div>
+                  <button onClick={()=>nav("/log")} style={{fontSize:10,color:"#94a3b8",background:"none",border:"none",cursor:"pointer"}}>{T("log_all")}</button>
                 </div>
                 {(logs as any[]).slice(0,6).map((l:any)=>(
                   <div key={l.id} className="mo-prog">
@@ -762,12 +715,12 @@ export default function OmorPage() {
           </div>
         </div>
 
-        {/* ══ S: МОДУЛҲО ══ */}
+        {/* ══ Модулҳо ══ */}
         <div className="mo-sec">
           <div className="mo-w">
-            <div className="mo-tag">Системаи ERP</div>
-            <div className="mo-h">Ҳамаи модулҳо</div>
-            <div className="mo-sub">Ба ҳар модул клик кунед</div>
+            <div className="mo-tag">{T("sec_modules")}</div>
+            <div className="mo-h">{T("title_modules")}</div>
+            <div className="mo-sub">{T("sub_modules")}</div>
             <div className="mo-mods">
               {modules.map(m=>(
                 <div key={m.key} className="mo-mod" onClick={()=>nav(m.href)}>

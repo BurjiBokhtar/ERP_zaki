@@ -4,6 +4,8 @@ import { COMPANY } from "@/lib/company";
 import { useAuthStore, type ModuleKey } from "@/lib/authStore";
 import { useRouter, usePathname } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { useLangStore } from "@/lib/langStore";
+import { LANGS, t } from "@/lib/i18n";
 
 function GlobalSearch({ onClose }: { onClose?: () => void }) {
   const [q, setQ] = useState("");
@@ -83,19 +85,20 @@ export default function Navbar() {
   const router = useRouter();
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { lang, setLang } = useLangStore();
 
   const urgentTasks = tasks.filter(t => t.status !== "done" && (t.priority === "urgent" || new Date(t.dueDate) < new Date())).length;
   const lowStock = stock.filter(s => s.currentQty < s.minQty * 0.3).length;
 
   const links: { href: string; label: string; mod: ModuleKey; badge?: number; icon: string }[] = [
-    { href: "/",           label: "Омор",           mod: "crm",        icon: "📊" },
-    { href: "/crm",        label: "Фурӯши хонаҳо", mod: "crm",        icon: "🏠" },
-    { href: "/production", label: "Истеҳсолот",     mod: "production", icon: "🏭" },
-    { href: "/warehouse",  label: "Анбор",           mod: "warehouse",  icon: "📦" },
-    { href: "/finance",    label: "Молия",           mod: "finance",    icon: "💰" },
-    { href: "/tasks",      label: "Вазифаҳо",        mod: "tasks",      icon: "✅", badge: urgentTasks || undefined },
-    { href: "/sms",        label: "SMS",             mod: "sms",        icon: "📱" },
-    { href: "/log",        label: "Журнал",          mod: "log",        icon: "📋" },
+    { href: "/",           label: t("nav_omor",    lang), mod: "crm",        icon: "📊" },
+    { href: "/crm",        label: t("nav_crm",     lang), mod: "crm",        icon: "🏠" },
+    { href: "/production", label: t("nav_prod",    lang), mod: "production", icon: "🏭" },
+    { href: "/warehouse",  label: t("nav_anbor",   lang), mod: "warehouse",  icon: "📦" },
+    { href: "/finance",    label: t("nav_finance", lang), mod: "finance",    icon: "💰" },
+    { href: "/tasks",      label: t("nav_tasks", lang), mod: "tasks",      icon: "✅", badge: urgentTasks || undefined },
+    { href: "/sms",        label: t("nav_sms",   lang), mod: "sms",        icon: "📱" },
+    { href: "/log",        label: t("nav_log",   lang), mod: "log",        icon: "📋" },
   ];
 
   const visibleLinks = links.filter(l => l.href === "/" ? hasAccess("crm", "view") : hasAccess(l.mod));
@@ -135,6 +138,16 @@ export default function Navbar() {
           {/* Search */}
           <div className="mx-3 w-48">
             <GlobalSearch />
+          </div>
+
+          {/* Lang switcher */}
+          <div className="flex items-center gap-0.5 mr-2 flex-shrink-0 bg-gray-50 rounded-lg p-0.5 border border-gray-100">
+            {LANGS.map(l=>(
+              <button key={l.code} onClick={()=>setLang(l.code)}
+                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${lang===l.code?"bg-[#1a1a1a] text-white":"text-gray-400 hover:text-gray-600"}`}>
+                {l.label}
+              </button>
+            ))}
           </div>
 
           {/* User */}
