@@ -10,15 +10,18 @@ import { aptTotalPrice } from "@/lib/utils";
 import { Chart, registerables } from "chart.js";
 
 /* ─── Formatters ─────────────────────────── */
-const fmtM  = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М TJS"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К TJS"; return s+a.toLocaleString("ru")+" TJS"; };
-const fmtU  = (n: number) => { const a=Math.abs(n),s=n<0?"−$":"$"; if(a>=1e6)return s+(a/1e6).toFixed(2)+"М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+"К"; return s+Math.round(a).toLocaleString("ru"); };
-const fmtN  = (n: number) => Math.round(n).toLocaleString("ru");
+const fmtM   = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М TJS"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К TJS"; return s+a.toLocaleString("ru")+" TJS"; };
+const fmtU   = (n: number) => { const a=Math.abs(n),s=n<0?"−$":"$"; if(a>=1e6)return s+(a/1e6).toFixed(2)+"М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+"К"; return s+Math.round(a).toLocaleString("ru"); };
+const fmtN   = (n: number) => Math.round(n).toLocaleString("ru");
+// Magnitude without currency label — shown when currency is displayed as a group header
+const fmtVal = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К"; return s+Math.round(a).toLocaleString("ru"); };
 
 /* ─── Animated counter hook ─────────────── */
-function useCountUp(target: number, duration = 900, active = true) {
+function useCountUp(target: number, duration = 1100, active = true) {
   const [val, setVal] = useState(0);
   useEffect(() => {
-    if (!active || target === 0) { setVal(target); return; }
+    if (!active) return; // stay at 0 until triggered
+    if (target === 0) { setVal(0); return; }
     let start: number | null = null;
     const abs = Math.abs(target);
     const step = (ts: number) => {
@@ -38,8 +41,8 @@ function useCountUp(target: number, duration = 900, active = true) {
 function AnimNum({ n, fmt = fmtM, delay = 0 }: { n: number; fmt?: (n: number) => string; delay?: number }) {
   const [active, setActive] = useState(false);
   useEffect(() => { const t = setTimeout(() => setActive(true), delay * 1000); return () => clearTimeout(t); }, [delay]);
-  const v = useCountUp(n, 900, active);
-  return <span style={{ display: "inline", animation: active ? `mn-fade .4s ease ${delay}s both` : "none" }}>{fmt(v)}</span>;
+  const v = useCountUp(n, 1100, active);
+  return <span style={{ display:"inline-block", opacity:active?1:0, transition:"opacity .2s", animation:active?`mn-fade .5s ease both`:"none" }}>{fmt(v)}</span>;
 }
 
 /* ─── PDF export ─────────────────────────── */
@@ -514,12 +517,13 @@ export default function OmorPage() {
         /* Noto Sans supports all Tajik Cyrillic characters */
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&display=swap');
         @keyframes hero-shift{0%,100%{background-position:0% 60%}50%{background-position:100% 40%}}
-        @keyframes orb-f{0%,100%{transform:translate(0,0) scale(1);opacity:.25}40%{transform:translate(30px,-25px) scale(1.1);opacity:.38}70%{transform:translate(-18px,20px) scale(.93);opacity:.2}}
+        @keyframes orb-f{0%,100%{transform:translate(0,0) scale(1);opacity:.18}40%{transform:translate(30px,-25px) scale(1.1);opacity:.28}70%{transform:translate(-18px,20px) scale(.93);opacity:.14}}
         @keyframes orb2-f{0%,100%{transform:translate(0,0)}50%{transform:translate(-30px,18px)}}
         @keyframes hero-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-        @keyframes hero-pulse{0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 12px rgba(74,222,128,0)}}
+        @keyframes hero-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}70%{box-shadow:0 0 0 12px rgba(255,255,255,0)}}
         @keyframes mo-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
         @keyframes bar-in{from{width:0}to{width:var(--w,0%)}}
+        @keyframes mn-fade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
         .mo-page{font-family:'Noto Sans','Inter',system-ui,sans-serif}
         .mo-page .mo-h{font-family:'Noto Sans',system-ui,sans-serif;font-weight:800}
         .mo-sec{padding:56px 0;border-bottom:1px solid #e8e8e5}
@@ -560,11 +564,11 @@ export default function OmorPage() {
 
         {/* ══ HERO — bright green like "Мол нав" button ══ */}
         <div style={{
-          background:"linear-gradient(135deg,#16a34a 0%,#22c55e 35%,#4ade80 55%,#22c55e 75%,#15803d 100%)",
+          background:"linear-gradient(135deg,#052e16 0%,#064e3b 35%,#065f46 60%,#047857 80%,#052e16 100%)",
           backgroundSize:"300% 300%",
-          animation:"hero-shift 8s ease infinite",
+          animation:"hero-shift 12s ease infinite",
           position:"relative",overflow:"hidden",padding:"52px 0 44px",
-          boxShadow:"0 4px 32px rgba(34,197,94,.35)",
+          boxShadow:"0 4px 32px rgba(5,46,22,.5)",
         }}>
           {/* shimmer sweep */}
           <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%)",backgroundSize:"200% 100%",animation:"hero-shimmer 3s ease-in-out infinite",pointerEvents:"none"}}/>
@@ -614,35 +618,58 @@ export default function OmorPage() {
             <div className="mo-tag">{T("sec_sales")}</div>
             <div className="mo-h">{T("title_sales")}</div>
             <div className="mo-sub">{T("sub_sales")}</div>
-            <div className="mo-stats" style={{gridTemplateColumns:"repeat(6,1fr)",border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)"}}>
-              {/* 3 financial stats */}
-              {([
-                {k:"paid_tjs",  v:salesIncomeAll, u:hasSalesUSD?salesIncomeUSD:null, g:true,  delay:0},
-                {k:"partial",   v:salesDebt,      u:null, r:salesDebt>0,             delay:0.08},
-                {k:"potential", v:salesPotential, u:null,                             delay:0.16},
-              ] as any[]).map((k:any)=>(
-                <div key={k.k} className="mo-stat">
-                  <div className="mo-slbl">{T(k.k)}</div>
-                  <div className={`mo-sval ${k.g?"mo-green":k.r?"mo-red":""}`}>
-                    <AnimNum n={k.v} fmt={fmtM} delay={k.delay}/>
+            {/* Stats strip — grouped by currency */}
+            <div style={{border:"1px solid #e8e8e5",borderRadius:14,overflow:"hidden",boxShadow:"0 1px 5px rgba(0,0,0,.04)",marginBottom:36}}>
+              {/* TJS currency header */}
+              <div style={{background:"#f8fafc",borderBottom:"1px solid #e8e8e5",padding:"5px 18px",display:"flex",alignItems:"center",gap:8}}>
+                <span style={{width:7,height:7,borderRadius:"50%",background:"#16a34a",flexShrink:0,display:"inline-block"}}/>
+                <span style={{fontSize:9,fontWeight:700,color:"#64748b",letterSpacing:"2px",textTransform:"uppercase"}}>TJS — Сомонӣ</span>
+              </div>
+              {/* 6 cells: 3 financial + 3 status — all use .mo-stat for white background */}
+              <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)"}}>
+                {([
+                  {k:"paid_tjs",  v:salesIncomeAll, g:true,        r:false,       delay:0.35},
+                  {k:"partial",   v:salesDebt,      g:false,       r:salesDebt>0, delay:0.45},
+                  {k:"potential", v:salesPotential, g:false,       r:false,       delay:0.55},
+                ] as any[]).map((k:any)=>(
+                  <div key={k.k} className="mo-stat">
+                    <div className="mo-slbl">{T(k.k).replace(/ [·•] ?TJS$/i,"").trim()}</div>
+                    <div className={`mo-sval ${k.g?"mo-green":k.r?"mo-red":""}`}>
+                      <AnimNum n={k.v} fmt={fmtVal} delay={k.delay}/>
+                    </div>
                   </div>
-                  {k.u!=null&&<div className="mo-ssub" style={{color:"#1d4ed8"}}><AnimNum n={k.u} fmt={fmtU} delay={k.delay+0.1}/> USD</div>}
-                </div>
-              ))}
-              {/* 3 apartment status stats — no background, animated */}
-              {([
-                {label:T("sold_label"), v:sold.length, c:"#dc2626"},
-                {label:T("res_label"),  v:res.length,  c:"#d97706"},
-                {label:T("free_label"), v:free.length, c:"#22c55e"},
-              ] as {label:string;v:number;c:string}[]).map((k,i)=>(
-                <div key={k.label} style={{padding:"22px 18px",borderLeft:"1px solid #e8e8e5",background:"transparent",textAlign:"center"}}>
-                  <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:2,marginBottom:8}}>{k.label}</div>
-                  <div style={{fontSize:"clamp(20px,2.2vw,32px)",fontWeight:900,color:k.c,letterSpacing:-.5,lineHeight:1}}>
-                    <AnimNum n={k.v} fmt={fmtN} delay={i*0.12}/>
+                ))}
+                {([
+                  {label:T("sold_label"), v:sold.length, c:"#dc2626", delay:0.35},
+                  {label:T("res_label"),  v:res.length,  c:"#d97706", delay:0.47},
+                  {label:T("free_label"), v:free.length, c:"#22c55e", delay:0.59},
+                ] as any[]).map((k:any)=>(
+                  <div key={k.label} className="mo-stat">
+                    <div className="mo-slbl">{k.label}</div>
+                    <div style={{fontSize:"clamp(22px,2.5vw,34px)",fontWeight:900,color:k.c,letterSpacing:-.8,lineHeight:1,margin:"4px 0"}}>
+                      <AnimNum n={k.v} fmt={fmtN} delay={k.delay}/>
+                    </div>
+                    <div style={{fontSize:10,color:k.c,opacity:.55,marginTop:2}}>{lang==="en"?"apts":lang==="ru"?"кв.":"хона"}</div>
                   </div>
-                  <div style={{fontSize:10,color:k.c,opacity:.6,marginTop:4}}>{lang==="en"?"apts":lang==="ru"?"кв.":"хона"}</div>
-                </div>
-              ))}
+                ))}
+              </div>
+              {/* USD group — only when USD payments exist */}
+              {hasSalesUSD&&(
+                <>
+                  <div style={{background:"#eff6ff",borderTop:"1px solid #dbeafe",padding:"5px 18px",display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{width:7,height:7,borderRadius:"50%",background:"#3b82f6",flexShrink:0,display:"inline-block"}}/>
+                    <span style={{fontSize:9,fontWeight:700,color:"#1d4ed8",letterSpacing:"2px",textTransform:"uppercase"}}>USD — Доллар</span>
+                  </div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",background:"#f8fcff"}}>
+                    <div className="mo-stat" style={{background:"#f8fcff"}}>
+                      <div className="mo-slbl" style={{color:"#3b82f6"}}>{lang==="en"?"Paid":lang==="ru"?"Оплачено":"Пардохта"}</div>
+                      <div className="mo-sval" style={{color:"#2563eb"}}>
+                        <AnimNum n={salesIncomeUSD} fmt={fmtVal} delay={0.5}/>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
             <div className="mo-2" style={{marginBottom:32}}>
               <div className="mo-chart"><div className="mo-clbl">{T("ch_apt_status")}</div><div style={{height:220}}><canvas ref={refStatus}/></div></div>
