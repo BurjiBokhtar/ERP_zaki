@@ -28,7 +28,7 @@ body {
 
 /* Progress */
 .prog-track { background: #f0f0ee; border-radius: 4px; overflow: hidden; }
-.prog-fill  { height: 100%; border-radius: 4px; background: #1a1a1a; transition: width .4s; }
+.prog-fill  { height: 100%; border-radius: 4px; background: linear-gradient(90deg,#065f46,#22c55e); transition: width .4s; }
 
 /* Card hover lift */
 .card-hover { transition: transform .2s, box-shadow .2s, border-color .2s; }

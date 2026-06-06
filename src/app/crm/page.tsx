@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useSearchParams } from "next/navigation";
@@ -11,7 +11,34 @@ import { useAuthStore } from "@/lib/authStore";
 import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
-const fmt = (n: number) => n.toLocaleString("ru") + " TJS";
+const fmt    = (n: number) => n.toLocaleString("ru") + " TJS";
+const fmtShort = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К"; return s+Math.round(a).toLocaleString("ru"); };
+
+/* ── Animated counter ── */
+function useCntUp(target: number, duration = 1100, active = true) {
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    if (target === 0) { setVal(0); return; }
+    let start: number | null = null;
+    const abs = Math.abs(target);
+    const step = (ts: number) => {
+      if (!start) start = ts;
+      const p = Math.min((ts - start) / duration, 1);
+      const e = 1 - Math.pow(1 - p, 3);
+      setVal(Math.round(e * abs) * Math.sign(target));
+      if (p < 1) requestAnimationFrame(step); else setVal(target);
+    };
+    requestAnimationFrame(step);
+  }, [target, active]);
+  return val;
+}
+function CrmAnimNum({ n, fmt: f = fmtShort, delay = 0 }: { n: number; fmt?: (n: number) => string; delay?: number }) {
+  const [active, setActive] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setActive(true), delay * 1000); return () => clearTimeout(t); }, [delay]);
+  const v = useCntUp(n, 1100, active);
+  return <span style={{ display:"inline-block", opacity:active?1:0, transition:"opacity .2s", animation:active?"crm-num-in .5s ease both":"none" }}>{f(v)}</span>;
+}
 
 // Format phone to +992 XX XXX-XXXX
 const formatPhone = (raw?: string): string => {
@@ -208,68 +235,96 @@ export default function CrmPage() {
       return s + Math.max(0, t - p);
     }, 0);
 
+  const activeProjects = visibleProjects.filter((p:any) => (!p.status || p.status === "active"));
+  const totalApts = activeProjects.reduce((a:number, p:any) => a + getApts(p.id).length, 0);
+  const resVal  = apts.filter(a=>a.status==="res").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0);
+  const freeVal = apts.filter(a=>a.status==="free").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0);
+
   return (
-    <div className="min-h-screen bg-[#f7f7f5] ">
+    <div className="min-h-screen bg-[#f7f7f5]">
       <Navbar />
+      <style>{`
+        @keyframes crm-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        .crm-stat-card{background:#fff;border:1px solid #e8e8e5;border-radius:16px;padding:18px 20px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s,transform .2s}
+        .crm-stat-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.08);transform:translateY(-2px)}
+        .crm-proj-btn{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;transition:all .2s;border:1px solid #e5e7eb;background:#fff;color:#374151;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+        .crm-proj-btn.active{background:linear-gradient(135deg,#064e3b,#16a34a);color:#fff;border:none;box-shadow:0 4px 16px rgba(22,163,74,.3)}
+        .crm-tab-pill{font-size:11px;padding:6px 16px;border-radius:10px;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:transparent;color:#6b7280;font-weight:400}
+        .crm-tab-pill.active{background:linear-gradient(135deg,#065f46,#16a34a);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(22,163,74,.25)}
+        @media(max-width:640px){.crm-sum-grid{grid-template-columns:repeat(2,1fr)!important}}
+      `}</style>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div>
-            <h1 className="text-[18px] font-semibold">Фурӯши хонаҳо</h1>
-            <p className="text-[12px] text-gray-400 mt-0.5">
-              {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).length} лоиҳа ·{" "}
-              {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).reduce((a:number, p:any) => a + getApts(p.id).length, 0)} хона
-            </p>
+
+        {/* ── Mini hero ── */}
+        <div style={{background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)",borderRadius:20,padding:"28px 28px 22px",marginBottom:20,position:"relative",overflow:"hidden",boxShadow:"0 4px 28px rgba(5,46,22,.35)",animation:"crm-fade-up .5s ease both"}}>
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 40%,rgba(255,255,255,.07) 55%,transparent 70%)",pointerEvents:"none"}}/>
+          <div style={{position:"absolute",top:-50,right:-40,width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.1) 0%,transparent 65%)",pointerEvents:"none"}}/>
+          <div style={{position:"relative",zIndex:1,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16}}>
+            <div>
+              <div style={{fontSize:9,color:"rgba(255,255,255,.5)",fontWeight:700,letterSpacing:3,textTransform:"uppercase",marginBottom:8}}>Модули фурӯш</div>
+              <h1 style={{fontSize:"clamp(20px,3vw,30px)",fontWeight:900,color:"#fff",letterSpacing:-.5,lineHeight:1.1,margin:0}}>Фурӯши хонаҳо</h1>
+              <p style={{fontSize:12,color:"rgba(255,255,255,.6)",margin:"6px 0 0"}}>{activeProjects.length} лоиҳа · {totalApts} хона</p>
+            </div>
+            <div style={{display:"flex",gap:20,flexWrap:"wrap"}}>
+              {[{v:totalRevenue,lbl:"Пардохта",c:"#86efac"},{v:totalDebt,lbl:"Қарздорӣ",c:"#fca5a5"}].map(k=>(
+                <div key={k.lbl} style={{textAlign:"right"}}>
+                  <div style={{fontSize:9,color:"rgba(255,255,255,.5)",fontWeight:700,letterSpacing:2,marginBottom:4}}>{k.lbl}</div>
+                  <div style={{fontSize:20,fontWeight:900,color:k.c,letterSpacing:-.5}}>{fmtShort(k.v)}</div>
+                  <div style={{fontSize:9,color:"rgba(255,255,255,.35)"}}>TJS</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Summary strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          {[
-            { lbl:"Умумии пардохта",    val:fmt(totalRevenue), sub:`${sold} хона фурӯхта`,   c:"text-green-600" },
-            { lbl:"Қисмпардохти мизоҷон", val:fmt(totalDebt),   sub:"пардохт нашудааст",      c:"text-red-500" },
-            { lbl:"Дар брон",           val:fmt(apts.filter(a=>a.status==="res").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0)), sub:`${res} хона`, c:"text-amber-600" },
-            { lbl:"Потенсиал (холӣ)",   val:fmt(apts.filter(a=>a.status==="free").reduce((s,a)=>s+aptTotalPrice(a.area,a.pricePerSqm),0)), sub:`${free} мавҷуд`, c:"text-blue-600" },
-          ].map(k => (
-            <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
-              <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
-              <div className={`text-[15px] font-semibold ${k.c}`}>{k.val}</div>
-              <div className="text-[11px] text-gray-400 mt-1">{k.sub}</div>
+        {/* ── Summary strip ── */}
+        <div className="crm-sum-grid" style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:12,marginBottom:20}}>
+          {([
+            {lbl:"Умумии пардохта",  n:totalRevenue, sub:`${sold} хона фурӯхта`,   col:"#16a34a", ic:"💰", delay:0.1},
+            {lbl:"Қисмпардохт",      n:totalDebt,    sub:"пардохт нашудааст",       col:"#dc2626", ic:"⚠️", delay:0.18},
+            {lbl:"Дар брон",         n:resVal,        sub:`${res} хона брон`,         col:"#d97706", ic:"🔒", delay:0.26},
+            {lbl:"Потенсиал",        n:freeVal,       sub:`${free} хона мавҷуд`,     col:"#2563eb", ic:"🏗", delay:0.34},
+          ] as any[]).map((k:any,i:number)=>(
+            <div key={k.lbl} className="crm-stat-card" style={{animation:`crm-fade-up .45s ease ${k.delay}s both`}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5}}>{k.lbl}</div>
+                <span style={{fontSize:14,opacity:.7}}>{k.ic}</span>
+              </div>
+              <div style={{fontSize:"clamp(15px,1.8vw,21px)",fontWeight:800,color:k.col,letterSpacing:-.3,lineHeight:1.1,marginBottom:6}}>
+                <CrmAnimNum n={k.n} fmt={fmtShort} delay={k.delay+0.1}/>
+                <span style={{fontSize:10,fontWeight:600,color:"#94a3b8",marginLeft:4}}>TJS</span>
+              </div>
+              <div style={{fontSize:11,color:"#94a3b8"}}>{k.sub}</div>
             </div>
           ))}
         </div>
 
-        {/* Project tabs — centered */}
-        <div style={{display:"flex",justifyContent:"center",marginBottom:16,flexWrap:"wrap",gap:8}}>
-          {visibleProjects.filter((p:any) => (!p.status || p.status === "active")).map((p:any) => {
+        {/* ── Project tabs ── */}
+        <div style={{display:"flex",justifyContent:"center",marginBottom:16,flexWrap:"wrap",gap:8,animation:"crm-fade-up .5s ease .2s both"}}>
+          {activeProjects.map((p:any) => {
             const pa = getApts(p.id);
-            const ps = pa.filter(a=>a.status==="sold").length;
+            const ps = pa.filter((a:any)=>a.status==="sold").length;
             const pct = pa.length > 0 ? Math.round(ps / pa.length * 100) : 0;
             const isActive = selProj===p.id;
             return (
               <button key={p.id} onClick={() => { setSelProj(p.id); setSelApt(null); setTab("chess"); }}
-                style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",borderRadius:14,fontSize:12,cursor:"pointer",fontFamily:"inherit",transition:"all .2s",
-                  background:isActive?"#1a1a1a":"#fff",color:isActive?"#fff":"#374151",
-                  boxShadow:isActive?"0 4px 14px rgba(0,0,0,.18)":"0 1px 4px rgba(0,0,0,.06)",
-                  border:isActive?"none":"1px solid #e5e7eb"} as React.CSSProperties}>
+                className={`crm-proj-btn${isActive?" active":""}`}>
                 <span style={{fontSize:16}}>{p.icon}</span>
                 <span style={{fontWeight:isActive?700:500}}>{p.name}</span>
                 <span style={{fontSize:9,padding:"2px 8px",borderRadius:20,fontWeight:700,
-                  background:isActive?"rgba(255,255,255,.15)":pct>=70?"#dcfce7":pct>=40?"#fef9c3":"#f3f4f6",
+                  background:isActive?"rgba(255,255,255,.2)":pct>=70?"#dcfce7":pct>=40?"#fef9c3":"#f3f4f6",
                   color:isActive?"#fff":pct>=70?"#16a34a":pct>=40?"#a16207":"#6b7280"}}>{pct}%</span>
               </button>
             );
           })}
         </div>
 
-        {/* Inner tabs — centered */}
+        {/* ── Inner tabs ── */}
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          <div style={{display:"flex",gap:2,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:14,padding:3}}>
+          <div style={{display:"flex",gap:2,background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:14,padding:3}}>
             {[["chess","🏠 Шахматка"],["clients","👥 Мизоҷон"],["setup","⚙️ Созиш"]].map(([k,l]) => (
-              <button key={k} onClick={() => setTab(k)}
-                style={{fontSize:11,padding:"6px 14px",borderRadius:10,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
-                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>
-                {l}
-              </button>
+              <button key={k} onClick={() => setTab(k)} className={`crm-tab-pill${tab===k?" active":""}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -297,7 +352,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
   const soldArea  = apts.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>s+a.area,0);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start" style={{animation:"crm-fade-up .4s ease both"}}>
     <div>
       {/* Project info — gallery + stats */}
       <ProjectBanner proj={proj} sold={sold} res={res} free={free} apts={apts} totalArea={totalArea} soldArea={soldArea} usdRate={store.usdRate||10.92} payments={store.payments}/>
@@ -341,7 +396,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                   const apt=apts.find((a:any)=>a.floor===f&&a.section===si+1);
                   if(!apt) return <div key={si} className="w-[72px] h-[58px] flex-shrink-0"/>;
                   const dim=!filters[apt.status as keyof typeof filters]?"opacity-20 pointer-events-none":"";
-                  const sel=selApt?.id===apt.id?"ring-2 ring-[#1a1a1a] ring-offset-1 z-10 scale-105":"";
+                  const sel=selApt?.id===apt.id?"ring-2 ring-green-500 ring-offset-1 z-10 scale-105":"";
                   const pays=(payments[apt.id]??[]);
                   const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
                   const total=aptTotalPrice(apt.area,apt.pricePerSqm);
@@ -744,7 +799,7 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
             🔒 Брон кардан
           </button>
           <button onClick={()=>setTab("contract")}
-            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">
+            style={{flex:1,padding:"8px 0",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>
             📄 Шартнома
           </button>
         </div>
@@ -756,7 +811,7 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
             ✕ Брон бекор
           </button>
           <button onClick={()=>setTab("contract")}
-            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">
+            style={{flex:1,padding:"8px 0",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>
             📄 Шартнома
           </button>
         </div>
@@ -1605,7 +1660,7 @@ function ReceiptView({apt,pay,store,onBack}:any) {
         </div>
       </div>
       <div className="flex gap-2 max-w-[500px] mt-3">
-        <button onClick={()=>printReceiptDual(apt,pay,store)} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">🖨 Чоп — 2 нусха (А4)</button>
+        <button onClick={()=>printReceiptDual(apt,pay,store)} style={{flex:1,padding:"8px 0",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>🖨 Чоп — 2 нусха (А4)</button>
         <button onClick={()=>printReceiptDual(apt,pay,store,true)} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50">Танҳо 1 нусха</button>
       </div>
     </div>
@@ -1703,7 +1758,7 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
   },0);
 
   return(
-    <div>
+    <div style={{animation:"crm-fade-up .4s ease both"}}>
       <div className="flex gap-3 mb-4">
         <input className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white"
           placeholder="Ҷустуҷӯи мизоҷ..." value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -1714,7 +1769,7 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
             📋 Рӯйхат
           </button>
           <button onClick={exportSalesReport}
-            className="px-4 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] hover:bg-gray-800 flex items-center gap-2"
+            style={{padding:"10px 16px",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer",display:"flex",alignItems:"center",gap:6}}
             title="Ҳисоботи пурра: шартнома, пардохтҳо, қарз">
             📊 Ҳисоботи фурӯш
           </button>
@@ -1722,27 +1777,27 @@ function ClientsPanel({apts,payments,store,contracts,proj}:any) {
       </div>
       <div className="grid grid-cols-3 gap-3 mb-4">
         {[
-          {lbl:"Ҳамаи мизоҷон",val:`${clients.length} нафар`,c:""},
-          {lbl:"Пардохта",val:`${(totalPaid/1e6).toFixed(1)} М TJS`,c:"text-green-600"},
-          {lbl:"Қисмпардохт",val:`${(totalDebt/1e6).toFixed(1)} М TJS`,c:"text-red-600"},
-        ].map(k=>(
-          <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
-            <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
-            <div className={`text-[16px] font-semibold ${k.c}`}>{k.val}</div>
+          {lbl:"Ҳамаи мизоҷон", val:`${clients.length}`, suf:" нафар",    col:"#0f172a"},
+          {lbl:"Пардохта",       val:fmtShort(totalPaid), suf:" TJS",       col:"#16a34a"},
+          {lbl:"Қисмпардохт",   val:fmtShort(totalDebt), suf:" TJS",       col:"#dc2626"},
+        ].map((k,i)=>(
+          <div key={k.lbl} className="crm-stat-card" style={{animation:`crm-fade-up .4s ease ${i*0.08}s both`}}>
+            <div style={{fontSize:10,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>{k.lbl}</div>
+            <div style={{fontSize:18,fontWeight:800,color:k.col,letterSpacing:-.3}}>{k.val}<span style={{fontSize:11,fontWeight:600,color:"#94a3b8",marginLeft:3}}>{k.suf}</span></div>
           </div>
         ))}
       </div>
       <div className="flex flex-col gap-2">
-        {clients.map((a:any)=>{
+        {clients.map((a:any,i:number)=>{
           const t=aptTotalPrice(a.area,a.pricePerSqm);
           const p=(payments[a.id]??[]).reduce((s:number,py:any)=>s+py.sumTJS,0);
           const debt=Math.max(0,t-p);
           const pct=t>0?Math.round(p/t*100):0;
           const ini=a.client!.split(" ").map((w:string)=>w[0]??"").join("").slice(0,2);
           return(
-            <div key={a.id} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
+            <div key={a.id} className="bg-white border border-gray-100 rounded-2xl px-4 py-3" style={{animation:`crm-fade-up .35s ease both`,animationDelay:`${Math.min(i*0.05,0.4)}s`}}>
               <div className="flex items-center gap-3 flex-wrap">
-                <div className="w-9 h-9 rounded-full bg-[#1a1a1a] text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">{ini}</div>
+                <div style={{width:36,height:36,borderRadius:"50%",background:"linear-gradient(135deg,#064e3b,#16a34a)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,flexShrink:0}}>{ini}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] font-semibold">{a.client}</div>
                   <div className="text-[11px] text-gray-400">{formatPhone(a.clientPhone)??"—"} · кв.{a.number} · {a.area}м²</div>
@@ -2192,7 +2247,7 @@ function SetupPanel({store}:any) {
           <div className="bg-blue-50 rounded-xl px-4 py-3 mt-4 text-[11px] text-blue-700">
             📋 Баъди клик ба «Идома» шумо шахматкаро дастӣ танзим мекунед — ҳар хона алоҳида: хонаҳо + майдон + нарх
           </div>
-          <button onClick={handleCreate} className="w-full mt-4 py-3 bg-[#1a1a1a] text-white rounded-2xl text-[13px] font-semibold hover:bg-gray-800">
+          <button onClick={handleCreate} style={{width:"100%",marginTop:16,padding:"12px 0",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:16,fontSize:13,fontWeight:700,border:"none",cursor:"pointer",boxShadow:"0 4px 12px rgba(22,163,74,.3)"}}>
             Идома → Танзими шахматка
           </button>
         </div>
@@ -2684,7 +2739,7 @@ function ManageApartmentsModal({project,store,onClose}:{project:any;store:any;on
                   addApt({projectId:project.id,number:Math.max(0,...apts.map((a:any)=>a.number))+1,...addForm,contractCurrency:"TJS",previousOwners:[]});
                   setAddForm({floor:1,block:1,section:1,rooms:2,area:60,pricePerSqm:project.pricePerSqm,status:"free"});
                   setTab("list");
-                }} className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+                }} style={{width:"100%",padding:"10px 0",background:"linear-gradient(135deg,#065f46,#16a34a)",color:"#fff",borderRadius:12,fontSize:12,fontWeight:700,border:"none",cursor:"pointer",boxShadow:"0 3px 10px rgba(22,163,74,.25)"}}>
                   + Илова кардан
                 </button>
               </div>
