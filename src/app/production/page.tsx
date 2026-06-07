@@ -95,8 +95,10 @@ export default function ProductionPage() {
         @keyframes crm-fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
         @keyframes crm-num-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
         .pr-fade-up { animation: crm-fade-up .5s ease both; }
-        .pr-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:16px; padding:14px 16px; position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s; }
-        .pr-stat-card:hover { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.07); }
+        .pr-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:18px; padding:18px 16px; position:relative; overflow:hidden; transition:transform .22s, box-shadow .22s, border-color .22s; display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; }
+        .pr-stat-card:hover { transform:translateY(-4px) scale(1.015); box-shadow:0 14px 34px rgba(0,0,0,.09); border-color:#e0e0dd; }
+        .pr-stat-icon { width:42px; height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center; font-size:19px; flex-shrink:0; transition:transform .25s; }
+        .pr-stat-card:hover .pr-stat-icon { transform:scale(1.12) rotate(-4deg); }
         .pr-tab-pill { padding:7px 16px; border-radius:10px; border:none; cursor:pointer; font-size:12px; font-family:inherit; transition:all .15s; background:transparent; color:#6b7280; font-weight:400; white-space:nowrap; }
         .pr-tab-pill.active { background:linear-gradient(135deg,#064e3b,#16a34a); color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(22,163,74,.3); }
         .pr-cta-btn { background:linear-gradient(135deg,#064e3b,#16a34a); transition:transform .15s, box-shadow .15s; box-shadow:0 4px 14px rgba(22,163,74,.25); }
@@ -122,17 +124,18 @@ export default function ProductionPage() {
         </div>
 
         {/* KPI */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5 justify-items-center">
           {[
-            {lbl:"Умумии дархостҳо", val:batches.length,  fmt:(n:number)=>Math.round(n).toLocaleString("ru"), c:"#0f172a", icon:"📋"},
-            {lbl:"Истеҳсол (м³)",    val:totalM3,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#d97706", icon:"🏗"},
-            {lbl:"Фиристода (м³)",   val:shipped,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#16a34a", icon:"🚚"},
-            {lbl:"Даромад",          val:revenue,          fmt:(n:number)=>fmtM(n), c:"#2563eb", icon:"💰"},
+            {lbl:"Умумии дархостҳо", val:batches.length,  fmt:(n:number)=>Math.round(n).toLocaleString("ru"), c:"#0f172a", bg:"rgba(15,23,42,.07)", icon:"📋"},
+            {lbl:"Истеҳсол (м³)",    val:totalM3,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#d97706", bg:"rgba(217,119,6,.12)", icon:"🏗"},
+            {lbl:"Фиристода (м³)",   val:shipped,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#16a34a", bg:"rgba(22,163,74,.12)", icon:"🚚"},
+            {lbl:"Даромад",          val:revenue,          fmt:(n:number)=>fmtM(n), c:"#2563eb", bg:"rgba(37,99,235,.12)", icon:"💰"},
           ].map((k,i)=>(
-            <div key={k.lbl} className="pr-stat-card pr-fade-up" style={{animationDelay:`${i*0.06}s`}}>
-              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"16px 16px 0 0"}}/>
-              <div className="text-[11px] text-gray-400 mb-1">{k.icon} {k.lbl}</div>
-              <div className="text-[18px] font-semibold" style={{color:k.c}}><PrAnimNum value={k.val} active={kpiActive} fmt={k.fmt}/></div>
+            <div key={k.lbl} className="pr-stat-card pr-fade-up" style={{animationDelay:`${i*0.06}s`,width:"100%"}}>
+              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"18px 18px 0 0"}}/>
+              <div className="pr-stat-icon" style={{background:k.bg}}>{k.icon}</div>
+              <div className="text-[11px] text-gray-400" style={{fontWeight:500}}>{k.lbl}</div>
+              <div className="text-[19px] font-extrabold" style={{color:k.c,letterSpacing:-.4}}><PrAnimNum value={k.val} active={kpiActive} fmt={k.fmt}/></div>
             </div>
           ))}
         </div>
