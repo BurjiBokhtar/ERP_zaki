@@ -5,6 +5,8 @@ import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
 import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import type { TxCategory } from "@/types";
 
 // ── Helpers ──────────────────────────────────────────────────
@@ -86,14 +88,14 @@ const loadObjs = ():string[] => { try{ return JSON.parse(localStorage.getItem(OB
 const saveObjs = (d:string[]) => { try{ localStorage.setItem(OBJ_KEY,JSON.stringify(d)); }catch{} };
 
 const TABS = [
-  ["ledger","📒 Дафтар"],
-  ["cashflow","💵 Cash Flow"],
-  ["debts","⏳ Қарзҳо"],
-  ["agents","🚚 Таъминотчиён"],
-  ["salary","👥 Маош"],
-  ["invoices","🧾 Счётҳо"],
-  ["taxes","🏛 Андозҳо"],
-  ["settings","⚙️ Танзимот"],
+  ["ledger",   "📒", "fin_tab_ledger"],
+  ["cashflow", "💵", "fin_tab_cashflow"],
+  ["debts",    "⏳", "fin_tab_debts"],
+  ["agents",   "🚚", "fin_tab_agents"],
+  ["salary",   "👥", "fin_tab_salary"],
+  ["invoices", "🧾", "fin_tab_invoices"],
+  ["taxes",    "🏛", "fin_tab_taxes"],
+  ["settings", "⚙️", "fin_tab_settings"],
 ];
 
 export default function FinancePage() {
@@ -149,6 +151,7 @@ export default function FinancePage() {
   } = useStore();
 
   const { currentUser, hasAccess, isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
 
   const finAllowedPids = currentUser?.allowedProjects;
   const financeOnlyOwn = currentUser?.financeOnlyOwnProjects;
@@ -384,8 +387,8 @@ export default function FinancePage() {
         {/* ── Top bar: period filter + currency toggle + CTA ── */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3 fin-fade-up">
           <div className="fin-period-track">
-            {([["today","Сегодня"],["month","Месяц"],["year","Год"],["all","Всё время"]] as const).map(([k,l])=>(
-              <button key={k} onClick={()=>setPeriod(k)} className={`fin-period-pill${period===k?" active":""}`}>{l}</button>
+            {([["today","fin_period_today"],["month","fin_period_month"],["year","fin_period_year"],["all","fin_period_all"]] as const).map(([k,key])=>(
+              <button key={k} onClick={()=>setPeriod(k)} className={`fin-period-pill${period===k?" active":""}`}>{tr(key,lang)}</button>
             ))}
           </div>
           <div className="flex items-center gap-2">
@@ -404,7 +407,7 @@ export default function FinancePage() {
 
           <div className="flex flex-wrap items-start justify-between gap-3" style={{position:"relative",zIndex:1}}>
             <div>
-              <div style={{fontSize:10,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:1.2}}>💰 БАЛАНСИ КАССА · {periodLabel}</div>
+              <div style={{fontSize:10,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:1.2}}>💰 {tr("fin_cash_balance",lang).toUpperCase()} · {periodLabel}</div>
               <div className="flex items-baseline gap-2 flex-wrap" style={{marginTop:6}}>
                 <span style={{fontSize:32,fontWeight:800,color:"#fff",letterSpacing:-.5}}><FinAnimNum value={totalBalance} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
                 <span style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.7)"}}>TJS</span>
@@ -419,7 +422,7 @@ export default function FinancePage() {
                 </span>
               )}
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light" style={{flexShrink:0}}><span>＋ Амалиёти нав</span></button>}
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light" style={{flexShrink:0}}><span>＋ {tr("btn_new_op",lang)}</span></button>}
           </div>
 
           {/* Income / Expense glass cards for the period */}
@@ -427,7 +430,7 @@ export default function FinancePage() {
             <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".08s"}}>
               <div className="flex items-center gap-2">
                 <span style={{width:30,height:30,borderRadius:10,background:"rgba(255,255,255,.18)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↑</span>
-                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>ПРИХОДИ</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>{tr("fin_income",lang).toUpperCase()}</span>
               </div>
               <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
                 <FinAnimNum value={curView==="TJS"?pInc:pIncUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
@@ -437,7 +440,7 @@ export default function FinancePage() {
             <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".14s"}}>
               <div className="flex items-center gap-2">
                 <span style={{width:30,height:30,borderRadius:10,background:"rgba(127,29,29,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↓</span>
-                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>РАСХОДИ</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>{tr("fin_expense",lang).toUpperCase()}</span>
               </div>
               <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
                 <FinAnimNum value={curView==="TJS"?pExp:pExpUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
@@ -449,7 +452,7 @@ export default function FinancePage() {
           {/* Income vs Expense ratio bar */}
           <div style={{position:"relative",zIndex:1,marginTop:16}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
-              <span style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1}}>ПРИХОДИ VS РАСХОДИ</span>
+              <span style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1}}>{tr("fin_income",lang).toUpperCase()} VS {tr("fin_expense",lang).toUpperCase()}</span>
               <span style={{fontSize:11,fontWeight:800,color:"#fff"}}>{(pInc+pExp)?Math.round(pInc/(pInc+pExp||1)*100):50}%</span>
             </div>
             <div style={{height:9,borderRadius:6,overflow:"hidden",display:"flex",background:"rgba(255,255,255,.18)"}}>
@@ -474,7 +477,7 @@ export default function FinancePage() {
           <div className="fin-white-card bd-income fin-fade-up" style={{animationDelay:".08s"}}>
             <div className="flex items-start justify-between">
               <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↑ ПРИХОДИ</div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↑ {tr("fin_income",lang).toUpperCase()}</div>
                 <div className="flex items-baseline gap-2 mt-1.5">
                   <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
                   <span style={{fontSize:18,fontWeight:800,color:"#15803d"}}><FinAnimNum value={pInc} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
@@ -490,7 +493,7 @@ export default function FinancePage() {
           <div className="fin-white-card bd-expense fin-fade-up" style={{animationDelay:".12s"}}>
             <div className="flex items-start justify-between">
               <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↓ РАСХОДИ</div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↓ {tr("fin_expense",lang).toUpperCase()}</div>
                 <div className="flex items-baseline gap-2 mt-1.5">
                   <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
                   <span style={{fontSize:18,fontWeight:800,color:"#dc2626"}}><FinAnimNum value={pExp} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
@@ -534,8 +537,8 @@ export default function FinancePage() {
         {/* ── Tabs — sleek underline nav ───────────────────────── */}
         <div className="fin-nav-wrap mb-5">
           <div className="fin-nav-track">
-            {TABS.map(([k,l])=>(
-              <button key={k} onClick={()=>setTab(k)} className={`fin-nav-tab${tab===k?" active":""}`}>{l}</button>
+            {TABS.map(([k,icon,key])=>(
+              <button key={k} onClick={()=>setTab(k)} className={`fin-nav-tab${tab===k?" active":""}`}>{icon} {tr(key,lang)}</button>
             ))}
           </div>
         </div>
@@ -1472,6 +1475,7 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
 // ── DEBTS PANEL (merged: Дебиторка + Кредиторка) ──────────────
 function DebtsPanel({owedToUs,weOwe,netDebt,creditorsProps,debtorsProps}:any) {
   const [sub,setSub]=useState<"debtors"|"creditors">("debtors");
+  const { lang } = useLangStore();
   const fmt=(n:number)=>n.toLocaleString("ru");
   return (
     <div className="space-y-4">
@@ -1479,21 +1483,21 @@ function DebtsPanel({owedToUs,weOwe,netDebt,creditorsProps,debtorsProps}:any) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid grid-cols-3 gap-3 flex-1 min-w-[260px]">
           <div className="bg-green-50 rounded-2xl px-4 py-3">
-            <div className="text-[10px] text-gray-500 mb-1">Ба мо қарздоранд</div>
+            <div className="text-[10px] text-gray-500 mb-1">{tr("fin_owed_to_us",lang)}</div>
             <div className="text-[16px] font-bold text-green-600">{fmt(owedToUs)} TJS</div>
           </div>
           <div className="bg-red-50 rounded-2xl px-4 py-3">
-            <div className="text-[10px] text-gray-500 mb-1">Мо қарздорем</div>
+            <div className="text-[10px] text-gray-500 mb-1">{tr("fin_we_owe",lang)}</div>
             <div className="text-[16px] font-bold text-red-600">{fmt(weOwe)} TJS</div>
           </div>
           <div className={`${netDebt>=0?"bg-blue-50":"bg-amber-50"} rounded-2xl px-4 py-3`}>
-            <div className="text-[10px] text-gray-500 mb-1">Нетто</div>
+            <div className="text-[10px] text-gray-500 mb-1">{tr("net_label",lang)}</div>
             <div className={`text-[16px] font-bold ${netDebt>=0?"text-blue-600":"text-amber-600"}`}>{fmt(netDebt)} TJS</div>
           </div>
         </div>
         <div className="fin-nav-track" style={{flexShrink:0}}>
-          <button onClick={()=>setSub("debtors")}   className={`fin-nav-tab${sub==="debtors"?" active":""}`}>📋 Дебиторка</button>
-          <button onClick={()=>setSub("creditors")} className={`fin-nav-tab${sub==="creditors"?" active":""}`}>🔴 Кредиторка</button>
+          <button onClick={()=>setSub("debtors")}   className={`fin-nav-tab${sub==="debtors"?" active":""}`}>📋 {tr("fin_debtors",lang)}</button>
+          <button onClick={()=>setSub("creditors")} className={`fin-nav-tab${sub==="creditors"?" active":""}`}>🔴 {tr("fin_creditors",lang)}</button>
         </div>
       </div>
 
