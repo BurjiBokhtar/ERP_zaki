@@ -88,8 +88,7 @@ const saveObjs = (d:string[]) => { try{ localStorage.setItem(OBJ_KEY,JSON.string
 const TABS = [
   ["ledger","📒 Дафтар"],
   ["cashflow","💵 Cash Flow"],
-  ["creditors","🔴 Кредиторка"],
-  ["debtors","📋 Дебиторка"],
+  ["debts","⏳ Қарзҳо"],
   ["overview","📊 Умумӣ"],
   ["agents","🚚 Таъминотчиён"],
   ["salary","👥 Маош"],
@@ -544,8 +543,11 @@ export default function FinancePage() {
 
         {tab==="ledger"    && <LedgerPanel financeTx={visibleFinanceTx} ALL_CATS={ALL_CATS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
         {tab==="cashflow"  && <CashFlowPanel financeTx={visibleFinanceTx} projects={projects} initialBalance={initialBalance}/>}
-        {tab==="creditors" && <CreditorsPanel stockMovements={stockMovements} stock={stock} suppliers={suppliers} financeTx={financeTx} addTx={addTx} userName={currentUser?.name??""}/>}
-        {tab==="debtors"   && <DebtorsPanel payments={payments} contracts={contracts} projects={projects} getApts={getApts}/>}
+        {tab==="debts"     && <DebtsPanel
+            owedToUs={owedToUs} weOwe={weOwe} netDebt={netDebt}
+            creditorsProps={{stockMovements, stock, suppliers, financeTx, addTx, userName:currentUser?.name??""}}
+            debtorsProps={{payments, contracts, projects, getApts}}
+          />}
         {tab==="overview"  && <OverviewPanel financeTx={financeTx} agentExp={agentExp} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
         {tab==="agents"    && <AgentsPanel
             agentExp={agentExp}
@@ -1451,6 +1453,40 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
           </tr></tfoot>}
         </table>
       </div>
+    </div>
+  );
+}
+
+// ── DEBTS PANEL (merged: Дебиторка + Кредиторка) ──────────────
+function DebtsPanel({owedToUs,weOwe,netDebt,creditorsProps,debtorsProps}:any) {
+  const [sub,setSub]=useState<"debtors"|"creditors">("debtors");
+  const fmt=(n:number)=>n.toLocaleString("ru");
+  return (
+    <div className="space-y-4">
+      {/* Summary strip + internal switch */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid grid-cols-3 gap-3 flex-1 min-w-[260px]">
+          <div className="bg-green-50 rounded-2xl px-4 py-3">
+            <div className="text-[10px] text-gray-500 mb-1">Ба мо қарздоранд</div>
+            <div className="text-[16px] font-bold text-green-600">{fmt(owedToUs)} TJS</div>
+          </div>
+          <div className="bg-red-50 rounded-2xl px-4 py-3">
+            <div className="text-[10px] text-gray-500 mb-1">Мо қарздорем</div>
+            <div className="text-[16px] font-bold text-red-600">{fmt(weOwe)} TJS</div>
+          </div>
+          <div className={`${netDebt>=0?"bg-blue-50":"bg-amber-50"} rounded-2xl px-4 py-3`}>
+            <div className="text-[10px] text-gray-500 mb-1">Нетто</div>
+            <div className={`text-[16px] font-bold ${netDebt>=0?"text-blue-600":"text-amber-600"}`}>{fmt(netDebt)} TJS</div>
+          </div>
+        </div>
+        <div className="fin-nav-track" style={{flexShrink:0}}>
+          <button onClick={()=>setSub("debtors")}   className={`fin-nav-tab${sub==="debtors"?" active":""}`}>📋 Дебиторка</button>
+          <button onClick={()=>setSub("creditors")} className={`fin-nav-tab${sub==="creditors"?" active":""}`}>🔴 Кредиторка</button>
+        </div>
+      </div>
+
+      {sub==="debtors"   && <DebtorsPanel {...debtorsProps}/>}
+      {sub==="creditors" && <CreditorsPanel {...creditorsProps}/>}
     </div>
   );
 }
