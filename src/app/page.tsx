@@ -564,9 +564,9 @@ export default function OmorPage() {
 
         {/* ══ HERO — bright green like "Мол нав" button ══ */}
         <div style={{
-          background:"linear-gradient(135deg,#052e16 0%,#064e3b 35%,#065f46 60%,#047857 80%,#052e16 100%)",
+          background:"linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d)",
           backgroundSize:"300% 300%",
-          animation:"hero-shift 12s ease infinite",
+          animation:"hero-shift 14s ease infinite",
           position:"relative",overflow:"hidden",padding:"52px 0 44px",
           boxShadow:"0 4px 32px rgba(5,46,22,.5)",
         }}>

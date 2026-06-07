@@ -245,6 +245,7 @@ export default function CrmPage() {
       <Navbar />
       <style>{`
         @keyframes crm-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
         @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
         .crm-stat-card{background:#fff;border:1px solid #e8e8e5;border-radius:16px;padding:18px 20px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s,transform .2s}
         .crm-stat-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.08);transform:translateY(-2px)}
@@ -257,7 +258,7 @@ export default function CrmPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
 
         {/* ── Mini hero ── */}
-        <div style={{background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)",borderRadius:20,padding:"28px 28px 22px",marginBottom:20,position:"relative",overflow:"hidden",boxShadow:"0 4px 28px rgba(5,46,22,.35)",animation:"crm-fade-up .5s ease both"}}>
+        <div style={{background:"linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d)",backgroundSize:"300% 300%",borderRadius:20,padding:"28px 28px 22px",marginBottom:20,position:"relative",overflow:"hidden",boxShadow:"0 4px 28px rgba(21,128,61,.32)",animation:"crm-fade-up .5s ease both, hero-pan 14s ease infinite"}}>
           <div style={{position:"absolute",inset:0,background:"linear-gradient(105deg,transparent 40%,rgba(255,255,255,.07) 55%,transparent 70%)",pointerEvents:"none"}}/>
           <div style={{position:"absolute",top:-50,right:-40,width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.1) 0%,transparent 65%)",pointerEvents:"none"}}/>
           <div style={{position:"relative",zIndex:1,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16}}>

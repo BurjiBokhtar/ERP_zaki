@@ -94,6 +94,7 @@ export default function ProductionPage() {
       <style>{`
         @keyframes crm-fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
         @keyframes crm-num-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes hero-pan { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
         .pr-fade-up { animation: crm-fade-up .5s ease both; }
         .pr-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:18px; padding:18px 16px; position:relative; overflow:hidden; transition:transform .22s, box-shadow .22s, border-color .22s; display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; }
         .pr-stat-card:hover { transform:translateY(-4px) scale(1.015); box-shadow:0 14px 34px rgba(0,0,0,.09); border-color:#e0e0dd; }
@@ -107,8 +108,8 @@ export default function ProductionPage() {
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
         {/* Hero header */}
-        <div className="pr-fade-up flex flex-wrap items-center justify-between gap-3 mb-5" style={{borderRadius:20,padding:"20px 24px",position:"relative",overflow:"hidden",
-          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5" style={{borderRadius:20,padding:"20px 24px",position:"relative",overflow:"hidden",
+          background:"linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d)",backgroundSize:"300% 300%",animation:"crm-fade-up .5s ease both, hero-pan 14s ease infinite",boxShadow:"0 14px 36px rgba(21,128,61,.28)"}}>
           <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
             <div style={{position:"absolute",top:"-40%",right:"-8%",width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
           </div>

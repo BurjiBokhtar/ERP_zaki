@@ -96,8 +96,8 @@ export default function WarehousePage() {
       <div className="max-w-6xl mx-auto px-4 py-5">
 
         {/* Hero header */}
-        <div className="wh-fade-up" style={{borderRadius:20,padding:"20px 24px",marginBottom:16,position:"relative",overflow:"hidden",
-          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
+        <div style={{borderRadius:20,padding:"20px 24px",marginBottom:16,position:"relative",overflow:"hidden",
+          background:"linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d)",backgroundSize:"300% 300%",animation:"wh-fade-up .5s ease both, hero-pan 14s ease infinite",boxShadow:"0 14px 36px rgba(21,128,61,.28)"}}>
           <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
             <div style={{position:"absolute",top:"-40%",right:"-8%",width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
           </div>
@@ -122,6 +122,7 @@ export default function WarehousePage() {
           @keyframes wh-pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
           @keyframes wh-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
           @keyframes wh-fade-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+          @keyframes hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
           @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
           .wh-fade-up{animation:wh-fade-up .5s ease both}
           .wh-btn-grad{background:linear-gradient(135deg,#064e3b,#16a34a)!important;transition:transform .15s,box-shadow .15s}
