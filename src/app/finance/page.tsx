@@ -35,6 +35,20 @@ function FinAnimNum({value,active,fmt,style}:{value:number,active:boolean,fmt:(n
   const v=useCntUp(value,active);
   return <span style={{...style,opacity:active?1:0,animation:active?"crm-num-in .5s ease both":"none",display:"inline-block"}}>{fmt(v)}</span>;
 }
+// ── Mini sparkline (trend) ────────────────────────────────────
+function Sparkline({data,color,active}:{data:number[],color:string,active:boolean}){
+  const max=Math.max(...data,1);
+  const n=data.length;
+  const pts=data.map((v,i)=>`${n>1?(i/(n-1))*100:50},${28-(v/max)*24-2}`).join(" ");
+  const fillPts=`0,30 ${pts} 100,30`;
+  return (
+    <svg viewBox="0 0 100 30" width="68" height="30" preserveAspectRatio="none" style={{overflow:"visible"}}>
+      <polygon points={fillPts} fill={color} opacity={.12}/>
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+        style={{strokeDasharray:240,strokeDashoffset:active?0:240,transition:"stroke-dashoffset 1.1s cubic-bezier(.2,.8,.25,1)"}}/>
+    </svg>
+  );
+}
 
 // ── Base categories ───────────────────────────────────────────
 const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";color:string}> = {
@@ -91,6 +105,9 @@ export default function FinancePage() {
   const [customObjs, setCustomObjs]= useState<string[]>([]);
   const [showAdd,    setShowAdd]   = useState(false);
   const [kpiActive,  setKpiActive] = useState(false);
+  const [period,     setPeriod]    = useState<"today"|"month"|"year"|"all">("today");
+  const [curView,    setCurView]   = useState<"TJS"|"USD">("TJS");
+  const [objSearch,  setObjSearch] = useState("");
 
   useEffect(()=>{
     const t=setTimeout(()=>setKpiActive(true),150);
@@ -175,6 +192,67 @@ export default function FinancePage() {
   const expUSD  = visibleFinanceTx.filter((t:any)=>t.type==="expense" && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
   const balUSD  = incUSD - expUSD;
   const fmtU=(n:number)=>{const a=Math.abs(n),s=n<0?"−$":"$";return a>=1e6?s+(a/1e6).toFixed(2)+" М":a>=1e3?s+(a/1e3).toFixed(1)+" К":s+Math.round(a).toLocaleString("ru");}
+
+  // ── Period filter (Сегодня / Месяц / Год / Всё время) ─────
+  const todayStr = today();
+  const ymToday  = todayStr.slice(0,7);
+  const yToday   = todayStr.slice(0,4);
+  const periodLabel = period==="today"?"Имрӯз":period==="month"?"Ин моҳ":period==="year"?"Ин сол":"Ҳамаи вақт";
+  const prevLabel   = period==="today"?"ба рӯзи гузашта":period==="month"?"ба моҳи гузашта":period==="year"?"ба соли гузашта":"";
+  const inCurPeriod=(d:string)=>{
+    if(!d) return false;
+    if(period==="today") return d===todayStr;
+    if(period==="month") return d.slice(0,7)===ymToday;
+    if(period==="year")  return d.slice(0,4)===yToday;
+    return true;
+  };
+  const inPrevPeriod=(d:string)=>{
+    if(!d) return false;
+    if(period==="today"){ const dt=new Date(todayStr); dt.setDate(dt.getDate()-1); return d===dt.toISOString().slice(0,10); }
+    if(period==="month"){ const [yy,mm]=ymToday.split("-").map(Number); const pm=mm===1?12:mm-1; const py=mm===1?yy-1:yy; return d.slice(0,7)===`${py}-${String(pm).padStart(2,"0")}`; }
+    if(period==="year")  return d.slice(0,4)===String(Number(yToday)-1);
+    return false;
+  };
+  const periodTx = visibleFinanceTx.filter((t:any)=>inCurPeriod(t.date));
+  const prevTx   = visibleFinanceTx.filter((t:any)=>inPrevPeriod(t.date));
+  const pInc  = periodTx.filter((t:any)=>t.type==="income") .reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const pExp  = periodTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const pIncCnt = periodTx.filter((t:any)=>t.type==="income").length;
+  const pExpCnt = periodTx.filter((t:any)=>t.type==="expense").length;
+  const pIncUSD = periodTx.filter((t:any)=>t.type==="income"  && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
+  const pExpUSD = periodTx.filter((t:any)=>t.type==="expense" && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
+  const pNet  = pInc-pExp;
+  const prevInc = prevTx.filter((t:any)=>t.type==="income") .reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const prevExp = prevTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const prevNet = prevInc-prevExp;
+  const changePct = (period!=="all" && prevNet!==0) ? Math.round((pNet-prevNet)/Math.abs(prevNet)*100) : null;
+
+  // last 6 months trend buckets (for sparklines)
+  const trendMonths = Array.from({length:6},(_,i)=>{
+    const d=new Date(todayStr); d.setMonth(d.getMonth()-(5-i));
+    const key=d.toISOString().slice(0,7);
+    const inc=visibleFinanceTx.filter((t:any)=>t.type==="income" &&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
+    const exp=visibleFinanceTx.filter((t:any)=>t.type==="expense"&&t.date?.startsWith(key)).reduce((s:number,t:any)=>s+t.amountTJS,0);
+    return {key,inc,exp};
+  });
+
+  // ── Debts: Нам должны (debtors) / Мы должны (creditors) ───
+  const owedToUs = (()=>{
+    let total=0;
+    (projects||[]).filter((p:any)=>!p.status||p.status==="active").forEach((proj:any)=>{
+      const apts=getApts?.(proj.id)||[];
+      apts.filter((a:any)=>a.status==="sold"||a.status==="res").forEach((a:any)=>{
+        const contract=contracts?.[a.id];
+        const totalC=contract?.totalTJS||a.area*(a.pricePerSqm||0);
+        const paid=(payments?.[a.id]||[]).reduce((s:number,p:any)=>s+p.sumTJS,0);
+        const debt=totalC-paid;
+        if(debt>100) total+=debt;
+      });
+    });
+    return total;
+  })();
+  const weOwe = (stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="debt").reduce((s:number,m:any)=>s+(m.totalCost||0),0);
+  const netDebt = owedToUs - weOwe;
 
   // ── Agent helpers ─────────────────────────────────────────
   const addAgentExp = (e:any) => {
@@ -281,73 +359,173 @@ export default function FinancePage() {
         .fin-save-btn:active { transform:translateY(0) scale(.98); }
         .fin-cancel-btn { transition:all .15s; }
         .fin-cancel-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+        .fin-period-track { display:inline-flex; gap:2px; background:#fff; border:1px solid #eef0f2; border-radius:14px; padding:4px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+        .fin-period-pill { padding:8px 16px; border-radius:10px; font-size:11.5px; white-space:nowrap; border:none; cursor:pointer; font-family:inherit; color:#94a3b8; font-weight:600; background:transparent; transition:all .2s; }
+        .fin-period-pill:hover { color:#16a34a; background:rgba(22,163,74,.06); }
+        .fin-period-pill.active { color:#fff; background:linear-gradient(135deg,#15803d,#22c55e); box-shadow:0 4px 14px rgba(34,197,94,.32); }
+        .fin-cur-track { display:inline-flex; gap:2px; background:#fff; border:1px solid #eef0f2; border-radius:12px; padding:3px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+        .fin-cur-pill { padding:7px 14px; border-radius:9px; font-size:11px; font-weight:700; border:none; cursor:pointer; font-family:inherit; color:#94a3b8; background:transparent; transition:all .18s; }
+        .fin-cur-pill.active { color:#fff; background:linear-gradient(135deg,#15803d,#22c55e); box-shadow:0 3px 10px rgba(34,197,94,.3); }
+        .fin-badge-soft { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.26); color:#fff; font-size:11px; font-weight:700; padding:6px 12px; border-radius:999px; backdrop-filter:blur(6px); }
+        .fin-badge-change { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; padding:6px 12px; border-radius:999px; }
+        .fin-badge-change.down { background:rgba(127,29,29,.35); color:#fecaca; border:1px solid rgba(254,202,202,.35); }
+        .fin-badge-change.up { background:rgba(20,83,45,.35); color:#bbf7d0; border:1px solid rgba(187,247,208,.35); }
+        .fin-search-wrap { position:relative; }
+        .fin-search-input { width:100%; padding:12px 16px 12px 42px; border:1.5px solid #eef0f2; border-radius:14px; font-size:12.5px; outline:none; transition:border-color .15s, box-shadow .15s; background:#fff; }
+        .fin-search-input:focus { border-color:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.1); }
+        .fin-white-card { background:#fff; border:1px solid #f1f5f9; border-left-width:3px; border-radius:18px; padding:16px 18px; transition:transform .2s, box-shadow .2s; position:relative; overflow:hidden; }
+        .fin-white-card:hover { transform:translateY(-3px); box-shadow:0 14px 32px rgba(0,0,0,.07); }
+        .fin-white-card.bd-income { border-left-color:#22c55e; }
+        .fin-white-card.bd-expense { border-left-color:#ef4444; }
+        .fin-white-card.bd-cash { border-left-color:#22c55e; }
+        .fin-white-card.bd-debt { border-left-color:#f59e0b; }
       `}</style>
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
-        {/* ── Vibrant hero — title + ratio + glass stat tiles ── */}
-        <div className="fin-fade-up fin-hero" style={{borderRadius:22,padding:"22px 24px",marginBottom:16,position:"relative",overflow:"hidden"}}>
+        {/* ── Top bar: period filter + currency toggle + CTA ── */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3 fin-fade-up">
+          <div className="fin-period-track">
+            {([["today","Сегодня"],["month","Месяц"],["year","Год"],["all","Всё время"]] as const).map(([k,l])=>(
+              <button key={k} onClick={()=>setPeriod(k)} className={`fin-period-pill${period===k?" active":""}`}>{l}</button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="fin-cur-track">
+              {(["TJS","USD"] as const).map(c=>(
+                <button key={c} onClick={()=>setCurView(c)} className={`fin-cur-pill${curView===c?" active":""}`}>{c}</button>
+              ))}
+            </div>
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light"><span>＋ Амалиёти нав</span></button>}
+          </div>
+        </div>
+
+        {/* ── Vibrant living-gradient hero — period summary ── */}
+        <div className="fin-fade-up fin-hero" style={{borderRadius:22,padding:"20px 22px",marginBottom:16,position:"relative",overflow:"hidden"}}>
           <div className="fin-hero-orb" style={{position:"absolute",top:"-45%",right:"-8%",width:300,height:300,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.35),transparent 70%)",pointerEvents:"none"}}/>
           <div className="fin-hero-orb2" style={{position:"absolute",bottom:"-50%",left:"10%",width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.18),transparent 70%)",pointerEvents:"none"}}/>
 
           <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
             <div>
-              <h1 style={{color:"#fff",fontSize:20,fontWeight:800,margin:0,letterSpacing:-.3}}>💰 Молия</h1>
-              <p style={{color:"rgba(255,255,255,.85)",fontSize:11.5,marginTop:4}}>{visibleFinanceTx.length} амалиёт · Баланс: <span style={{color:"#fff",fontWeight:800}}>{fmtM(totalBalance)}</span></p>
+              <h1 style={{color:"#fff",fontSize:20,fontWeight:800,margin:0,letterSpacing:-.3}}>💰 Молия · {periodLabel}</h1>
+              <p style={{color:"rgba(255,255,255,.85)",fontSize:11.5,marginTop:4}}>Баланс: <span style={{color:"#fff",fontWeight:800}}>{fmtM(totalBalance)}</span></p>
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light"><span>＋ Амалиёти нав</span></button>}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="fin-badge-soft">💼 Баъд аз пешпардохти таъминкунандагон</span>
+              {changePct!==null && (
+                <span className={`fin-badge-change ${changePct<0?"down":"up"}`}>
+                  {changePct<0?"↓":"↑"} {changePct>0?"+":""}{changePct}% {prevLabel}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Income / Expense glass cards for the period */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4" style={{position:"relative",zIndex:1}}>
+            <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".08s"}}>
+              <div className="flex items-center gap-2">
+                <span style={{width:30,height:30,borderRadius:10,background:"rgba(255,255,255,.18)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↑</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>ПРИХОДИ</span>
+              </div>
+              <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
+                <FinAnimNum value={curView==="TJS"?pInc:pIncUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
+              </div>
+              <div style={{fontSize:10.5,color:"rgba(255,255,255,.65)",marginTop:3}}>{pIncCnt} амалиёт</div>
+            </div>
+            <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".14s"}}>
+              <div className="flex items-center gap-2">
+                <span style={{width:30,height:30,borderRadius:10,background:"rgba(127,29,29,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↓</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>РАСХОДИ</span>
+              </div>
+              <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
+                <FinAnimNum value={curView==="TJS"?pExp:pExpUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
+              </div>
+              <div style={{fontSize:10.5,color:"rgba(255,255,255,.65)",marginTop:3}}>{pExpCnt} амалиёт</div>
+            </div>
           </div>
 
           {/* Income vs Expense ratio bar */}
-          <div style={{position:"relative",zIndex:1,marginTop:18}}>
+          <div style={{position:"relative",zIndex:1,marginTop:16}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
-              <span style={{fontSize:11,fontWeight:700,color:"#fff"}}>📈 Даромад {fmtShort(allIncome)}</span>
-              <span style={{fontSize:9,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1}}>ТАНОСУБИ ҶОРӢ</span>
-              <span style={{fontSize:11,fontWeight:700,color:"#fff"}}>Харҷ {fmtShort(allExpense)} 📉</span>
+              <span style={{fontSize:10,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1}}>ПРИХОДИ VS РАСХОДИ</span>
+              <span style={{fontSize:11,fontWeight:800,color:"#fff"}}>{(pInc+pExp)?Math.round(pInc/(pInc+pExp||1)*100):50}%</span>
             </div>
             <div style={{height:9,borderRadius:6,overflow:"hidden",display:"flex",background:"rgba(255,255,255,.18)"}}>
-              <div style={{height:"100%",width:kpiActive?`${(allIncome+allExpense)?(allIncome/(allIncome+allExpense||1))*100:50}%`:"0%",background:"linear-gradient(90deg,#bbf7d0,#fff)",transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",borderRadius:"6px 0 0 6px"}}/>
+              <div style={{height:"100%",width:kpiActive?`${(pInc+pExp)?(pInc/(pInc+pExp||1))*100:50}%`:"0%",background:"linear-gradient(90deg,#bbf7d0,#fff)",transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",borderRadius:"6px 0 0 6px"}}/>
               <div style={{height:"100%",flex:1,background:"rgba(127,29,29,.55)",transition:"width 1.1s cubic-bezier(.2,.8,.25,1)"}}/>
+            </div>
+            <div className="flex items-center justify-between mt-1.5">
+              <span style={{fontSize:10,color:"rgba(255,255,255,.75)"}}>↑ {fmtShort(pInc)} TJS</span>
+              <span style={{fontSize:10,color:"rgba(255,255,255,.75)"}}>↓ {fmtShort(pExp)} TJS</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Object search ── */}
+        <div className="fin-search-wrap mb-4 fin-fade-up" style={{animationDelay:".05s"}}>
+          <span style={{position:"absolute",left:14,top:"50%",transform:"translateY(-50%)",fontSize:14,color:"#94a3b8"}}>🔎</span>
+          <input value={objSearch} onChange={e=>setObjSearch(e.target.value)} placeholder="Ҳамаи объектҳо…" className="fin-search-input"/>
+        </div>
+
+        {/* ── White stat cards: Приходи / Расходи / Баланс / Қарзҳо ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+          <div className="fin-white-card bd-income fin-fade-up" style={{animationDelay:".08s"}}>
+            <div className="flex items-start justify-between">
+              <div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↑ ПРИХОДИ</div>
+                <div className="flex items-baseline gap-2 mt-1.5">
+                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
+                  <span style={{fontSize:18,fontWeight:800,color:"#15803d"}}><FinAnimNum value={pInc} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
+                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
+                  <span style={{fontSize:14,fontWeight:800,color:"#16a34a"}}><FinAnimNum value={pIncUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
+                </div>
+                <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>{pIncCnt} амалиёт</div>
+              </div>
+              <Sparkline data={trendMonths.map(m=>m.inc)} color="#22c55e" active={kpiActive}/>
             </div>
           </div>
 
-          {/* Glass stat tiles */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4" style={{position:"relative",zIndex:1}}>
-            {[
-              {l:"Даромад TJS",      v:allIncome,     icon:"📈"},
-              {l:"Харҷ TJS",         v:allExpense,    icon:"📉"},
-              {l:"Таъминотчиён",     v:agentTotal,    icon:"🚚"},
-              {l:"Баланс TJS",       v:totalBalance,  icon:"💼"},
-            ].map((k,i)=>{
-              const maxV=Math.max(allIncome,allExpense,agentTotal,Math.abs(totalBalance),1);
-              const pct=Math.min(100,Math.abs(k.v)/maxV*100);
-              return (
-              <div key={k.l} className="fin-glass-tile fin-fade-up" style={{animationDelay:`${0.1+i*0.06}s`}}>
-                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                  <span style={{fontSize:17}}>{k.icon}</span>
-                  <span style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:600,letterSpacing:.3}}>{k.l}</span>
+          <div className="fin-white-card bd-expense fin-fade-up" style={{animationDelay:".12s"}}>
+            <div className="flex items-start justify-between">
+              <div>
+                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↓ РАСХОДИ</div>
+                <div className="flex items-baseline gap-2 mt-1.5">
+                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
+                  <span style={{fontSize:18,fontWeight:800,color:"#dc2626"}}><FinAnimNum value={pExp} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
+                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
+                  <span style={{fontSize:14,fontWeight:800,color:"#ef4444"}}><FinAnimNum value={pExpUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
                 </div>
-                <div style={{fontSize:16,fontWeight:800,color:"#fff",marginTop:6}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
-                <div style={{height:4,borderRadius:4,background:"rgba(255,255,255,.18)",marginTop:8,overflow:"hidden"}}>
-                  <div style={{height:"100%",width:kpiActive?`${pct}%`:"0%",background:"#fff",borderRadius:4,transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",transitionDelay:`${0.15+i*0.06}s`}}/>
-                </div>
+                <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>{pExpCnt} амалиёт</div>
               </div>
-            );})}
+              <Sparkline data={trendMonths.map(m=>m.exp)} color="#ef4444" active={kpiActive}/>
+            </div>
           </div>
 
-          {/* USD mini-strip — subtle glass pills */}
-          <div className="flex flex-wrap gap-2 mt-3" style={{position:"relative",zIndex:1}}>
-            {[
-              {l:"Даромад USD", v:incUSD,  icon:"💵"},
-              {l:"Харҷ USD",    v:expUSD,  icon:"💸"},
-              {l:"Баланс USD",  v:balUSD,  icon:"🏦"},
-            ].map((k,i)=>(
-              <div key={k.l} className="fin-fade-up" style={{background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.14)",borderRadius:10,padding:"6px 12px",display:"flex",alignItems:"center",gap:7,animationDelay:`${0.36+i*0.05}s`}}>
-                <span style={{fontSize:12}}>{k.icon}</span>
-                <span style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:600}}>{k.l}</span>
-                <span style={{fontSize:12,fontWeight:800,color:"#fff"}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
+          <div className="fin-white-card bd-cash fin-fade-up" style={{animationDelay:".16s"}}>
+            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>💳 БАЛАНСИ КАССА</div>
+            <div className="flex items-baseline gap-2 mt-1.5">
+              <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
+              <span style={{fontSize:18,fontWeight:800,color:"#15803d"}}><FinAnimNum value={totalBalance} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
+              <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
+              <span style={{fontSize:14,fontWeight:800,color:"#16a34a"}}><FinAnimNum value={balUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
+            </div>
+            <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>Баъд аз пешпардохти таъминкунандагон</div>
+          </div>
+
+          <div className="fin-white-card bd-debt fin-fade-up" style={{animationDelay:".2s"}}>
+            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>⏳ ҚАРЗҲО</div>
+            <div className="flex items-center gap-5 mt-1.5">
+              <div>
+                <div style={{fontSize:9,color:"#16a34a",fontWeight:700}}>Ба мо қарздоранд</div>
+                <div style={{fontSize:16,fontWeight:800,color:"#15803d"}}><FinAnimNum value={owedToUs} active={kpiActive} fmt={(n)=>fmtShort(n)}/></div>
               </div>
-            ))}
+              <div style={{width:1,height:30,background:"#f1f5f9"}}/>
+              <div>
+                <div style={{fontSize:9,color:"#dc2626",fontWeight:700}}>Мо қарздорем</div>
+                <div style={{fontSize:16,fontWeight:800,color:"#dc2626"}}><FinAnimNum value={weOwe} active={kpiActive} fmt={(n)=>fmtShort(n)}/></div>
+              </div>
+            </div>
+            <div style={{fontSize:10,color:"#94a3b8",marginTop:6}}>Нетто: <span style={{fontWeight:800,color:netDebt>=0?"#15803d":"#dc2626"}}>{fmtShort(netDebt)} TJS</span></div>
           </div>
         </div>
 
