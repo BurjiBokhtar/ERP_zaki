@@ -89,7 +89,6 @@ const TABS = [
   ["ledger","📒 Дафтар"],
   ["cashflow","💵 Cash Flow"],
   ["debts","⏳ Қарзҳо"],
-  ["overview","📊 Умумӣ"],
   ["agents","🚚 Таъминотчиён"],
   ["salary","👥 Маош"],
   ["invoices","🧾 Счётҳо"],
@@ -548,7 +547,6 @@ export default function FinancePage() {
             creditorsProps={{stockMovements, stock, suppliers, financeTx, addTx, userName:currentUser?.name??""}}
             debtorsProps={{payments, contracts, projects, getApts}}
           />}
-        {tab==="overview"  && <OverviewPanel financeTx={financeTx} agentExp={agentExp} ALL_CATS={ALL_CATS} projects={projects} initialBalance={initialBalance}/>}
         {tab==="agents"    && <AgentsPanel
             agentExp={agentExp}
             agentAdv={agentAdvances}
@@ -1506,16 +1504,39 @@ function CreditorsPanel({stockMovements,stock,suppliers,financeTx,addTx,userName
   };
   return(
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
-        {[{label:"Қарзи умумӣ",val:totalDebt,color:"text-red-600",bg:"bg-red-50"},{label:"Авансҳо",val:advMvs.length,color:"text-blue-600",bg:"bg-blue-50"},{label:"Воридотҳо",val:debtMvs.length,color:"text-amber-600",bg:"bg-amber-50"}].map(s=>(
-          <div key={s.label} className={`${s.bg} rounded-2xl px-4 py-3`}>
-            <div className="text-[10px] text-gray-500 mb-1">{s.label}</div>
-            <div className={`text-[16px] font-bold ${s.color}`}>{typeof s.val==="number"&&s.val>100?fmt(s.val)+" TJS":s.val}</div>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1">
+        <span className="text-[11px] text-gray-500">Қарзи умумӣ: <b className="text-red-600">{fmt(totalDebt)} TJS</b></span>
+        <span className="text-[11px] text-gray-500">Авансҳо: <b className="text-blue-600">{advMvs.length}</b></span>
+        <span className="text-[11px] text-gray-500">Воридотҳои қарзӣ: <b className="text-amber-600">{debtMvs.length}</b></span>
       </div>
       {debtMvs.length>0&&<div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold text-red-600">🔴 Қарзҳо</span></div>
+        <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between">
+          <span className="text-[13px] font-semibold text-red-600">🔴 Қарзҳо</span>
+          <div className="flex gap-1.5">
+            <button onClick={()=>exportToExcel({sheetName:"Кредиторка",headers:["Маҳсулот","Миқдор","Сана","Таъминкунанда","Маблағ"],rows:debtMvs.map((mv:any)=>{const item=stock?.find((s:any)=>s.id===mv.itemId);const supp=suppliers?.find((s:any)=>s.id===mv.supplierId);return[item?.name||"",`${mv.qty} ${item?.unit||""}`,mv.date,supp?.name||"",mv.totalCost||0];})},"kreditorka.xlsx")} className="px-2.5 py-1 border border-gray-200 rounded-lg text-[10px] hover:bg-gray-50">📊 Excel</button>
+            <button onClick={()=>{
+              const iframe=document.createElement("iframe");
+              iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+              document.body.appendChild(iframe);
+              const doc=iframe.contentWindow?.document; if(!doc)return;
+              doc.open();
+              doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9pt}
+h3{margin:0 0 6px}table{width:100%;border-collapse:collapse}
+th{background:#f5f5f5;padding:4px 6px;border:1px solid #ccc;font-size:8pt;text-align:left}
+td{padding:3px 6px;border:1px solid #ddd;font-size:8pt}
+.r{color:#dc2626;font-weight:600}
+</style></head><body>
+<h3>ҶДММ «БУРҶИ БОХТАР» — Кредиторка (қарз ба таъминкунандагон)</h3>
+<table><tr><th>Маҳсулот</th><th>Миқдор</th><th>Сана</th><th>Таъминкунанда</th><th>Маблағ</th></tr>
+${debtMvs.map((mv:any)=>{const item=stock?.find((s:any)=>s.id===mv.itemId);const supp=suppliers?.find((s:any)=>s.id===mv.supplierId);return`<tr><td>${item?.name||""}</td><td>${mv.qty} ${item?.unit||""}</td><td>${mv.date}</td><td>${supp?.name||""}</td><td class="r">${fmt(mv.totalCost||0)}</td></tr>`;}).join("")}
+<tr><td colspan="4" style="font-weight:700;text-align:right">Ҷамъ:</td><td class="r">${fmt(totalDebt)}</td></tr>
+</table></body></html>`);
+              doc.close();
+              setTimeout(()=>{iframe.contentWindow?.print();setTimeout(()=>document.body.removeChild(iframe),2000);},400);
+            }} className="px-2.5 py-1 border border-gray-200 rounded-lg text-[10px] hover:bg-gray-50">🖨 PDF</button>
+          </div>
+        </div>
         {debtMvs.map((mv:any)=>{const item=stock?.find((s:any)=>s.id===mv.itemId);const supp=suppliers?.find((s:any)=>s.id===mv.supplierId);return(
           <div key={mv.id} className="px-5 py-3.5 border-b border-gray-50 last:border-0">
             {paying===mv.id?(
@@ -1550,13 +1571,39 @@ function DebtorsPanel({payments,contracts,projects,getApts}:any) {
   const fmt=(n:number)=>n.toLocaleString("ru");
   return(
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
-        {[{label:"Умумии дебиторка",val:fmt(totalDebt)+" TJS",color:"text-amber-600",bg:"bg-amber-50"},{label:"Харидорон",val:String(debtors.length),color:"text-green-600",bg:"bg-green-50"},{label:"Ҳисабан пардохтанд",val:debtors.length>0?Math.round(debtors.reduce((s,d)=>s+(d.paid/d.total*100),0)/debtors.length)+"%":"0%",color:"text-blue-600",bg:"bg-blue-50"}].map(s=>(
-          <div key={s.label} className={`${s.bg} rounded-2xl px-4 py-3`}><div className="text-[10px] text-gray-500 mb-1">{s.label}</div><div className={`text-[16px] font-bold ${s.color}`}>{s.val}</div></div>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1">
+        <span className="text-[11px] text-gray-500">Умумии дебиторка: <b className="text-amber-600">{fmt(totalDebt)} TJS</b></span>
+        <span className="text-[11px] text-gray-500">Харидорон: <b className="text-green-600">{debtors.length}</b></span>
+        <span className="text-[11px] text-gray-500">Миёнаи пардохт: <b className="text-blue-600">{debtors.length>0?Math.round(debtors.reduce((s,d)=>s+(d.paid/d.total*100),0)/debtors.length):0}%</b></span>
       </div>
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-gray-50"><span className="text-[13px] font-semibold">📋 Харидоронe ки қарздоранд</span></div>
+        <div className="px-5 py-3 border-b border-gray-50 flex items-center justify-between">
+          <span className="text-[13px] font-semibold">📋 Харидорон, ки қарздоранд</span>
+          {debtors.length>0&&<div className="flex gap-1.5">
+            <button onClick={()=>exportToExcel({sheetName:"Дебиторка",headers:["Харидор","Телефон","Объект","Квартира","Нарх","Пардохт","Боқимонда","%"],rows:debtors.map(({a,proj,total,paid,debt}:any)=>[a.client||"—",a.clientPhone||"",proj.name,String(a.number),total,paid,debt,Math.round(paid/total*100)])},"debitorka.xlsx")} className="px-2.5 py-1 border border-gray-200 rounded-lg text-[10px] hover:bg-gray-50">📊 Excel</button>
+            <button onClick={()=>{
+              const iframe=document.createElement("iframe");
+              iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+              document.body.appendChild(iframe);
+              const doc=iframe.contentWindow?.document; if(!doc)return;
+              doc.open();
+              doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9pt}
+h3{margin:0 0 6px}table{width:100%;border-collapse:collapse}
+th{background:#f5f5f5;padding:4px 6px;border:1px solid #ccc;font-size:8pt;text-align:left}
+td{padding:3px 6px;border:1px solid #ddd;font-size:8pt}
+.r{color:#dc2626;font-weight:600}.g{color:#16a34a;font-weight:600}
+</style></head><body>
+<h3>ҶДММ «БУРҶИ БОХТАР» — Дебиторка (қарзи харидорон)</h3>
+<table><tr><th>Харидор</th><th>Телефон</th><th>Объект · Кв</th><th>Нарх</th><th>Пардохт</th><th>Боқимонда</th><th>%</th></tr>
+${debtors.map(({a,proj,total,paid,debt}:any)=>`<tr><td>${a.client||"—"}</td><td>${a.clientPhone||""}</td><td>${proj.name} · кв.${a.number}</td><td>${fmt(total)}</td><td class="g">${fmt(paid)}</td><td class="r">${fmt(debt)}</td><td>${Math.round(paid/total*100)}%</td></tr>`).join("")}
+<tr><td colspan="5" style="font-weight:700;text-align:right">Ҷамъ:</td><td class="r">${fmt(totalDebt)}</td><td></td></tr>
+</table></body></html>`);
+              doc.close();
+              setTimeout(()=>{iframe.contentWindow?.print();setTimeout(()=>document.body.removeChild(iframe),2000);},400);
+            }} className="px-2.5 py-1 border border-gray-200 rounded-lg text-[10px] hover:bg-gray-50">🖨 PDF</button>
+          </div>}
+        </div>
         {debtors.length===0?(
           <div className="text-center py-12 text-gray-400"><div className="text-3xl mb-2">✅</div><div className="text-[13px]">Ҳамаи харидорон тоза ҳисобанд</div></div>
         ):(
