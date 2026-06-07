@@ -764,6 +764,7 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
   const [fAgent,setFAgent]=useState("all");
   const [df,setDf]=useState("");
   const [dt,setDt]=useState("");
+  const [agentSearch,setAgentSearch]=useState("");
 
   const agents=(employees as any[]).filter((e:any)=>e.isActive!==false);
   const myId=currentUser?.id;
@@ -784,8 +785,8 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
   const totalAdv=(agentAdv as any[]).reduce((s:number,a:any)=>s+a.amount,0);
   const totalExp=(agentExp as any[]).reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0);
 
+  const {users:authUsers}=useAuthStore.getState();
   const agentStats=agents.map((a:any)=>{
-    const {users:authUsers}=useAuthStore.getState();
     // Ищем auth-пользователя по linkedEmployeeId ИЛИ по имени (на случай несоответствия id)
     const linkedUser=authUsers.find((u:any)=>
       u.linkedEmployeeId===a.id ||
@@ -838,7 +839,8 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="text-[14px] font-semibold">🚚 Таъминотчиён</div>
         <div className="flex gap-2 flex-wrap">
-          <button onClick={printReport} className="px-3 py-2 border border-gray-200 rounded-xl text-[11px] bg-white hover:bg-gray-50">🖨 Чоп</button>
+          <button onClick={()=>exportToExcel({sheetName:"Таъминотчиён",headers:["Сана","Таъминотчӣ","Тавсиф","Объект","Маблағ"],rows:filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=(projects as any[]).find((x:any)=>x.id===e.projectId);return[e.date,a?.name??e.createdBy??"-",e.description??"",p?.name??"-",e.amountTJS||e.amount||0];})},"taminotchiyon.xlsx")} className="px-3 py-2 border border-gray-200 rounded-xl text-[11px] bg-white hover:bg-gray-50">📊 Excel</button>
+          <button onClick={printReport} className="px-3 py-2 border border-gray-200 rounded-xl text-[11px] bg-white hover:bg-gray-50">🖨 PDF</button>
           {isAdmin&&<button onClick={()=>setShowAddAgent(true)} className="px-3 py-2 border border-blue-200 text-blue-700 rounded-xl text-[11px] bg-blue-50">+ Таъминотчӣ</button>}
           {isAdmin&&<button onClick={()=>setShowAddAdv(true)} className="px-3 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-medium">💵 Аванс</button>}
           <button onClick={()=>setShowAddExp(true)} className="px-3 py-2 fin-btn-grad text-white rounded-xl text-[11px] font-medium">+ Харҷ</button>
@@ -869,15 +871,21 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
       )}
 
       {!isAgent&&view==="overview"&&(
+        <div>
+          {agents.length>4&&(
+            <input value={agentSearch} onChange={e=>setAgentSearch(e.target.value)} placeholder="🔎 Ҷустуҷӯи таъминотчӣ..." className="w-full sm:w-72 px-3 py-2 border border-gray-200 rounded-xl text-[12px] mb-3 outline-none focus:border-green-400"/>
+          )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {agents.length===0&&<div className="col-span-3 text-center py-10 text-gray-400 text-[12px]">Таъминотчиён нест. «+ Таъминотчӣ» клик кунед.</div>}
-          {agentStats.map(({agent,adv,exp,balance}:any)=>{
+          {agents.length>0&&agentStats.filter(({agent}:any)=>!agentSearch||agent.name?.toLowerCase().includes(agentSearch.toLowerCase())).length===0&&
+            <div className="col-span-3 text-center py-10 text-gray-400 text-[12px]">Ҳеҷ чиз ёфт нашуд</div>}
+          {agentStats.filter(({agent}:any)=>!agentSearch||agent.name?.toLowerCase().includes(agentSearch.toLowerCase())).map(({agent,adv,exp,balance}:any)=>{
             const pct=adv>0?Math.min(100,Math.round(exp/adv*100)):0;
             return(
               <div key={agent.id} className={`bg-white border rounded-2xl p-4 ${balance<adv*0.2&&adv>0?"border-amber-200":"border-gray-100"}`}>
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-10 h-10 rounded-xl fin-btn-grad flex items-center justify-center text-white text-[12px] font-bold">
-                    {agent.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
+                    {(agent.name||"?").split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
                   </div>
                   <div>
                     <div className="text-[13px] font-semibold">{agent.name}</div>
@@ -898,6 +906,7 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
               </div>
             );
           })}
+        </div>
         </div>
       )}
 
@@ -1027,10 +1036,15 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
 // ── ADD ADV MODAL ─────────────────────────────────────────────
 function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
   const {users}=useAuthStore();
-  const agentUsers=users.filter((u:any)=>u.role==="agent"&&u.isActive!==false);
   const [form,setForm]=useState({agentId:"",amount:"",currency:"TJS",date:today(),note:""});
   const inp="w-full px-3 py-2.5 border border-gray-100 rounded-xl text-[13px]";
-  const options=agentUsers.length>0?agentUsers:agents;
+  // Каждый таъминотчӣ должен попасть в список ровно один раз — используем id
+  // привязанного аккаунта (если есть), иначе id сотрудника. Раньше при наличии
+  // хотя бы одного связанного аккаунта остальные агенты без аккаунта пропадали.
+  const options=(agents as any[]).map((a:any)=>{
+    const linked=(users as any[]).find((u:any)=>u.role==="agent"&&u.isActive!==false&&u.linkedEmployeeId===a.id);
+    return {id:linked?.id??a.id, name:a.name};
+  });
   return(
     <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
       <div className="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-5">
