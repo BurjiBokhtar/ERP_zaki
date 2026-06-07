@@ -396,7 +396,6 @@ export default function FinancePage() {
                 <button key={c} onClick={()=>setCurView(c)} className={`fin-cur-pill${curView===c?" active":""}`}>{c}</button>
               ))}
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light"><span>＋ Амалиёти нав</span></button>}
           </div>
         </div>
 
@@ -405,19 +404,24 @@ export default function FinancePage() {
           <div className="fin-hero-orb" style={{position:"absolute",top:"-45%",right:"-8%",width:300,height:300,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.35),transparent 70%)",pointerEvents:"none"}}/>
           <div className="fin-hero-orb2" style={{position:"absolute",bottom:"-50%",left:"10%",width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.18),transparent 70%)",pointerEvents:"none"}}/>
 
-          <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
+          <div className="flex flex-wrap items-start justify-between gap-3" style={{position:"relative",zIndex:1}}>
             <div>
-              <h1 style={{color:"#fff",fontSize:20,fontWeight:800,margin:0,letterSpacing:-.3}}>💰 Молия · {periodLabel}</h1>
-              <p style={{color:"rgba(255,255,255,.85)",fontSize:11.5,marginTop:4}}>Баланс: <span style={{color:"#fff",fontWeight:800}}>{fmtM(totalBalance)}</span></p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="fin-badge-soft">💼 Баъд аз пешпардохти таъминкунандагон</span>
+              <div style={{fontSize:10,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:1.2}}>💰 БАЛАНСИ КАССА · {periodLabel}</div>
+              <div className="flex items-baseline gap-2 flex-wrap" style={{marginTop:6}}>
+                <span style={{fontSize:32,fontWeight:800,color:"#fff",letterSpacing:-.5}}><FinAnimNum value={totalBalance} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
+                <span style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.7)"}}>TJS</span>
+                <span style={{width:1,height:20,background:"rgba(255,255,255,.25)"}}/>
+                <span style={{fontSize:22,fontWeight:800,color:"#fff"}}><FinAnimNum value={balUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
+                <span style={{fontSize:13,fontWeight:700,color:"rgba(255,255,255,.7)"}}>USD</span>
+              </div>
+              <p style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:4}}>Баъд аз пешпардохти таъминкунандагон</p>
               {changePct!==null && (
-                <span className={`fin-badge-change ${changePct<0?"down":"up"}`}>
+                <span className={`fin-badge-change ${changePct<0?"down":"up"}`} style={{marginTop:8,display:"inline-flex"}}>
                   {changePct<0?"↓":"↑"} {changePct>0?"+":""}{changePct}% {prevLabel}
                 </span>
               )}
             </div>
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light" style={{flexShrink:0}}><span>＋ Амалиёти нав</span></button>}
           </div>
 
           {/* Income / Expense glass cards for the period */}
