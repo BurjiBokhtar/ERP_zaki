@@ -283,36 +283,59 @@ export default function FinancePage() {
           </div>
         </div>
 
-        {/* KPI strip — TJS + USD dual row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
-          {[
-            {l:"Даромад TJS",      v:allIncome,    c:"#16a34a", icon:"📈"},
-            {l:"Харҷ TJS",         v:allExpense,   c:"#dc2626", icon:"📉"},
-            {l:"Таъминотчиён",     v:agentTotal,   c:"#db2777", icon:"🚚"},
-            {l:"Баланс TJS",       v:totalBalance,  c:totalBalance>=0?"#2563eb":"#dc2626", icon:"💼"},
-          ].map((k,i)=>(
-            <div key={k.l} className="fin-stat-card fin-fade-up" style={{animationDelay:`${i*0.06}s`}}>
-              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"16px 16px 0 0"}}/>
-              <div style={{fontSize:10,color:"#94a3b8",marginBottom:4,fontWeight:500}}>{k.icon} {k.l}</div>
-              <div style={{fontSize:15,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
-            </div>
-          ))}
-        </div>
-        {/* USD sub-row */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          {[
-            {l:"Даромад USD", v:incUSD,  c:"#16a34a"},
-            {l:"Харҷ USD",    v:expUSD,  c:"#dc2626"},
-            {l:"Баланс USD",  v:balUSD,  c:balUSD>=0?"#2563eb":"#dc2626"},
-          ].map((k,i)=>(
-            <div key={k.l} className="fin-fade-up" style={{background:"rgba(59,130,246,.05)",border:"1px solid rgba(59,130,246,.15)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:10,animationDelay:`${0.24+i*0.06}s`}}>
-              <div style={{width:6,height:6,borderRadius:"50%",background:k.c,flexShrink:0}}/>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>{k.l}</div>
-                <div style={{fontSize:13,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></div>
+        {/* ── Financial pulse — graphical KPI panel ───────────── */}
+        <div className="fin-fade-up" style={{animationDelay:".06s",background:"#fff",border:"1px solid #f1f5f9",borderRadius:20,padding:"18px 20px",marginBottom:14,position:"relative",overflow:"hidden"}}>
+          {/* Income vs Expense ratio bar */}
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
+            <span style={{fontSize:11,fontWeight:700,color:"#16a34a"}}>📈 Даромад {fmtShort(allIncome)}</span>
+            <span style={{fontSize:10,color:"#94a3b8",fontWeight:600}}>ТАНОСУБИ ҶОРӢ</span>
+            <span style={{fontSize:11,fontWeight:700,color:"#dc2626"}}>📉 Харҷ {fmtShort(allExpense)}</span>
+          </div>
+          <div style={{height:10,borderRadius:6,overflow:"hidden",display:"flex",background:"#f1f5f9"}}>
+            <div className="fin-fade-up" style={{height:"100%",width:kpiActive?`${(allIncome+allExpense)?(allIncome/(allIncome+allExpense||1))*100:50}%`:"0%",background:"linear-gradient(90deg,#16a34a,#4ade80)",transition:"width 1s cubic-bezier(.2,.8,.25,1)",borderRadius:"6px 0 0 6px"}}/>
+            <div className="fin-fade-up" style={{height:"100%",flex:1,background:"linear-gradient(90deg,#fca5a5,#dc2626)",transition:"width 1s cubic-bezier(.2,.8,.25,1)"}}/>
+          </div>
+
+          {/* 4 stat tiles with mini progress bars */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+            {[
+              {l:"Даромад TJS",      v:allIncome,     c:"#16a34a", grad:"linear-gradient(135deg,#f0fdf4,#dcfce7)", icon:"📈"},
+              {l:"Харҷ TJS",         v:allExpense,    c:"#dc2626", grad:"linear-gradient(135deg,#fef2f2,#fee2e2)", icon:"📉"},
+              {l:"Таъминотчиён",     v:agentTotal,    c:"#db2777", grad:"linear-gradient(135deg,#fdf2f8,#fce7f3)", icon:"🚚"},
+              {l:"Баланс TJS",       v:totalBalance,  c:totalBalance>=0?"#2563eb":"#dc2626", grad:totalBalance>=0?"linear-gradient(135deg,#eff6ff,#dbeafe)":"linear-gradient(135deg,#fef2f2,#fee2e2)", icon:"💼"},
+            ].map((k,i)=>{
+              const maxV=Math.max(allIncome,allExpense,agentTotal,Math.abs(totalBalance),1);
+              const pct=Math.min(100,Math.abs(k.v)/maxV*100);
+              return (
+              <div key={k.l} className="fin-stat-card fin-fade-up" style={{animationDelay:`${0.1+i*0.07}s`,background:k.grad,border:"1px solid rgba(0,0,0,.04)"}}>
+                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                  <span style={{fontSize:18}}>{k.icon}</span>
+                  <span style={{fontSize:9,color:"#94a3b8",fontWeight:600,letterSpacing:.3}}>{k.l}</span>
+                </div>
+                <div style={{fontSize:16,fontWeight:800,color:k.c,marginTop:6}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
+                <div style={{height:5,borderRadius:4,background:"rgba(0,0,0,.06)",marginTop:8,overflow:"hidden"}}>
+                  <div style={{height:"100%",width:kpiActive?`${pct}%`:"0%",background:k.c,borderRadius:4,transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",transitionDelay:`${0.15+i*0.07}s`}}/>
+                </div>
               </div>
-            </div>
-          ))}
+            );})}
+          </div>
+
+          {/* USD mini-strip */}
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {[
+              {l:"Даромад USD", v:incUSD,  c:"#16a34a", icon:"💵"},
+              {l:"Харҷ USD",    v:expUSD,  c:"#dc2626", icon:"💸"},
+              {l:"Баланс USD",  v:balUSD,  c:balUSD>=0?"#2563eb":"#dc2626", icon:"🏦"},
+            ].map((k,i)=>(
+              <div key={k.l} className="fin-fade-up" style={{background:"rgba(59,130,246,.04)",border:"1px solid rgba(59,130,246,.12)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:8,animationDelay:`${0.4+i*0.06}s`}}>
+                <span style={{fontSize:14}}>{k.icon}</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>{k.l}</div>
+                  <div style={{fontSize:13,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Tabs — centered */}
@@ -1146,16 +1169,44 @@ function CashFlowPanel({financeTx,projects,initialBalance}:any) {
   const finalBal=initBal+totalIncome-totalExpense;
   const fmt=(n:number)=>n.toLocaleString("ru");
   const mLabel=(m:string)=>{const[y,mo]=m.split("-");const names=["","Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];return`${names[+mo]} ${y}`;};
+  const [chartActive,setChartActive]=useState(false);
+  useEffect(()=>{ const t=setTimeout(()=>setChartActive(true),150); return ()=>clearTimeout(t); },[]);
+  const maxFlow=Math.max(...monthRows.map(r=>Math.max(r.income,r.expense)),1);
   return(
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-3">
-        {[{label:"Балансии ибтидоӣ",val:initBal,color:"text-gray-700"},{label:"Умумии даромад",val:totalIncome,color:"text-green-600"},{label:"Умумии харҷ",val:totalExpense,color:"text-red-500"},{label:"Балансии ҷорӣ",val:finalBal,color:finalBal>=0?"text-blue-600":"text-red-600"}].map(s=>(
-          <div key={s.label} className="bg-white border border-gray-100 rounded-2xl px-4 py-3">
-            <div className="text-[10px] text-gray-400 mb-1">{s.label}</div>
+        {[{label:"Балансии ибтидоӣ",val:initBal,color:"text-gray-700",icon:"💼"},{label:"Умумии даромад",val:totalIncome,color:"text-green-600",icon:"📈"},{label:"Умумии харҷ",val:totalExpense,color:"text-red-500",icon:"📉"},{label:"Балансии ҷорӣ",val:finalBal,color:finalBal>=0?"text-blue-600":"text-red-600",icon:"🏦"}].map((s,i)=>(
+          <div key={s.label} className="fin-fade-up bg-white border border-gray-100 rounded-2xl px-4 py-3" style={{animationDelay:`${i*0.06}s`}}>
+            <div className="text-[10px] text-gray-400 mb-1">{s.icon} {s.label}</div>
             <div className={`text-[16px] font-bold ${s.color}`}>{fmt(s.val)} TJS</div>
           </div>
         ))}
       </div>
+
+      {/* Graphical bar chart — income vs expense per month */}
+      {monthRows.length>0&&(
+        <div className="fin-fade-up bg-white border border-gray-100 rounded-2xl p-5" style={{animationDelay:".12s"}}>
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-[13px] font-semibold">📊 Графики ҷараёни пул (моҳ ба моҳ)</span>
+            <div style={{display:"flex",gap:14,fontSize:10,color:"#94a3b8"}}>
+              <span><span style={{display:"inline-block",width:8,height:8,borderRadius:2,background:"linear-gradient(135deg,#16a34a,#4ade80)",marginRight:4}}/>Даромад</span>
+              <span><span style={{display:"inline-block",width:8,height:8,borderRadius:2,background:"linear-gradient(135deg,#dc2626,#fca5a5)",marginRight:4}}/>Харҷ</span>
+            </div>
+          </div>
+          <div style={{display:"flex",alignItems:"flex-end",gap:14,height:160,overflowX:"auto",paddingBottom:4}}>
+            {monthRows.map((r,i)=>(
+              <div key={r.month} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,minWidth:46,flex:"1 0 auto"}}>
+                <div style={{display:"flex",alignItems:"flex-end",gap:3,height:120}}>
+                  <div title={`Даромад: ${fmt(r.income)}`} style={{width:14,borderRadius:"4px 4px 0 0",background:"linear-gradient(180deg,#4ade80,#16a34a)",height:chartActive?`${Math.max(4,r.income/maxFlow*120)}px`:"0px",transition:`height .8s cubic-bezier(.2,.8,.25,1) ${i*0.05}s`}}/>
+                  <div title={`Харҷ: ${fmt(r.expense)}`} style={{width:14,borderRadius:"4px 4px 0 0",background:"linear-gradient(180deg,#fca5a5,#dc2626)",height:chartActive?`${Math.max(4,r.expense/maxFlow*120)}px`:"0px",transition:`height .8s cubic-bezier(.2,.8,.25,1) ${i*0.05+0.08}s`}}/>
+                </div>
+                <span style={{fontSize:10,color:"#94a3b8",fontWeight:600,whiteSpace:"nowrap"}}>{mLabel(r.month)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-50">
           <span className="text-[13px] font-semibold">Cash Flow — аз {CASH_FLOW_START}</span>
