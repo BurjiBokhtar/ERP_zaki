@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
@@ -8,6 +8,29 @@ import { today } from "@/lib/utils";
 import type { StockCategory } from "@/types";
 
 const fmtM = (n:number) => { if(n>=1e6)return(n/1e6).toFixed(2)+" М TJS";if(n>=1000)return(n/1000).toFixed(1)+" К TJS";return n.toLocaleString("ru")+" TJS"; };
+
+// ── Count-up animation helpers (mirrors CRM/Finance/Production) ──
+function useWhCntUp(target:number, active:boolean, dur=900){
+  const [v,setV]=useState(0);
+  const raf=useRef<number>();
+  useEffect(()=>{
+    if(!active){ setV(0); return; }
+    const start=performance.now();
+    const tick=(now:number)=>{
+      const p=Math.min((now-start)/dur,1);
+      const eased=1-Math.pow(1-p,3);
+      setV(target*eased);
+      if(p<1) raf.current=requestAnimationFrame(tick);
+    };
+    raf.current=requestAnimationFrame(tick);
+    return ()=>{ if(raf.current) cancelAnimationFrame(raf.current); };
+  },[target,active,dur]);
+  return v;
+}
+function WhAnimNum({value,active,fmt}:{value:number,active:boolean,fmt:(n:number)=>string}){
+  const v=useWhCntUp(value,active);
+  return <span style={{opacity:active?1:0,animation:active?"crm-num-in .5s ease both":"none",display:"inline-block"}}>{fmt(v)}</span>;
+}
 
 // ── CATEGORY CONFIG ──────────────────────────────────────────
 const CATS: { key:StockCategory|"all"; tj:string; icon:string; color:string; bg:string }[] = [
@@ -34,6 +57,8 @@ export default function WarehousePage() {
   const [showIn, setShowIn]         = useState<string|null>(null);
   const [showOut, setShowOut]       = useState<string|null>(null);
   const [showReceipt, setShowReceipt] = useState<any>(null);
+  const [kpiActive, setKpiActive]   = useState(false);
+  useEffect(()=>{ const t=setTimeout(()=>setKpiActive(true),150); return ()=>clearTimeout(t); },[]);
   const [mounted, setMounted]       = useState(false);
 
   useEffect(()=>{ useStore.persist.rehydrate();
@@ -70,11 +95,17 @@ export default function WarehousePage() {
       <Navbar/>
       <div className="max-w-6xl mx-auto px-4 py-5">
 
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h1 className="text-[18px] font-semibold">📦 Анбор — Захираи молҳо</h1>
-            <p className="text-[12px] text-gray-400 mt-0.5">{stock.length} намуди мол · Умумии арзиш: {fmtM(totalValue)}</p>
+        {/* Hero header */}
+        <div className="wh-fade-up" style={{borderRadius:20,padding:"20px 24px",marginBottom:16,position:"relative",overflow:"hidden",
+          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
+          <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
+            <div style={{position:"absolute",top:"-40%",right:"-8%",width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
+            <div>
+              <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>📦 Анбор — Захираи молҳо</h1>
+              <p style={{color:"rgba(255,255,255,.7)",fontSize:12,marginTop:4}}>{stock.length} намуди мол · Умумии арзиш: <span style={{color:"#86efac",fontWeight:700}}>{fmtM(totalValue)}</span></p>
+            </div>
           </div>
         </div>
 
@@ -90,6 +121,11 @@ export default function WarehousePage() {
         <style>{`
           @keyframes wh-pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
           @keyframes wh-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+          @keyframes wh-fade-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+          @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+          .wh-fade-up{animation:wh-fade-up .5s ease both}
+          .wh-btn-grad{background:linear-gradient(135deg,#064e3b,#16a34a)!important;transition:transform .15s,box-shadow .15s}
+          .wh-btn-grad:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(22,163,74,.3)}
           .wh-btn-new{
             position:relative;overflow:hidden;
             display:inline-flex;align-items:center;gap:8px;
@@ -132,16 +168,16 @@ export default function WarehousePage() {
         {/* KPI strip — beautiful cards */}
         <div className="grid grid-cols-4 gap-3 mb-5">
           {[
-            {l:"Умумии арзиш", v:fmtM(totalValue),  icon:"💰", bg:"#f0fdf4", ic:"rgba(34,197,94,.15)", vc:"#16a34a"},
-            {l:"Намудҳои мол", v:String(stock.length), icon:"📦", bg:"#f8fafc", ic:"rgba(15,23,42,.08)",  vc:"#1a1a1a"},
-            {l:"Захираи кам",  v:String(lowCount),   icon:"⚠️", bg:lowCount>0?"#fefce8":"#f0fdf4", ic:lowCount>0?"rgba(202,138,4,.15)":"rgba(34,197,94,.12)", vc:lowCount>0?"#a16207":"#16a34a"},
-            {l:"Критикӣ",      v:String(criticalCount), icon:"🔴", bg:criticalCount>0?"#fef2f2":"#f0fdf4", ic:criticalCount>0?"rgba(220,38,38,.15)":"rgba(34,197,94,.12)", vc:criticalCount>0?"#dc2626":"#16a34a"},
-          ].map(k=>(
-            <div key={k.l} className="wh-kpi" style={{background:k.bg}}>
+            {l:"Умумии арзиш", v:totalValue, fmt:(n:number)=>fmtM(n), icon:"💰", bg:"#f0fdf4", ic:"rgba(34,197,94,.15)", vc:"#16a34a"},
+            {l:"Намудҳои мол", v:stock.length, fmt:(n:number)=>Math.round(n).toLocaleString("ru"), icon:"📦", bg:"#f8fafc", ic:"rgba(15,23,42,.08)",  vc:"#065f46"},
+            {l:"Захираи кам",  v:lowCount, fmt:(n:number)=>Math.round(n).toLocaleString("ru"),  icon:"⚠️", bg:lowCount>0?"#fefce8":"#f0fdf4", ic:lowCount>0?"rgba(202,138,4,.15)":"rgba(34,197,94,.12)", vc:lowCount>0?"#a16207":"#16a34a"},
+            {l:"Критикӣ",      v:criticalCount, fmt:(n:number)=>Math.round(n).toLocaleString("ru"), icon:"🔴", bg:criticalCount>0?"#fef2f2":"#f0fdf4", ic:criticalCount>0?"rgba(220,38,38,.15)":"rgba(34,197,94,.12)", vc:criticalCount>0?"#dc2626":"#16a34a"},
+          ].map((k,i)=>(
+            <div key={k.l} className="wh-kpi wh-fade-up" style={{background:k.bg,animationDelay:`${i*0.06}s`}}>
               <div className="wh-kpi-icon" style={{background:k.ic}}>{k.icon}</div>
               <div>
                 <div style={{fontSize:10,color:"#94a3b8",fontWeight:600,textTransform:"uppercase",letterSpacing:1,marginBottom:4}}>{k.l}</div>
-                <div style={{fontSize:20,fontWeight:800,color:k.vc,letterSpacing:-.5}}>{k.v}</div>
+                <div style={{fontSize:20,fontWeight:800,color:k.vc,letterSpacing:-.5}}><WhAnimNum value={k.v} active={kpiActive} fmt={k.fmt}/></div>
               </div>
             </div>
           ))}
@@ -386,7 +422,7 @@ function StockInModal({itemId,stock,suppliers,onClose,onSubmit}:any) {
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
           <button onClick={()=>{if(!qty)return;onSubmit(+qty,+price,suppId,note);}}
-            className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">✓ Коррексия сабт</button>
+            className="flex-1 py-2 wh-btn-grad text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">✓ Коррексия сабт</button>
         </div>
       </div>
     </div>
@@ -476,7 +512,7 @@ function AddItemModal({onClose,onAdd,suppliers}:any) {
         </div>
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={()=>{if(!form.name)return;onAdd(form);}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">Илова кардан</button>
+          <button onClick={()=>{if(!form.name)return;onAdd(form);}} className="flex-1 py-2 wh-btn-grad text-white rounded-xl text-[12px] font-medium">Илова кардан</button>
         </div>
       </div>
     </div>
@@ -521,7 +557,7 @@ function EditItemModal({item,suppliers,onClose,onSave}:any) {
         </div>
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={()=>onSave(form)} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">Сабт</button>
+          <button onClick={()=>onSave(form)} className="flex-1 py-2 wh-btn-grad text-white rounded-xl text-[12px] font-medium">Сабт</button>
         </div>
       </div>
     </div>
@@ -576,7 +612,7 @@ function ReceiptModal({data,onClose}:{data:{movement:any;item:any};onClose:()=>v
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div><span className="text-[14px] font-semibold">📋 Расид</span><span className="text-[12px] text-gray-400 ml-2 font-mono">№ {m.receiptNumber}</span></div>
           <div className="flex gap-2">
-            <button onClick={print} className="px-3 py-1.5 bg-[#1a1a1a] text-white rounded-lg text-[12px] font-medium">🖨 Чоп</button>
+            <button onClick={print} className="px-3 py-1.5 wh-btn-grad text-white rounded-lg text-[12px] font-medium">🖨 Чоп</button>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
           </div>
         </div>
@@ -613,7 +649,7 @@ function SuppliersPanel({suppliers,canEdit,isAdmin,addSupplier,updateSupplier,de
     <div>
       <div className="flex items-center justify-between mb-4">
         <div className="text-[14px] font-semibold">🤝 Таъминкорон ({suppliers.length})</div>
-        {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">+ Таъминкори нав</button>}
+        {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 wh-btn-grad text-white rounded-xl text-[12px] font-medium">+ Таъминкори нав</button>}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {suppliers.map((s:any)=>(
@@ -672,7 +708,7 @@ function SuppliersPanel({suppliers,canEdit,isAdmin,addSupplier,updateSupplier,de
             </div>
             <div className="px-5 pb-5 flex gap-2">
               <button onClick={reset} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-              <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">{editId?"Сабт":"Илова"}</button>
+              <button onClick={save} className="flex-1 py-2 wh-btn-grad text-white rounded-xl text-[12px] font-medium">{editId?"Сабт":"Илова"}</button>
             </div>
           </div>
         </div>

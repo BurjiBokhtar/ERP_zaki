@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
@@ -10,6 +10,31 @@ import type { TxCategory } from "@/types";
 // ── Helpers ──────────────────────────────────────────────────
 const fmtM = (n:number) => n>=1e6?(n/1e6).toFixed(2)+" М TJS":n>=1000?(n/1000).toFixed(1)+" К TJS":n.toLocaleString("ru")+" TJS";
 const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "—";
+const fmtShort = (n:number) => { const a=Math.abs(n),s=n<0?"−":""; return a>=1e6?s+(a/1e6).toFixed(2)+" М":a>=1e3?s+(a/1e3).toFixed(1)+" К":s+Math.round(a).toLocaleString("ru"); };
+
+// ── Count-up animation helpers (mirrors CRM page pattern) ─────
+function useCntUp(target:number, active:boolean, dur=900){
+  const [v,setV]=useState(0);
+  const raf=useRef<number>();
+  useEffect(()=>{
+    if(!active){ setV(0); return; }
+    const start=performance.now();
+    const from=0;
+    const tick=(now:number)=>{
+      const p=Math.min((now-start)/dur,1);
+      const eased=1-Math.pow(1-p,3);
+      setV(from+(target-from)*eased);
+      if(p<1) raf.current=requestAnimationFrame(tick);
+    };
+    raf.current=requestAnimationFrame(tick);
+    return ()=>{ if(raf.current) cancelAnimationFrame(raf.current); };
+  },[target,active,dur]);
+  return v;
+}
+function FinAnimNum({value,active,fmt,style}:{value:number,active:boolean,fmt:(n:number)=>string,style?:React.CSSProperties}){
+  const v=useCntUp(value,active);
+  return <span style={{...style,opacity:active?1:0,animation:active?"crm-num-in .5s ease both":"none",display:"inline-block"}}>{fmt(v)}</span>;
+}
 
 // ── Base categories ───────────────────────────────────────────
 const BASE_CATS: Record<string,{label:string;type:"income"|"expense"|"both";color:string}> = {
@@ -65,6 +90,12 @@ export default function FinancePage() {
   const [customCats, setCustomCats]= useState<Record<string,any>>({});
   const [customObjs, setCustomObjs]= useState<string[]>([]);
   const [showAdd,    setShowAdd]   = useState(false);
+  const [kpiActive,  setKpiActive] = useState(false);
+
+  useEffect(()=>{
+    const t=setTimeout(()=>setKpiActive(true),150);
+    return ()=>clearTimeout(t);
+  },[]);
 
   useEffect(()=>{
     setMounted(true);
@@ -198,45 +229,65 @@ export default function FinancePage() {
 
   return (
     <div className="min-h-screen bg-[#f7f7f5]">
+      <style>{`
+        @keyframes crm-fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes crm-num-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes fin-shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+        .fin-fade-up { animation: crm-fade-up .5s ease both; }
+        .fin-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:16px; padding:12px 16px; position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s; }
+        .fin-stat-card:hover { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.07); }
+        .fin-tab-pill { padding:6px 12px; border-radius:10px; font-size:11px; white-space:nowrap; flex-shrink:0; border:none; cursor:pointer; font-family:inherit; transition:all .15s; background:transparent; color:#6b7280; font-weight:400; }
+        .fin-tab-pill.active { background:linear-gradient(135deg,#064e3b,#16a34a); color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(22,163,74,.3); }
+        .fin-cta-btn { background:linear-gradient(135deg,#064e3b,#16a34a); transition:transform .15s, box-shadow .15s; box-shadow:0 4px 14px rgba(22,163,74,.25); }
+        .fin-cta-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(22,163,74,.35); }
+        .fin-btn-grad { background:linear-gradient(135deg,#064e3b,#16a34a) !important; transition:transform .15s, box-shadow .15s; }
+        .fin-btn-grad:hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(22,163,74,.3); }
+      `}</style>
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h1 className="text-[18px] font-semibold">💰 Молия</h1>
-            <p className="text-[11px] text-gray-400 mt-0.5">{visibleFinanceTx.length} амалиёт · Баланс: <span className={totalBalance>=0?"text-green-600":"text-red-600"}>{fmtM(totalBalance)}</span></p>
+        {/* Hero header */}
+        <div className="fin-fade-up" style={{borderRadius:20,padding:"20px 24px",marginBottom:16,position:"relative",overflow:"hidden",
+          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
+          <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
+            <div style={{position:"absolute",top:"-40%",right:"-10%",width:280,height:280,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
           </div>
-          {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Амалиёт</button>}
+          <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
+            <div>
+              <h1 style={{color:"#fff",fontSize:19,fontWeight:700,margin:0}}>💰 Молия</h1>
+              <p style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:4}}>{visibleFinanceTx.length} амалиёт · Баланс: <span style={{color:totalBalance>=0?"#86efac":"#fca5a5",fontWeight:700}}>{fmtM(totalBalance)}</span></p>
+            </div>
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn" style={{padding:"10px 18px",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>+ Амалиёт</button>}
+          </div>
         </div>
 
         {/* KPI strip — TJS + USD dual row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
           {[
-            {l:"Даромад TJS",      v:fmtM(allIncome),    c:"#16a34a"},
-            {l:"Харҷ TJS",         v:fmtM(allExpense),   c:"#dc2626"},
-            {l:"Таъминотчиён",     v:fmtM(agentTotal),   c:"#db2777"},
-            {l:"Баланс TJS",       v:fmtM(totalBalance),  c:totalBalance>=0?"#2563eb":"#dc2626"},
-          ].map(k=>(
-            <div key={k.l} style={{background:"#fff",border:"1px solid #f1f5f9",borderRadius:16,padding:"12px 16px",position:"relative",overflow:"hidden"}}>
+            {l:"Даромад TJS",      v:allIncome,    c:"#16a34a", icon:"📈"},
+            {l:"Харҷ TJS",         v:allExpense,   c:"#dc2626", icon:"📉"},
+            {l:"Таъминотчиён",     v:agentTotal,   c:"#db2777", icon:"🚚"},
+            {l:"Баланс TJS",       v:totalBalance,  c:totalBalance>=0?"#2563eb":"#dc2626", icon:"💼"},
+          ].map((k,i)=>(
+            <div key={k.l} className="fin-stat-card fin-fade-up" style={{animationDelay:`${i*0.06}s`}}>
               <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"16px 16px 0 0"}}/>
-              <div style={{fontSize:10,color:"#94a3b8",marginBottom:4,fontWeight:500}}>{k.l}</div>
-              <div style={{fontSize:15,fontWeight:800,color:k.c}}>{k.v}</div>
+              <div style={{fontSize:10,color:"#94a3b8",marginBottom:4,fontWeight:500}}>{k.icon} {k.l}</div>
+              <div style={{fontSize:15,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
             </div>
           ))}
         </div>
         {/* USD sub-row */}
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[
-            {l:"Даромад USD", v:fmtU(incUSD),  c:"#16a34a"},
-            {l:"Харҷ USD",    v:fmtU(expUSD),  c:"#dc2626"},
-            {l:"Баланс USD",  v:fmtU(balUSD),  c:balUSD>=0?"#2563eb":"#dc2626"},
-          ].map(k=>(
-            <div key={k.l} style={{background:"rgba(59,130,246,.05)",border:"1px solid rgba(59,130,246,.15)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:10}}>
+            {l:"Даромад USD", v:incUSD,  c:"#16a34a"},
+            {l:"Харҷ USD",    v:expUSD,  c:"#dc2626"},
+            {l:"Баланс USD",  v:balUSD,  c:balUSD>=0?"#2563eb":"#dc2626"},
+          ].map((k,i)=>(
+            <div key={k.l} className="fin-fade-up" style={{background:"rgba(59,130,246,.05)",border:"1px solid rgba(59,130,246,.15)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:10,animationDelay:`${0.24+i*0.06}s`}}>
               <div style={{width:6,height:6,borderRadius:"50%",background:k.c,flexShrink:0}}/>
               <div style={{flex:1,minWidth:0}}>
                 <div style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>{k.l}</div>
-                <div style={{fontSize:13,fontWeight:800,color:k.c}}>{k.v}</div>
+                <div style={{fontSize:13,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></div>
               </div>
             </div>
           ))}
@@ -246,9 +297,7 @@ export default function FinancePage() {
         <div style={{display:"flex",justifyContent:"center",marginBottom:16,overflowX:"auto",paddingBottom:4}}>
           <div style={{display:"flex",gap:4,flexWrap:"nowrap",background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:4,boxShadow:"0 1px 4px rgba(0,0,0,.04)"}}>
             {TABS.map(([k,l])=>(
-              <button key={k} onClick={()=>setTab(k)}
-                style={{padding:"6px 12px",borderRadius:10,fontSize:11,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit",transition:"all .15s",
-                  background:tab===k?"#16a34a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400}}>{l}</button>
+              <button key={k} onClick={()=>setTab(k)} className={`fin-tab-pill${tab===k?" active":""}`}>{l}</button>
             ))}
           </div>
         </div>
@@ -552,7 +601,7 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
           <button onClick={printReport} className="px-3 py-2 border border-gray-200 rounded-xl text-[11px] bg-white hover:bg-gray-50">🖨 Чоп</button>
           {isAdmin&&<button onClick={()=>setShowAddAgent(true)} className="px-3 py-2 border border-blue-200 text-blue-700 rounded-xl text-[11px] bg-blue-50">+ Таъминотчӣ</button>}
           {isAdmin&&<button onClick={()=>setShowAddAdv(true)} className="px-3 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-medium">💵 Аванс</button>}
-          <button onClick={()=>setShowAddExp(true)} className="px-3 py-2 bg-[#1a1a1a] text-white rounded-xl text-[11px] font-medium">+ Харҷ</button>
+          <button onClick={()=>setShowAddExp(true)} className="px-3 py-2 fin-btn-grad text-white rounded-xl text-[11px] font-medium">+ Харҷ</button>
         </div>
       </div>
 
@@ -574,7 +623,7 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
       {!isAgent&&(
         <div className="flex gap-1 mb-4">
           {[["overview","Баланс"],["expenses","Харҷҳо"],["advances","Авансҳо"]].map(([k,l])=>(
-            <button key={k} onClick={()=>setView(k)} className={`px-3 py-2 rounded-lg text-[11px] ${view===k?"bg-[#1a1a1a] text-white":"bg-white border border-gray-200"}`}>{l}</button>
+            <button key={k} onClick={()=>setView(k)} className={`px-3 py-2 rounded-lg text-[11px] ${view===k?"fin-btn-grad text-white":"bg-white border border-gray-200"}`}>{l}</button>
           ))}
         </div>
       )}
@@ -587,7 +636,7 @@ ${filtered.map((e:any)=>{const a=agents.find((x:any)=>x.id===e.agentId);const p=
             return(
               <div key={agent.id} className={`bg-white border rounded-2xl p-4 ${balance<adv*0.2&&adv>0?"border-amber-200":"border-gray-100"}`}>
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#1a1a1a] flex items-center justify-center text-white text-[12px] font-bold">
+                  <div className="w-10 h-10 rounded-xl fin-btn-grad flex items-center justify-center text-white text-[12px] font-bold">
                     {agent.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
                   </div>
                   <div>
@@ -728,7 +777,7 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
         </div>
         <div className="px-5 pb-8 flex gap-2">
           <button onClick={onClose} className="flex-1 py-3 border border-gray-200 rounded-xl text-[13px]">Бекор</button>
-          <button onClick={save} className="flex-1 py-3 bg-[#1a1a1a] text-white rounded-xl text-[13px] font-semibold">Сабт кардан</button>
+          <button onClick={save} className="flex-1 py-3 fin-btn-grad text-white rounded-xl text-[13px] font-semibold">Сабт кардан</button>
         </div>
       </div>
     </div>
@@ -756,7 +805,7 @@ function AddAdvModal({agents,currentUser,onClose,onAdd}:any) {
             <div className="grid grid-cols-2 gap-2">
               {(["TJS","USD"] as const).map(cur=>(
                 <button key={cur} type="button" onClick={()=>setForm(f=>({...f,currency:cur}))}
-                  className={`py-2 rounded-xl text-[13px] font-medium border transition-all ${form.currency===cur?"bg-[#1a1a1a] text-white border-[#1a1a1a]":"border-gray-200 text-gray-500"}`}>{cur}</button>
+                  className={`py-2 rounded-xl text-[13px] font-medium border transition-all ${form.currency===cur?"fin-btn-grad text-white border-transparent":"border-gray-200 text-gray-500"}`}>{cur}</button>
               ))}
             </div></div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Маблағ ({form.currency})*</label>
@@ -815,7 +864,7 @@ function AddAgentModal({addEmployee,onClose}:any) {
               <div className="flex justify-between"><span className="text-gray-400">Парол:</span><span className="font-mono font-medium">{createdInfo.password}</span></div>
               <div className="text-[11px] text-amber-600 mt-2">⚠️ Ин маълумотро ба таъминотчӣ диҳед</div>
             </div>
-            <button onClick={onClose} className="w-full py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Тайёр</button>
+            <button onClick={onClose} className="w-full py-2 fin-btn-grad text-white rounded-xl text-[12px] font-semibold">Тайёр</button>
           </div>
         ):(
           <>
@@ -834,7 +883,7 @@ function AddAgentModal({addEmployee,onClose}:any) {
             </div>
             <div className="flex gap-2 mt-4">
               <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-              <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сохтан</button>
+              <button onClick={save} className="flex-1 py-2 fin-btn-grad text-white rounded-xl text-[12px] font-semibold">Сохтан</button>
             </div>
           </>
         )}
@@ -857,12 +906,12 @@ function SalaryPanel({employees,salaryPayments,canEdit,isAdmin,addEmployee,updat
   return(
     <div>
       <div className="flex gap-2 mb-4 flex-wrap">
-        {[["list","Кормандон"],["pays","Маош"],["add","+ Корманди нав"]].map(([k,l])=>(<button key={k} onClick={()=>{setView(k);if(k!=="add")setEditEmp(null);}} className={`px-4 py-2 rounded-xl text-[12px] ${view===k?"bg-[#1a1a1a] text-white":"border border-gray-200"}`}>{l}</button>))}
+        {[["list","Кормандон"],["pays","Маош"],["add","+ Корманди нав"]].map(([k,l])=>(<button key={k} onClick={()=>{setView(k);if(k!=="add")setEditEmp(null);}} className={`px-4 py-2 rounded-xl text-[12px] ${view===k?"fin-btn-grad text-white":"border border-gray-200"}`}>{l}</button>))}
         {view==="pays"&&<><input type="month" className="px-3 py-2 border border-gray-200 rounded-xl text-[12px]" value={month} onChange={e=>setMonth(e.target.value)}/>{canEdit&&<button onClick={()=>generateMonthlySalaries(month)} className="px-4 py-2 bg-purple-600 text-white rounded-xl text-[12px]">⚡ Авто</button>}</>}
       </div>
       {view==="list"&&<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{employees.map((e:any)=>(<div key={e.id} className="bg-white border border-gray-100 rounded-2xl p-4"><div className="flex justify-between mb-2"><div><div className="text-[13px] font-semibold">{e.name}</div><div className="text-[11px] text-gray-400">{e.position}</div></div>{isAdmin&&<div className="flex gap-1"><button onClick={()=>{setEditEmp(e);setForm({...e});setView("add");}} className="w-7 h-7 border border-gray-200 rounded-lg flex items-center justify-center text-[10px]">✏️</button><button onClick={()=>{if(window.confirm(`«${e.name}» ҳазф?`))deleteEmployee(e.id);}} className="w-7 h-7 border border-red-100 rounded-lg flex items-center justify-center text-[10px] hover:bg-red-50">🗑</button></div>}</div><div className="text-[14px] font-bold">{e.salaryAmount.toLocaleString()} TJS</div></div>))} {employees.length===0&&<div className="col-span-3 text-center py-10 text-gray-400 text-[12px]">Кормандон нест</div>}</div>}
       {view==="pays"&&<div><div className="grid grid-cols-3 gap-2 mb-4">{[{l:"Ҷамъ",v:paidTotal+unpaidTotal},{l:"Пардохт",v:paidTotal,c:"text-green-600"},{l:"Нопардохт",v:unpaidTotal,c:unpaidTotal>0?"text-red-600":"text-green-600"}].map(k=>(<div key={k.l} className="bg-white border border-gray-100 rounded-xl p-3 text-center"><div className="text-[10px] text-gray-400">{k.l}</div><div className={`text-[13px] font-bold ${(k as any).c??""}`}>{k.v.toLocaleString()} TJS</div></div>))}</div><div className="bg-white border border-gray-100 rounded-2xl overflow-hidden"><table className="w-full text-[12px]"><thead><tr className="border-b border-gray-100">{["Корманд","Маош","Бонус","Ҷарима","Соф","Ҳолат",""].map(h=><th key={h} className="text-left py-2.5 px-3 text-gray-400 font-medium">{h}</th>)}</tr></thead><tbody>{pays.length===0&&<tr><td colSpan={7} className="text-center py-8 text-gray-400">«Авто» кнопка клик кунед</td></tr>}{pays.map((p:any)=>{const emp=employees.find((e:any)=>e.id===p.employeeId);return(<tr key={p.id} className="border-b border-gray-50"><td className="py-2.5 px-3 font-medium">{emp?.name??"-"}</td><td className="py-2.5 px-3">{p.baseAmount.toLocaleString()}</td><td className="py-2.5 px-3 text-green-600">{p.bonus>0?"+"+p.bonus:"-"}</td><td className="py-2.5 px-3 text-red-500">{p.deductions>0?"-"+p.deductions:"-"}</td><td className="py-2.5 px-3 font-bold">{p.netAmount.toLocaleString()} TJS</td><td className="py-2.5 px-3"><span className={`text-[10px] px-2 py-0.5 rounded-full ${p.isPaid?"bg-green-50 text-green-700":"bg-amber-50 text-amber-700"}`}>{p.isPaid?"✓ Пардохт":"Кутиш"}</span></td><td className="py-2.5 px-3">{!p.isPaid&&canEdit&&<button onClick={()=>paySalary(p.id)} className="text-[11px] px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-lg">Пардохт</button>}</td></tr>);})}</tbody></table></div></div>}
-      {(view==="add"||editEmp)&&<div className="bg-white border border-gray-100 rounded-2xl p-5 max-w-lg"><div className="text-[14px] font-semibold mb-4">{editEmp?"Таҳрир":"Корманди нав"}</div><div className="space-y-3"><div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label><input className={inp} value={form.name} onChange={e=>setForm((f:any)=>({...f,name:e.target.value}))}/></div><div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label><input className={inp} value={form.position} onChange={e=>setForm((f:any)=>({...f,position:e.target.value}))}/></div><div><label className="text-[11px] text-gray-400 block mb-1">Маош (TJS)</label><input type="number" className={inp} value={form.salaryAmount} onChange={e=>setForm((f:any)=>({...f,salaryAmount:+e.target.value}))}/></div></div><div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label><input className={inp} value={form.phone||""} onChange={e=>setForm((f:any)=>({...f,phone:e.target.value}))}/></div><label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={form.isActive} onChange={e=>setForm((f:any)=>({...f,isActive:e.target.checked}))}/>Фаъол</label></div><div className="flex gap-2 mt-4"><button onClick={()=>{setView("list");setEditEmp(null);}} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сабт</button></div></div>}
+      {(view==="add"||editEmp)&&<div className="bg-white border border-gray-100 rounded-2xl p-5 max-w-lg"><div className="text-[14px] font-semibold mb-4">{editEmp?"Таҳрир":"Корманди нав"}</div><div className="space-y-3"><div><label className="text-[11px] text-gray-400 block mb-1">Ном*</label><input className={inp} value={form.name} onChange={e=>setForm((f:any)=>({...f,name:e.target.value}))}/></div><div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Мансаб</label><input className={inp} value={form.position} onChange={e=>setForm((f:any)=>({...f,position:e.target.value}))}/></div><div><label className="text-[11px] text-gray-400 block mb-1">Маош (TJS)</label><input type="number" className={inp} value={form.salaryAmount} onChange={e=>setForm((f:any)=>({...f,salaryAmount:+e.target.value}))}/></div></div><div><label className="text-[11px] text-gray-400 block mb-1">Телефон</label><input className={inp} value={form.phone||""} onChange={e=>setForm((f:any)=>({...f,phone:e.target.value}))}/></div><label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={form.isActive} onChange={e=>setForm((f:any)=>({...f,isActive:e.target.checked}))}/>Фаъол</label></div><div className="flex gap-2 mt-4"><button onClick={()=>{setView("list");setEditEmp(null);}} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={save} className="flex-1 py-2 fin-btn-grad text-white rounded-xl text-[12px] font-semibold">Сабт</button></div></div>}
     </div>
   );
 }
@@ -878,8 +927,8 @@ function InvoicesPanel({invoices,suppliers,projects,canEdit,addInvoice,updateInv
   const SLBL:Record<string,string>={draft:"Черновик",sent:"Фиристода",partial:"Қисман",paid:"Пардохт",overdue:"Таъхир"};
   return(<div>
     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div className="flex gap-1 flex-wrap">{[["all","Ҳама"],["incoming","Воридӣ"],["outgoing","Хуруҷӣ"],["overdue","Таъхир"],["paid","Пардохт"]].map(([k,l])=>(<button key={k} onClick={()=>setFilter(k)} className={`px-3 py-1.5 rounded-lg text-[11px] border ${filter===k?"bg-[#1a1a1a] text-white border-transparent":"border-gray-200"}`}>{l}</button>))}</div>
-      {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Счёт</button>}
+      <div className="flex gap-1 flex-wrap">{[["all","Ҳама"],["incoming","Воридӣ"],["outgoing","Хуруҷӣ"],["overdue","Таъхир"],["paid","Пардохт"]].map(([k,l])=>(<button key={k} onClick={()=>setFilter(k)} className={`px-3 py-1.5 rounded-lg text-[11px] border ${filter===k?"fin-btn-grad text-white border-transparent":"border-gray-200"}`}>{l}</button>))}</div>
+      {canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 fin-btn-grad text-white rounded-xl text-[12px]">+ Счёт</button>}
     </div>
     <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
       <table className="w-full text-[12px]"><thead><tr className="border-b border-gray-100">{["№","Намуд","Таъминкор","Сана","Мӯҳлат","Ҷамъ","Пардохт","Ҳолат",""].map(h=><th key={h} className="text-left py-2.5 px-3 text-gray-400 font-medium">{h}</th>)}</tr></thead>
@@ -905,7 +954,7 @@ function AddInvModal({onClose,onAdd,suppliers,projects}:any) {
       <div>{form.items.map((item:any,idx:number)=>(<div key={idx} className="grid grid-cols-12 gap-1 items-center mb-1"><input className="col-span-4 px-2 py-1.5 border border-gray-100 rounded-lg text-[11px]" value={item.name} onChange={e=>upd(idx,"name",e.target.value)} placeholder="Ном..."/><input className="col-span-2 px-2 py-1.5 border border-gray-100 rounded-lg text-[11px]" value={item.unit} onChange={e=>upd(idx,"unit",e.target.value)}/><input type="number" className="col-span-2 px-2 py-1.5 border border-gray-100 rounded-lg text-[11px]" value={item.qty} onChange={e=>upd(idx,"qty",+e.target.value)}/><input type="number" className="col-span-2 px-2 py-1.5 border border-gray-100 rounded-lg text-[11px]" value={item.price} onChange={e=>upd(idx,"price",+e.target.value)}/><div className="col-span-1 text-[10px] text-center">{item.total>0?item.total.toLocaleString():""}</div><button onClick={()=>setForm((p:any)=>({...p,items:p.items.filter((_:any,i:number)=>i!==idx)}))} className="col-span-1 text-red-400 text-[11px]">✕</button></div>))}<button onClick={()=>setForm((p:any)=>({...p,items:[...p.items,{id:Date.now()+"",name:"",unit:"дона",qty:1,price:0,total:0}]}))} className="text-[11px] text-blue-600 hover:underline">+ Хат</button></div>
       <div className="bg-gray-50 rounded-xl px-4 py-2 flex justify-between text-[12px]"><span>Ҷамъ:</span><span className="font-bold">{total.toLocaleString()} TJS</span></div>
     </div>
-    <div className="px-5 pb-5 flex gap-2"><button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.supplierName||!form.dueDate)return;onAdd({...form,totalAmount:total,items:form.items.filter((i:any)=>i.name)});}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Сохтан</button></div>
+    <div className="px-5 pb-5 flex gap-2"><button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.supplierName||!form.dueDate)return;onAdd({...form,totalAmount:total,items:form.items.filter((i:any)=>i.name)});}} className="flex-1 py-2 fin-btn-grad text-white rounded-xl text-[12px] font-semibold">Сохтан</button></div>
   </div></div>);
 }
 
@@ -916,12 +965,12 @@ function TaxesPanel({taxRecords,canEdit,addTaxRecord,payTax}:any) {
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
   const TLBL:Record<string,string>={income_tax:"Андози даромад",vat:"ААИ",salary_tax:"Андози маош",property_tax:"Андози амвол",other:"Дигар"};
   return(<div>
-    <div className="flex items-center justify-between mb-4"><div className="text-[14px] font-semibold">Андозҳо</div>{canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Андоз</button>}</div>
+    <div className="flex items-center justify-between mb-4"><div className="text-[14px] font-semibold">Андозҳо</div>{canEdit&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 fin-btn-grad text-white rounded-xl text-[12px]">+ Андоз</button>}</div>
     <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
       <table className="w-full text-[12px]"><thead><tr className="border-b border-gray-100">{["Намуд","Давра","Маблағ","Мӯҳлат","Ҳолат",""].map(h=><th key={h} className="text-left py-2.5 px-4 text-gray-400 font-medium">{h}</th>)}</tr></thead>
       <tbody>{taxRecords.length===0&&<tr><td colSpan={6} className="text-center py-8 text-gray-400">Андозҳо нест</td></tr>}{taxRecords.map((t:any)=>{const ov=!t.isPaid&&new Date(t.dueDate)<new Date();return(<tr key={t.id} className="border-b border-gray-50 hover:bg-gray-50"><td className="py-2.5 px-4 font-medium">{t.name||TLBL[t.type]||t.type}</td><td className="py-2.5 px-4 text-gray-500">{t.period}</td><td className="py-2.5 px-4 font-semibold">{t.amount.toLocaleString()} TJS</td><td className={`py-2.5 px-4 ${ov?"text-red-600 font-medium":""}`}>{t.dueDate}</td><td className="py-2.5 px-4"><span className={`text-[10px] px-2 py-0.5 rounded-full ${t.isPaid?"bg-green-50 text-green-700":ov?"bg-red-50 text-red-700":"bg-amber-50 text-amber-700"}`}>{t.isPaid?"✓":ov?"Таъхир":"Кутиш"}</span></td><td className="py-2.5 px-4">{!t.isPaid&&canEdit&&<button onClick={()=>payTax(t.id)} className="text-[11px] px-3 py-1 bg-green-50 text-green-700 border border-green-200 rounded-lg">Пардохт</button>}</td></tr>);})}</tbody></table>
     </div>
-    {showAdd&&<div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm p-5"><div className="flex items-center justify-between mb-4"><span className="text-[14px] font-semibold">+ Андоз</span><button onClick={()=>setShowAdd(false)} className="text-gray-400 text-xl">✕</button></div><div className="space-y-3"><div><label className="text-[11px] text-gray-400 block mb-1">Намуд</label><select className={inp} value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))}>{Object.entries(TLBL).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div><div><label className="text-[11px] text-gray-400 block mb-1">Ном</label><input className={inp} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="ААИ Q1 2026"/></div><div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Давра</label><input className={inp} value={form.period} onChange={e=>setForm(f=>({...f,period:e.target.value}))} placeholder="Q1 2026"/></div><div><label className="text-[11px] text-gray-400 block mb-1">Маблағ</label><input type="number" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:+e.target.value}))}/></div></div><div><label className="text-[11px] text-gray-400 block mb-1">Мӯҳлат</label><input type="date" className={inp} value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))}/></div></div><div className="flex gap-2 mt-4"><button onClick={()=>setShowAdd(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.amount||!form.dueDate)return;addTaxRecord(form);setShowAdd(false);setForm({type:"income_tax",name:"",period:"",amount:0,dueDate:""});}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold">Илова</button></div></div></div>}
+    {showAdd&&<div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm p-5"><div className="flex items-center justify-between mb-4"><span className="text-[14px] font-semibold">+ Андоз</span><button onClick={()=>setShowAdd(false)} className="text-gray-400 text-xl">✕</button></div><div className="space-y-3"><div><label className="text-[11px] text-gray-400 block mb-1">Намуд</label><select className={inp} value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))}>{Object.entries(TLBL).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div><div><label className="text-[11px] text-gray-400 block mb-1">Ном</label><input className={inp} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="ААИ Q1 2026"/></div><div className="grid grid-cols-2 gap-2"><div><label className="text-[11px] text-gray-400 block mb-1">Давра</label><input className={inp} value={form.period} onChange={e=>setForm(f=>({...f,period:e.target.value}))} placeholder="Q1 2026"/></div><div><label className="text-[11px] text-gray-400 block mb-1">Маблағ</label><input type="number" className={inp} value={form.amount} onChange={e=>setForm(f=>({...f,amount:+e.target.value}))}/></div></div><div><label className="text-[11px] text-gray-400 block mb-1">Мӯҳлат</label><input type="date" className={inp} value={form.dueDate} onChange={e=>setForm(f=>({...f,dueDate:e.target.value}))}/></div></div><div className="flex gap-2 mt-4"><button onClick={()=>setShowAdd(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button><button onClick={()=>{if(!form.amount||!form.dueDate)return;addTaxRecord(form);setShowAdd(false);setForm({type:"income_tax",name:"",period:"",amount:0,dueDate:""});}} className="flex-1 py-2 fin-btn-grad text-white rounded-xl text-[12px] font-semibold">Илова</button></div></div></div>}
   </div>);
 }
 
@@ -937,9 +986,9 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
   const saveBalance=()=>{setInitialBalance(+cash||0,+card||0);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   return(<div className="flex flex-col gap-4">
-    <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">💼 Балансаи ибтидоӣ</div><div className="grid grid-cols-2 gap-3 mb-3"><div><label className="text-[11px] text-gray-400 block mb-1">💵 Касса</label><input type="number" className={inp} value={cash} onChange={e=>setCash(e.target.value)}/></div><div><label className="text-[11px] text-gray-400 block mb-1">🏦 Банк</label><input type="number" className={inp} value={card} onChange={e=>setCard(e.target.value)}/></div></div><button onClick={saveBalance} className={`w-full py-2 rounded-xl text-[12px] font-semibold ${saved?"bg-green-600 text-white":"bg-[#1a1a1a] text-white"}`}>{saved?"✓ Сабт шуд!":"Сабт кардан"}</button></div>
+    <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">💼 Балансаи ибтидоӣ</div><div className="grid grid-cols-2 gap-3 mb-3"><div><label className="text-[11px] text-gray-400 block mb-1">💵 Касса</label><input type="number" className={inp} value={cash} onChange={e=>setCash(e.target.value)}/></div><div><label className="text-[11px] text-gray-400 block mb-1">🏦 Банк</label><input type="number" className={inp} value={card} onChange={e=>setCard(e.target.value)}/></div></div><button onClick={saveBalance} className={`w-full py-2 rounded-xl text-[12px] font-semibold ${saved?"bg-green-600 text-white":"fin-btn-grad text-white"}`}>{saved?"✓ Сабт шуд!":"Сабт кардан"}</button></div>
     <div className="bg-white border border-gray-100 rounded-2xl p-5"><div className="text-[13px] font-semibold mb-3">🏗 Объектҳои иловагӣ</div>
-      <div className="flex gap-2 mb-3"><input className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newObj} onChange={e=>setNewObj(e.target.value)} placeholder="Масалан: Иҷора, ТРЗ..."/><button onClick={()=>{if(!newObj.trim())return;onAddObj(newObj.trim());setNewObj("");}} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+ Илова</button></div>
+      <div className="flex gap-2 mb-3"><input className="flex-1 px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newObj} onChange={e=>setNewObj(e.target.value)} placeholder="Масалан: Иҷора, ТРЗ..."/><button onClick={()=>{if(!newObj.trim())return;onAddObj(newObj.trim());setNewObj("");}} className="px-4 py-2 fin-btn-grad text-white rounded-xl text-[12px]">+ Илова</button></div>
       <div className="flex flex-wrap gap-2">{customObjs.map((o:string)=>(<div key={o} className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-full text-[11px]"><span>{o}</span><button onClick={()=>onRemoveObj(o)} className="text-gray-400 hover:text-red-400">✕</button></div>))}</div>
       {customObjs.length===0&&<div className="text-[11px] text-gray-400">Иловагӣ объектҳо нест</div>}
     </div>
@@ -947,7 +996,7 @@ function SettingsPanel({ALL_CATS,BASE_CATS,customCats,customObjs,ALL_OBJS,onAddC
       <div className="grid grid-cols-3 gap-2 mb-3">
         <input className="px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newCatLabel} onChange={e=>setNewCatLabel(e.target.value)} placeholder="Ном..."/>
         <select className="px-3 py-2 border border-gray-100 rounded-xl text-[12px]" value={newCatType} onChange={e=>setNewCatType(e.target.value as any)}><option value="expense">Харҷ</option><option value="income">Даромад</option><option value="both">Ҳар ду</option></select>
-        <div className="flex gap-2"><input type="color" className="w-10 h-10 border border-gray-100 rounded-xl cursor-pointer" value={newCatColor} onChange={e=>setNewCatColor(e.target.value)}/><button onClick={()=>{if(!newCatLabel.trim())return;onAddCat("cat_"+Date.now(),newCatLabel.trim(),newCatType,newCatColor);setNewCatLabel("");}} className="flex-1 px-3 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px]">+</button></div>
+        <div className="flex gap-2"><input type="color" className="w-10 h-10 border border-gray-100 rounded-xl cursor-pointer" value={newCatColor} onChange={e=>setNewCatColor(e.target.value)}/><button onClick={()=>{if(!newCatLabel.trim())return;onAddCat("cat_"+Date.now(),newCatLabel.trim(),newCatType,newCatColor);setNewCatLabel("");}} className="flex-1 px-3 py-2 fin-btn-grad text-white rounded-xl text-[12px]">+</button></div>
       </div>
       <div className="flex flex-col gap-2">{Object.entries(customCats).map(([key,cat]:any)=>(<div key={key} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{background:cat.color+"18"}}><div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm" style={{background:cat.color}}/><span className="text-[12px] font-medium">{cat.label}</span><span className="text-[10px] text-gray-400">{cat.type==="income"?"Даромад":cat.type==="expense"?"Харҷ":"Ҳар ду"}</span></div><button onClick={()=>onRemoveCat(key)} className="text-gray-300 hover:text-red-400 text-[11px]">🗑</button></div>))}</div>
       <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">{Object.entries(BASE_CATS).map(([k,v]:any)=>(<div key={k} className="flex items-center gap-1.5 px-2 py-1.5 bg-gray-50 rounded-lg"><div className="w-2 h-2 rounded-sm" style={{background:v.color}}/><span className="text-[11px]">{v.label}</span></div>))}</div>
@@ -1041,7 +1090,7 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
         </div>
         <div className="px-5 pb-5 flex gap-2 sticky bottom-0 bg-white border-t border-gray-50 pt-3">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={save} className="flex-1 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+          <button onClick={save} className="flex-1 py-2.5 fin-btn-grad text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
             {isPurchase?form.paymentStatus==="debt"?"💾 Сабт → Қарз":form.paymentStatus==="advance"?"💾 Аванс":"💾 Сабт → Анбор":"💾 Сабт"}
           </button>
         </div>

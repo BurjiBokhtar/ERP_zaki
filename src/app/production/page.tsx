@@ -9,6 +9,29 @@ import { today } from "@/lib/utils";
 
 const fmtM = (n:number) => { if(n>=1e6)return(n/1e6).toFixed(2)+" М TJS";if(n>=1000)return(n/1000).toFixed(1)+" К TJS";return n.toLocaleString("ru")+" TJS"; };
 
+// ── Count-up animation helpers (mirrors CRM/Finance pattern) ──
+function usePrCntUp(target:number, active:boolean, dur=900){
+  const [v,setV]=useState(0);
+  const raf=useRef<number>();
+  useEffect(()=>{
+    if(!active){ setV(0); return; }
+    const start=performance.now();
+    const tick=(now:number)=>{
+      const p=Math.min((now-start)/dur,1);
+      const eased=1-Math.pow(1-p,3);
+      setV(target*eased);
+      if(p<1) raf.current=requestAnimationFrame(tick);
+    };
+    raf.current=requestAnimationFrame(tick);
+    return ()=>{ if(raf.current) cancelAnimationFrame(raf.current); };
+  },[target,active,dur]);
+  return v;
+}
+function PrAnimNum({value,active,fmt}:{value:number,active:boolean,fmt:(n:number)=>string}){
+  const v=usePrCntUp(value,active);
+  return <span style={{opacity:active?1:0,animation:active?"crm-num-in .5s ease both":"none",display:"inline-block"}}>{fmt(v)}</span>;
+}
+
 export default function ProductionPage() {
   const [tab,setTab]                 = useState("orders");
   const [mounted,setMounted]         = useState(false);
@@ -16,6 +39,8 @@ export default function ProductionPage() {
   const [borhatData,setBorhatData]   = useState<{batch:any;trip?:any}|null>(null);
   const [showAddTrip,setShowAddTrip] = useState<string|null>(null); // batchId
   const [showRawIn,  setShowRawIn]   = useState(false);
+  const [kpiActive,  setKpiActive]   = useState(false);
+  useEffect(()=>{ const t=setTimeout(()=>setKpiActive(true),150); return ()=>clearTimeout(t); },[]);
   useEffect(()=>{
     useAuthStore.persist.rehydrate();
     useStore.persist.rehydrate();
@@ -66,32 +91,48 @@ export default function ProductionPage() {
 
   return (
     <div className="min-h-screen bg-[#f7f7f5] ">
+      <style>{`
+        @keyframes crm-fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes crm-num-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+        .pr-fade-up { animation: crm-fade-up .5s ease both; }
+        .pr-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:16px; padding:14px 16px; position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s; }
+        .pr-stat-card:hover { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.07); }
+        .pr-tab-pill { padding:7px 16px; border-radius:10px; border:none; cursor:pointer; font-size:12px; font-family:inherit; transition:all .15s; background:transparent; color:#6b7280; font-weight:400; white-space:nowrap; }
+        .pr-tab-pill.active { background:linear-gradient(135deg,#064e3b,#16a34a); color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(22,163,74,.3); }
+        .pr-cta-btn { background:linear-gradient(135deg,#064e3b,#16a34a); transition:transform .15s, box-shadow .15s; box-shadow:0 4px 14px rgba(22,163,74,.25); }
+        .pr-cta-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(22,163,74,.35); }
+      `}</style>
       <Navbar/>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div>
-            <h1 className="text-[18px] font-semibold">Истеҳсолот — Заводи Бетон</h1>
-            <p className="text-[12px] text-gray-400 mt-0.5">Дархости истеҳсолот · Рейсҳо · Борхат</p>
+        {/* Hero header */}
+        <div className="pr-fade-up flex flex-wrap items-center justify-between gap-3 mb-5" style={{borderRadius:20,padding:"20px 24px",position:"relative",overflow:"hidden",
+          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
+          <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
+            <div style={{position:"absolute",top:"-40%",right:"-8%",width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={()=>setShowRecipe(true)} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50">🧪 Рецепти бетон</button>
-            <button onClick={exportCSV} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50">📊 Excel</button>
-            <button onClick={()=>setTab("new")} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Дархости нав</button>
+          <div style={{position:"relative",zIndex:1}}>
+            <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>🏭 Истеҳсолот — Заводи Бетон</h1>
+            <p style={{color:"rgba(255,255,255,.7)",fontSize:12,marginTop:4}}>Дархости истеҳсолот · Рейсҳо · Борхат</p>
+          </div>
+          <div className="flex gap-2 flex-wrap" style={{position:"relative",zIndex:1}}>
+            <button onClick={()=>setShowRecipe(true)} style={{padding:"9px 16px",borderRadius:12,fontSize:12,border:"1px solid rgba(255,255,255,.25)",background:"rgba(255,255,255,.08)",color:"#fff",cursor:"pointer"}}>🧪 Рецепти бетон</button>
+            <button onClick={exportCSV} style={{padding:"9px 16px",borderRadius:12,fontSize:12,border:"1px solid rgba(255,255,255,.25)",background:"rgba(255,255,255,.08)",color:"#fff",cursor:"pointer"}}>📊 Excel</button>
+            <button onClick={()=>setTab("new")} className="pr-cta-btn" style={{padding:"9px 18px",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>+ Дархости нав</button>
           </div>
         </div>
 
         {/* KPI */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
           {[
-            {lbl:"Умумии дархостҳо", val:batches.length,               c:""},
-            {lbl:"Истеҳсол (м³)",    val:totalM3.toLocaleString()+" м³",c:"text-amber-600"},
-            {lbl:"Фиристода (м³)",   val:shipped.toLocaleString()+" м³",c:"text-green-600"},
-            {lbl:"Даромад",          val:fmtM(revenue),                 c:"text-blue-600"},
-          ].map(k=>(
-            <div key={k.lbl} className="bg-white border border-gray-100 rounded-2xl p-4">
-              <div className="text-[11px] text-gray-400 mb-1">{k.lbl}</div>
-              <div className={`text-[18px] font-semibold ${k.c}`}>{k.val}</div>
+            {lbl:"Умумии дархостҳо", val:batches.length,  fmt:(n:number)=>Math.round(n).toLocaleString("ru"), c:"#0f172a", icon:"📋"},
+            {lbl:"Истеҳсол (м³)",    val:totalM3,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#d97706", icon:"🏗"},
+            {lbl:"Фиристода (м³)",   val:shipped,          fmt:(n:number)=>Math.round(n).toLocaleString("ru")+" м³", c:"#16a34a", icon:"🚚"},
+            {lbl:"Даромад",          val:revenue,          fmt:(n:number)=>fmtM(n), c:"#2563eb", icon:"💰"},
+          ].map((k,i)=>(
+            <div key={k.lbl} className="pr-stat-card pr-fade-up" style={{animationDelay:`${i*0.06}s`}}>
+              <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:k.c,borderRadius:"16px 16px 0 0"}}/>
+              <div className="text-[11px] text-gray-400 mb-1">{k.icon} {k.lbl}</div>
+              <div className="text-[18px] font-semibold" style={{color:k.c}}><PrAnimNum value={k.val} active={kpiActive} fmt={k.fmt}/></div>
             </div>
           ))}
         </div>
@@ -100,9 +141,7 @@ export default function ProductionPage() {
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:14,padding:3,border:"1px solid #e2e8f0"}}>
             {[["orders","🏭 Дархостҳо"],["materials","📦 Ашёи хом"],["new","+ Дархости нав"]].map(([k,l])=>(
-              <button key={k} onClick={()=>setTab(k)}
-                style={{padding:"7px 16px",borderRadius:10,border:"none",cursor:"pointer",fontSize:12,fontFamily:"inherit",transition:"all .15s",
-                  background:tab===k?"#1a1a1a":"transparent",color:tab===k?"#fff":"#6b7280",fontWeight:tab===k?600:400,whiteSpace:"nowrap"}}>
+              <button key={k} onClick={()=>setTab(k)} className={`pr-tab-pill${tab===k?" active":""}`}>
                 {l}
               </button>
             ))}
@@ -327,7 +366,7 @@ function AddTripModal({batchId,batches,updateBatch,onClose}:any) {
         </div>
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={save} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+          <button onClick={save} className="flex-1 py-2 pr-cta-btn text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
             ✓ Сабт + Борхат чоп кардан
           </button>
         </div>
@@ -524,7 +563,7 @@ function NewOrderForm({materials,projects,addBatch,onSaved,recipes}:any) {
         <div className="text-[11px] text-gray-400 bg-blue-50 rounded-xl px-3 py-2">
           💡 Баъди сохтан метавонед рейс ба рейс фиристоед. Ҳар рейс — алоҳида борхат.
         </div>
-        <button onClick={submit} className="w-full py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[13px] font-semibold hover:bg-gray-800">
+        <button onClick={submit} className="w-full py-2.5 pr-cta-btn text-white rounded-xl text-[13px] font-semibold hover:bg-gray-800">
           Дархост сохтан
         </button>
       </div>
@@ -583,7 +622,7 @@ function ConcreteRecipeModal({onClose,recipes,addRecipe,updateRecipe}:any) {
                         </div>
                       ))}
                       <div className="flex gap-1.5 mt-1">
-                        <button onClick={()=>{if(updateRecipe&&r.id)updateRecipe(r.id,editForm);setEditId(null);}} className="flex-1 py-1 bg-[#1a1a1a] text-white rounded-lg text-[11px]">Сабт</button>
+                        <button onClick={()=>{if(updateRecipe&&r.id)updateRecipe(r.id,editForm);setEditId(null);}} className="flex-1 py-1 pr-cta-btn text-white rounded-lg text-[11px]">Сабт</button>
                         <button onClick={()=>setEditId(null)} className="flex-1 py-1 border border-gray-300 rounded-lg text-[11px] bg-white">Бекор</button>
                       </div>
                     </div>
@@ -615,7 +654,7 @@ function ConcreteRecipeModal({onClose,recipes,addRecipe,updateRecipe}:any) {
                 ))}
               </div>
               <div className="flex gap-2 mt-2">
-                <button onClick={()=>{if(addRecipe&&newForm.grade)addRecipe(newForm);setShowNew(false);setNewForm({grade:"",cement:0,sand:0,gravel:0,water:0,additive:0});}} className="flex-1 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">Илова</button>
+                <button onClick={()=>{if(addRecipe&&newForm.grade)addRecipe(newForm);setShowNew(false);setNewForm({grade:"",cement:0,sand:0,gravel:0,water:0,additive:0});}} className="flex-1 py-2 pr-cta-btn text-white rounded-xl text-[12px] font-medium">Илова</button>
                 <button onClick={()=>setShowNew(false)} className="px-4 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
               </div>
             </div>
@@ -659,7 +698,7 @@ function BorhatModal({batch,trip,onClose}:{batch:any;trip?:any;onClose:()=>void}
             {trip&&<span className="text-[12px] text-gray-400 ml-2">Рейс {tripNum} аз {allTrips}</span>}
           </div>
           <div className="flex gap-2">
-            <button onClick={()=>printBorhat(false)} className="px-3 py-1.5 bg-[#1a1a1a] text-white rounded-lg text-[12px] font-medium">🖨 Пурра чоп</button>
+            <button onClick={()=>printBorhat(false)} className="px-3 py-1.5 pr-cta-btn text-white rounded-lg text-[12px] font-medium">🖨 Пурра чоп</button>
             <button onClick={()=>printBorhat(true)} className="px-3 py-1.5 border border-gray-200 rounded-lg text-[12px] hover:bg-gray-50">🚚 Барои ронанда</button>
             <button onClick={onClose} className="text-gray-400 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
           </div>
