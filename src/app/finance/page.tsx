@@ -238,10 +238,32 @@ export default function FinancePage() {
         .fin-stat-card:hover { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.07); }
         .fin-tab-pill { padding:6px 12px; border-radius:10px; font-size:11px; white-space:nowrap; flex-shrink:0; border:none; cursor:pointer; font-family:inherit; transition:all .15s; background:transparent; color:#6b7280; font-weight:400; }
         .fin-tab-pill.active { background:linear-gradient(135deg,#064e3b,#16a34a); color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(22,163,74,.3); }
-        .fin-cta-btn { background:linear-gradient(135deg,#064e3b,#16a34a); transition:transform .15s, box-shadow .15s; box-shadow:0 4px 14px rgba(22,163,74,.25); }
-        .fin-cta-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(22,163,74,.35); }
+        @keyframes fin-cta-pulse { 0%,100%{box-shadow:0 4px 14px rgba(22,163,74,.3)} 50%{box-shadow:0 4px 22px rgba(74,222,128,.55)} }
+        .fin-cta-btn { background:linear-gradient(135deg,#064e3b,#16a34a); transition:transform .15s, box-shadow .15s; box-shadow:0 4px 14px rgba(22,163,74,.25); position:relative; overflow:hidden; animation: fin-cta-pulse 2.6s ease-in-out infinite; }
+        .fin-cta-btn::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%); background-size:200% 100%; animation: fin-shimmer 2.4s ease-in-out infinite; }
+        .fin-cta-btn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 8px 26px rgba(22,163,74,.45); }
+        .fin-cta-btn span { position:relative; z-index:1; }
         .fin-btn-grad { background:linear-gradient(135deg,#064e3b,#16a34a) !important; transition:transform .15s, box-shadow .15s; }
         .fin-btn-grad:hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(22,163,74,.3); }
+        @keyframes fin-modal-in { from{opacity:0; transform:translateY(24px) scale(.97)} to{opacity:1; transform:translateY(0) scale(1)} }
+        @keyframes fin-overlay-in { from{opacity:0} to{opacity:1} }
+        .fin-modal-overlay { animation: fin-overlay-in .2s ease both; backdrop-filter:blur(2px); }
+        .fin-modal-card { animation: fin-modal-in .32s cubic-bezier(.2,.8,.25,1) both; }
+        .fin-modal-head { background:linear-gradient(135deg,#052e16 0%,#064e3b 45%,#065f46 100%); position:relative; overflow:hidden; }
+        .fin-modal-head::after { content:""; position:absolute; top:-60%; right:-15%; width:160px; height:160px; border-radius:50%; background:radial-gradient(circle,rgba(74,222,128,.3),transparent 70%); pointer-events:none; }
+        .fin-type-btn { position:relative; flex:1; padding:13px 10px; border-radius:14px; font-size:12.5px; font-weight:600; border:1.5px solid #e5e7eb; background:#fff; color:#94a3b8; cursor:pointer; transition:all .18s; overflow:hidden; }
+        .fin-type-btn.active-income { border-color:#16a34a; background:linear-gradient(135deg,#f0fdf4,#dcfce7); color:#15803d; box-shadow:0 4px 14px rgba(22,163,74,.18); transform:translateY(-1px); }
+        .fin-type-btn.active-expense { border-color:#dc2626; background:linear-gradient(135deg,#fef2f2,#fee2e2); color:#b91c1c; box-shadow:0 4px 14px rgba(220,38,38,.16); transform:translateY(-1px); }
+        .fin-type-btn:hover:not(.active-income):not(.active-expense) { border-color:#cbd5e1; color:#64748b; }
+        .fin-pay-btn { padding:7px 6px; border-radius:10px; font-size:10px; font-weight:600; border:1.5px solid #e2e8f0; background:#fff; color:#64748b; cursor:pointer; transition:all .15s; }
+        .fin-pay-btn.active { background:linear-gradient(135deg,#1d4ed8,#2563eb); color:#fff; border-color:transparent; box-shadow:0 4px 12px rgba(37,99,235,.3); transform:translateY(-1px); }
+        .fin-input { width:100%; padding:9px 12px; border:1.5px solid #eef0f2; border-radius:12px; font-size:12px; transition:border-color .15s, box-shadow .15s; outline:none; }
+        .fin-input:focus { border-color:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,.12); }
+        .fin-save-btn { background:linear-gradient(135deg,#064e3b,#16a34a); color:#fff; transition:transform .15s, box-shadow .15s; box-shadow:0 4px 16px rgba(22,163,74,.3); position:relative; overflow:hidden; }
+        .fin-save-btn:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(22,163,74,.4); }
+        .fin-save-btn:active { transform:translateY(0) scale(.98); }
+        .fin-cancel-btn { transition:all .15s; }
+        .fin-cancel-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
       `}</style>
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
@@ -257,7 +279,7 @@ export default function FinancePage() {
               <h1 style={{color:"#fff",fontSize:19,fontWeight:700,margin:0}}>💰 Молия</h1>
               <p style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:4}}>{visibleFinanceTx.length} амалиёт · Баланс: <span style={{color:totalBalance>=0?"#86efac":"#fca5a5",fontWeight:700}}>{fmtM(totalBalance)}</span></p>
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn" style={{padding:"10px 18px",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}>+ Амалиёт</button>}
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn" style={{padding:"10px 18px",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}><span>＋ Амалиёт</span></button>}
           </div>
         </div>
 
@@ -1034,63 +1056,63 @@ function AddTxModal({projects,ALL_CATS,ALL_OBJS,stock,suppliers,onClose,onAdd,us
   };
 
   return(
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 sticky top-0 bg-white">
-          <span className="text-[14px] font-semibold">+ Амалиёти нав</span>
-          <button onClick={onClose} className="text-gray-400 text-xl hover:text-gray-600">✕</button>
+    <div className="fin-modal-overlay fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="fin-modal-card bg-white rounded-2xl w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fin-modal-head flex items-center justify-between px-5 py-4 sticky top-0 z-10">
+          <span style={{color:"#fff",fontSize:14,fontWeight:700,position:"relative",zIndex:1}}>💰 Амалиёти нав</span>
+          <button onClick={onClose} style={{color:"rgba(255,255,255,.7)",fontSize:20,position:"relative",zIndex:1,lineHeight:1}} className="hover:text-white transition-colors">✕</button>
         </div>
         <div className="p-5 space-y-3">
           <div className="flex gap-2">
             {(["income","expense"] as const).map(t=>(
               <button key={t} onClick={()=>{ff("type")(t);ff("category")(t==="income"?"sales":"purchase");}}
-                className={`flex-1 py-2.5 rounded-xl text-[12px] font-medium border transition-all ${form.type===t?t==="income"?"bg-green-50 text-green-700 border-green-200":"bg-red-50 text-red-700 border-red-200":"border-gray-100 text-gray-400 hover:bg-gray-50"}`}>
+                className={`fin-type-btn ${form.type===t?(t==="income"?"active-income":"active-expense"):""}`}>
                 {t==="income"?"💰 Даромад":"💸 Харҷ / Харид"}
               </button>
             ))}
           </div>
           <div><label className="text-[11px] text-gray-400 block mb-1">Категория</label>
-            <select className={inp} value={form.category} onChange={e=>ff("category")(e.target.value)}>
+            <select className="fin-input" value={form.category} onChange={e=>ff("category")(e.target.value)}>
               {cats.map(([k,v]:any)=><option key={k} value={k}>{v.label}</option>)}
             </select></div>
           {isPurchase&&(
-            <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
+            <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2 fin-fade-up">
               <div className="text-[11px] font-semibold text-blue-700">📦 Маводи харидашуда → Анбор</div>
-              <select className={inp} value={form.stockItemId} onChange={e=>ff("stockItemId")(e.target.value)}>
+              <select className="fin-input" value={form.stockItemId} onChange={e=>ff("stockItemId")(e.target.value)}>
                 <option value="">— Мол интихоб кунед —</option>
                 {stock?.map((s:any)=><option key={s.id} value={s.id}>{s.icon} {s.name} · {s.currentQty} {s.unit}</option>)}
               </select>
               <div className="grid grid-cols-2 gap-2">
-                <div><label className="text-[10px] text-gray-500 block mb-1">Миқдор</label><input type="number" className={inp} value={form.stockQty} onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/></div>
-                <div><label className="text-[10px] text-gray-500 block mb-1">Нарх/ягон</label><input type="number" className={inp} value={form.stockPrice} onChange={e=>ff("stockPrice")(e.target.value)} placeholder={String(selectedStock?.pricePerUnit||0)}/></div>
+                <div><label className="text-[10px] text-gray-500 block mb-1">Миқдор</label><input type="number" className="fin-input" value={form.stockQty} onChange={e=>ff("stockQty")(e.target.value)} placeholder="0"/></div>
+                <div><label className="text-[10px] text-gray-500 block mb-1">Нарх/ягон</label><input type="number" className="fin-input" value={form.stockPrice} onChange={e=>ff("stockPrice")(e.target.value)} placeholder={String(selectedStock?.pricePerUnit||0)}/></div>
               </div>
-              {form.stockQty&&unitPrice>0&&<div className="text-[12px] font-semibold text-blue-800 bg-white rounded-lg px-3 py-2">💰 Ҷамъ: {(+form.stockQty*unitPrice).toLocaleString()} TJS</div>}
+              {form.stockQty&&unitPrice>0&&<div className="text-[12px] font-semibold text-blue-800 bg-white rounded-lg px-3 py-2 fin-fade-up">💰 Ҷамъ: {(+form.stockQty*unitPrice).toLocaleString()} TJS</div>}
               <div><label className="text-[10px] text-gray-500 block mb-1">Ҳолати пардохт</label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {([["paid","✅ Пардохт"],["debt","🔴 Қарз"],["advance","⬆️ Аванс"]] as const).map(([v,l])=>(
                     <button key={v} type="button" onClick={()=>ff("paymentStatus")(v)}
-                      className={`py-1.5 rounded-lg text-[10px] font-medium border transition-all ${form.paymentStatus===v?"bg-blue-600 text-white border-blue-600":"bg-white border-gray-200 text-gray-500"}`}>{l}</button>
+                      className={`fin-pay-btn ${form.paymentStatus===v?"active":""}`}>{l}</button>
                   ))}
                 </div></div>
-              {form.paymentStatus==="advance"&&<div><label className="text-[10px] text-gray-500 block mb-1">Аванс миқдор</label><input type="number" className={inp} value={form.paidAmount} onChange={e=>ff("paidAmount")(e.target.value)} placeholder="0"/></div>}
-              {form.paymentStatus==="debt"&&<div className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2">⚠️ Товар ба анбор меравад, қарз дар Кредиторка зафт мешавад</div>}
-              <select className={inp} value={form.stockSuppId} onChange={e=>ff("stockSuppId")(e.target.value)}>
+              {form.paymentStatus==="advance"&&<div className="fin-fade-up"><label className="text-[10px] text-gray-500 block mb-1">Аванс миқдор</label><input type="number" className="fin-input" value={form.paidAmount} onChange={e=>ff("paidAmount")(e.target.value)} placeholder="0"/></div>}
+              {form.paymentStatus==="debt"&&<div className="text-[11px] text-amber-700 bg-amber-50 rounded-lg px-3 py-2 fin-fade-up">⚠️ Товар ба анбор меравад, қарз дар Кредиторка зафт мешавад</div>}
+              <select className="fin-input" value={form.stockSuppId} onChange={e=>ff("stockSuppId")(e.target.value)}>
                 <option value="">— Таъминкор —</option>
                 {suppliers?.map((s:any)=><option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
           )}
-          {!isPurchase&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" className={inp} value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>}
-          <div><label className="text-[11px] text-gray-400 block mb-1">{isPurchase?"Қайд (ихтиёрӣ)":"Тавсиф*"}</label><input className={inp} value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder={isPurchase?"Иловагӣ...":"Тавсиф..."}/></div>
-          <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className={inp} value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+          {!isPurchase&&<div><label className="text-[11px] text-gray-400 block mb-1">Маблағ (TJS)*</label><input type="number" className="fin-input" value={form.amount} onChange={e=>ff("amount")(e.target.value)} placeholder="0"/></div>}
+          <div><label className="text-[11px] text-gray-400 block mb-1">{isPurchase?"Қайд (ихтиёрӣ)":"Тавсиф*"}</label><input className="fin-input" value={form.description} onChange={e=>ff("description")(e.target.value)} placeholder={isPurchase?"Иловагӣ...":"Тавсиф..."}/></div>
+          <div><label className="text-[11px] text-gray-400 block mb-1">Объект</label><select className="fin-input" value={form.projectId} onChange={e=>ff("projectId")(e.target.value)}><option value="">—</option>{ALL_OBJS.map((o:any)=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className={inp} value={form.date} onChange={e=>ff("date")(e.target.value)}/></div>
-            <div><label className="text-[11px] text-gray-400 block mb-1">Усул</label><select className={inp} value={form.method} onChange={e=>ff("method")(e.target.value)}><option>Ғайринақдӣ</option><option>Нақдӣ</option><option>Бартер</option></select></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Сана</label><input type="date" className="fin-input" value={form.date} onChange={e=>ff("date")(e.target.value)}/></div>
+            <div><label className="text-[11px] text-gray-400 block mb-1">Усул</label><select className="fin-input" value={form.method} onChange={e=>ff("method")(e.target.value)}><option>Ғайринақдӣ</option><option>Нақдӣ</option><option>Бартер</option></select></div>
           </div>
         </div>
         <div className="px-5 pb-5 flex gap-2 sticky bottom-0 bg-white border-t border-gray-50 pt-3">
-          <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-[12px]">Бекор</button>
-          <button onClick={save} className="flex-1 py-2.5 fin-btn-grad text-white rounded-xl text-[12px] font-semibold hover:bg-gray-800">
+          <button onClick={onClose} className="fin-cancel-btn flex-1 py-2.5 border border-gray-200 rounded-xl text-[12px] text-gray-500">Бекор</button>
+          <button onClick={save} className="fin-save-btn flex-1 py-2.5 rounded-xl text-[12px] font-semibold border-none cursor-pointer">
             {isPurchase?form.paymentStatus==="debt"?"💾 Сабт → Қарз":form.paymentStatus==="advance"?"💾 Аванс":"💾 Сабт → Анбор":"💾 Сабт"}
           </button>
         </div>
