@@ -233,7 +233,24 @@ export default function FinancePage() {
         @keyframes crm-fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
         @keyframes crm-num-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
         @keyframes fin-shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+        @keyframes fin-hero-pan { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+        @keyframes fin-orb-float { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-14px,18px)} }
+        @keyframes fin-orb-float2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(16px,-14px)} }
         .fin-fade-up { animation: crm-fade-up .5s ease both; }
+        .fin-hero { background:linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d); background-size:300% 300%; animation:fin-hero-pan 14s ease infinite; box-shadow:0 14px 40px rgba(21,128,61,.28); }
+        .fin-hero-orb { animation: fin-orb-float 9s ease-in-out infinite; }
+        .fin-hero-orb2 { animation: fin-orb-float2 11s ease-in-out infinite; }
+        .fin-glass-tile { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:12px 14px; backdrop-filter:blur(6px); transition:transform .2s, background .2s; }
+        .fin-glass-tile:hover { transform:translateY(-3px); background:rgba(255,255,255,.18); }
+        .fin-cta-btn-light { background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.35); color:#fff; padding:10px 18px; border-radius:12px; font-size:12px; font-weight:700; cursor:pointer; backdrop-filter:blur(6px); transition:all .18s; position:relative; overflow:hidden; }
+        .fin-cta-btn-light::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%); background-size:200% 100%; animation: fin-shimmer 2.6s ease-in-out infinite; }
+        .fin-cta-btn-light span { position:relative; z-index:1; }
+        .fin-cta-btn-light:hover { background:rgba(255,255,255,.28); transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.15); }
+        .fin-nav-wrap { display:flex; justify-content:center; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .fin-nav-track { display:inline-flex; gap:2px; background:#fff; border:1px solid #eef0f2; border-radius:14px; padding:4px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+        .fin-nav-tab { padding:8px 15px; border-radius:10px; font-size:11.5px; white-space:nowrap; border:none; cursor:pointer; font-family:inherit; color:#94a3b8; font-weight:500; background:transparent; transition:all .2s; position:relative; }
+        .fin-nav-tab:hover { color:#16a34a; background:rgba(22,163,74,.06); }
+        .fin-nav-tab.active { color:#fff; font-weight:700; background:linear-gradient(135deg,#15803d,#22c55e); box-shadow:0 4px 14px rgba(34,197,94,.35); }
         .fin-stat-card { background:#fff; border:1px solid #f1f5f9; border-radius:16px; padding:12px 16px; position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s; }
         .fin-stat-card:hover { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.07); }
         .fin-tab-pill { padding:6px 12px; border-radius:10px; font-size:11px; white-space:nowrap; flex-shrink:0; border:none; cursor:pointer; font-family:inherit; transition:all .15s; background:transparent; color:#6b7280; font-weight:400; }
@@ -268,81 +285,77 @@ export default function FinancePage() {
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
 
-        {/* Hero header */}
-        <div className="fin-fade-up" style={{borderRadius:20,padding:"20px 24px",marginBottom:16,position:"relative",overflow:"hidden",
-          background:"linear-gradient(135deg,#052e16 0%,#064e3b 40%,#065f46 65%,#047857 100%)"}}>
-          <div style={{position:"absolute",inset:0,overflow:"hidden",pointerEvents:"none"}}>
-            <div style={{position:"absolute",top:"-40%",right:"-10%",width:280,height:280,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
-          </div>
+        {/* ── Vibrant hero — title + ratio + glass stat tiles ── */}
+        <div className="fin-fade-up fin-hero" style={{borderRadius:22,padding:"22px 24px",marginBottom:16,position:"relative",overflow:"hidden"}}>
+          <div className="fin-hero-orb" style={{position:"absolute",top:"-45%",right:"-8%",width:300,height:300,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.35),transparent 70%)",pointerEvents:"none"}}/>
+          <div className="fin-hero-orb2" style={{position:"absolute",bottom:"-50%",left:"10%",width:220,height:220,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,.18),transparent 70%)",pointerEvents:"none"}}/>
+
           <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
             <div>
-              <h1 style={{color:"#fff",fontSize:19,fontWeight:700,margin:0}}>💰 Молия</h1>
-              <p style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:4}}>{visibleFinanceTx.length} амалиёт · Баланс: <span style={{color:totalBalance>=0?"#86efac":"#fca5a5",fontWeight:700}}>{fmtM(totalBalance)}</span></p>
+              <h1 style={{color:"#fff",fontSize:20,fontWeight:800,margin:0,letterSpacing:-.3}}>💰 Молия</h1>
+              <p style={{color:"rgba(255,255,255,.85)",fontSize:11.5,marginTop:4}}>{visibleFinanceTx.length} амалиёт · Баланс: <span style={{color:"#fff",fontWeight:800}}>{fmtM(totalBalance)}</span></p>
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn" style={{padding:"10px 18px",color:"#fff",borderRadius:12,fontSize:12,fontWeight:600,border:"none",cursor:"pointer"}}><span>＋ Амалиёт</span></button>}
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light"><span>＋ Амалиёти нав</span></button>}
           </div>
-        </div>
 
-        {/* ── Financial pulse — graphical KPI panel ───────────── */}
-        <div className="fin-fade-up" style={{animationDelay:".06s",background:"#fff",border:"1px solid #f1f5f9",borderRadius:20,padding:"18px 20px",marginBottom:14,position:"relative",overflow:"hidden"}}>
           {/* Income vs Expense ratio bar */}
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
-            <span style={{fontSize:11,fontWeight:700,color:"#16a34a"}}>📈 Даромад {fmtShort(allIncome)}</span>
-            <span style={{fontSize:10,color:"#94a3b8",fontWeight:600}}>ТАНОСУБИ ҶОРӢ</span>
-            <span style={{fontSize:11,fontWeight:700,color:"#dc2626"}}>📉 Харҷ {fmtShort(allExpense)}</span>
-          </div>
-          <div style={{height:10,borderRadius:6,overflow:"hidden",display:"flex",background:"#f1f5f9"}}>
-            <div className="fin-fade-up" style={{height:"100%",width:kpiActive?`${(allIncome+allExpense)?(allIncome/(allIncome+allExpense||1))*100:50}%`:"0%",background:"linear-gradient(90deg,#16a34a,#4ade80)",transition:"width 1s cubic-bezier(.2,.8,.25,1)",borderRadius:"6px 0 0 6px"}}/>
-            <div className="fin-fade-up" style={{height:"100%",flex:1,background:"linear-gradient(90deg,#fca5a5,#dc2626)",transition:"width 1s cubic-bezier(.2,.8,.25,1)"}}/>
+          <div style={{position:"relative",zIndex:1,marginTop:18}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+              <span style={{fontSize:11,fontWeight:700,color:"#fff"}}>📈 Даромад {fmtShort(allIncome)}</span>
+              <span style={{fontSize:9,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1}}>ТАНОСУБИ ҶОРӢ</span>
+              <span style={{fontSize:11,fontWeight:700,color:"#fff"}}>Харҷ {fmtShort(allExpense)} 📉</span>
+            </div>
+            <div style={{height:9,borderRadius:6,overflow:"hidden",display:"flex",background:"rgba(255,255,255,.18)"}}>
+              <div style={{height:"100%",width:kpiActive?`${(allIncome+allExpense)?(allIncome/(allIncome+allExpense||1))*100:50}%`:"0%",background:"linear-gradient(90deg,#bbf7d0,#fff)",transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",borderRadius:"6px 0 0 6px"}}/>
+              <div style={{height:"100%",flex:1,background:"rgba(127,29,29,.55)",transition:"width 1.1s cubic-bezier(.2,.8,.25,1)"}}/>
+            </div>
           </div>
 
-          {/* 4 stat tiles with mini progress bars */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+          {/* Glass stat tiles */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4" style={{position:"relative",zIndex:1}}>
             {[
-              {l:"Даромад TJS",      v:allIncome,     c:"#16a34a", grad:"linear-gradient(135deg,#f0fdf4,#dcfce7)", icon:"📈"},
-              {l:"Харҷ TJS",         v:allExpense,    c:"#dc2626", grad:"linear-gradient(135deg,#fef2f2,#fee2e2)", icon:"📉"},
-              {l:"Таъминотчиён",     v:agentTotal,    c:"#db2777", grad:"linear-gradient(135deg,#fdf2f8,#fce7f3)", icon:"🚚"},
-              {l:"Баланс TJS",       v:totalBalance,  c:totalBalance>=0?"#2563eb":"#dc2626", grad:totalBalance>=0?"linear-gradient(135deg,#eff6ff,#dbeafe)":"linear-gradient(135deg,#fef2f2,#fee2e2)", icon:"💼"},
+              {l:"Даромад TJS",      v:allIncome,     icon:"📈"},
+              {l:"Харҷ TJS",         v:allExpense,    icon:"📉"},
+              {l:"Таъминотчиён",     v:agentTotal,    icon:"🚚"},
+              {l:"Баланс TJS",       v:totalBalance,  icon:"💼"},
             ].map((k,i)=>{
               const maxV=Math.max(allIncome,allExpense,agentTotal,Math.abs(totalBalance),1);
               const pct=Math.min(100,Math.abs(k.v)/maxV*100);
               return (
-              <div key={k.l} className="fin-stat-card fin-fade-up" style={{animationDelay:`${0.1+i*0.07}s`,background:k.grad,border:"1px solid rgba(0,0,0,.04)"}}>
+              <div key={k.l} className="fin-glass-tile fin-fade-up" style={{animationDelay:`${0.1+i*0.06}s`}}>
                 <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                  <span style={{fontSize:18}}>{k.icon}</span>
-                  <span style={{fontSize:9,color:"#94a3b8",fontWeight:600,letterSpacing:.3}}>{k.l}</span>
+                  <span style={{fontSize:17}}>{k.icon}</span>
+                  <span style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:600,letterSpacing:.3}}>{k.l}</span>
                 </div>
-                <div style={{fontSize:16,fontWeight:800,color:k.c,marginTop:6}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
-                <div style={{height:5,borderRadius:4,background:"rgba(0,0,0,.06)",marginTop:8,overflow:"hidden"}}>
-                  <div style={{height:"100%",width:kpiActive?`${pct}%`:"0%",background:k.c,borderRadius:4,transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",transitionDelay:`${0.15+i*0.07}s`}}/>
+                <div style={{fontSize:16,fontWeight:800,color:"#fff",marginTop:6}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtM(n)}/></div>
+                <div style={{height:4,borderRadius:4,background:"rgba(255,255,255,.18)",marginTop:8,overflow:"hidden"}}>
+                  <div style={{height:"100%",width:kpiActive?`${pct}%`:"0%",background:"#fff",borderRadius:4,transition:"width 1.1s cubic-bezier(.2,.8,.25,1)",transitionDelay:`${0.15+i*0.06}s`}}/>
                 </div>
               </div>
             );})}
           </div>
 
-          {/* USD mini-strip */}
-          <div className="grid grid-cols-3 gap-2 mt-3">
+          {/* USD mini-strip — subtle glass pills */}
+          <div className="flex flex-wrap gap-2 mt-3" style={{position:"relative",zIndex:1}}>
             {[
-              {l:"Даромад USD", v:incUSD,  c:"#16a34a", icon:"💵"},
-              {l:"Харҷ USD",    v:expUSD,  c:"#dc2626", icon:"💸"},
-              {l:"Баланс USD",  v:balUSD,  c:balUSD>=0?"#2563eb":"#dc2626", icon:"🏦"},
+              {l:"Даромад USD", v:incUSD,  icon:"💵"},
+              {l:"Харҷ USD",    v:expUSD,  icon:"💸"},
+              {l:"Баланс USD",  v:balUSD,  icon:"🏦"},
             ].map((k,i)=>(
-              <div key={k.l} className="fin-fade-up" style={{background:"rgba(59,130,246,.04)",border:"1px solid rgba(59,130,246,.12)",borderRadius:12,padding:"8px 14px",display:"flex",alignItems:"center",gap:8,animationDelay:`${0.4+i*0.06}s`}}>
-                <span style={{fontSize:14}}>{k.icon}</span>
-                <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>{k.l}</div>
-                  <div style={{fontSize:13,fontWeight:800,color:k.c}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></div>
-                </div>
+              <div key={k.l} className="fin-fade-up" style={{background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.14)",borderRadius:10,padding:"6px 12px",display:"flex",alignItems:"center",gap:7,animationDelay:`${0.36+i*0.05}s`}}>
+                <span style={{fontSize:12}}>{k.icon}</span>
+                <span style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:600}}>{k.l}</span>
+                <span style={{fontSize:12,fontWeight:800,color:"#fff"}}><FinAnimNum value={k.v} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Tabs — centered */}
-        <div style={{display:"flex",justifyContent:"center",marginBottom:16,overflowX:"auto",paddingBottom:4}}>
-          <div style={{display:"flex",gap:4,flexWrap:"nowrap",background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:4,boxShadow:"0 1px 4px rgba(0,0,0,.04)"}}>
+        {/* ── Tabs — sleek underline nav ───────────────────────── */}
+        <div className="fin-nav-wrap mb-5">
+          <div className="fin-nav-track">
             {TABS.map(([k,l])=>(
-              <button key={k} onClick={()=>setTab(k)} className={`fin-tab-pill${tab===k?" active":""}`}>{l}</button>
+              <button key={k} onClick={()=>setTab(k)} className={`fin-nav-tab${tab===k?" active":""}`}>{l}</button>
             ))}
           </div>
         </div>
