@@ -156,6 +156,43 @@ export default function WarehousePage() {
           }
           .wh-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.09)}
           .wh-kpi-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+
+          /* ── Side nav (vertical tab rail) ── */
+          .wh-side-nav{
+            display:flex;flex-direction:column;gap:6px;
+            background:#fff;border:1px solid #e8e8e5;border-radius:20px;
+            padding:10px;box-shadow:0 1px 8px rgba(0,0,0,.05);
+            position:sticky;top:84px;
+          }
+          .wh-side-tab{
+            position:relative;display:flex;align-items:center;gap:12px;
+            padding:12px 16px 12px 14px;border-radius:14px;border:none;cursor:pointer;
+            background:transparent;color:#6b7280;font-family:inherit;font-size:13px;font-weight:600;
+            text-align:left;width:200px;transition:background .2s,color .2s,transform .15s;
+            overflow:hidden;
+          }
+          .wh-side-tab:hover{background:#f8fafc;color:#16a34a;transform:translateX(2px)}
+          .wh-side-tab .wh-side-ic{
+            width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+            font-size:18px;flex-shrink:0;background:#f1f5f9;transition:background .2s,transform .25s;
+          }
+          .wh-side-tab.active{
+            background:linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d);
+            background-size:300% 300%;animation:hero-pan 14s ease infinite;
+            color:#fff;box-shadow:0 8px 22px rgba(22,163,74,.35);
+            transform:translateX(4px);
+          }
+          .wh-side-tab.active .wh-side-ic{background:rgba(255,255,255,.2);transform:scale(1.08) rotate(-6deg)}
+          .wh-side-tab.active::before{
+            content:"";position:absolute;left:0;top:10%;bottom:10%;width:4px;border-radius:4px;
+            background:#fff;opacity:.85;
+          }
+          .wh-side-tab .wh-side-arrow{margin-left:auto;font-size:13px;opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .2s}
+          .wh-side-tab.active .wh-side-arrow{opacity:1;transform:translateX(0)}
+          @media (max-width: 860px){
+            .wh-side-nav{flex-direction:row;position:static;width:100%;overflow-x:auto;top:auto}
+            .wh-side-tab{width:auto;white-space:nowrap}
+          }
         `}</style>
 
         <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:20}}>
@@ -187,13 +224,19 @@ export default function WarehousePage() {
           ))}
         </div>
 
-        {/* Tabs */}
-        <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          {[["stock","🏪",  "wh_tab_stock"],["history","📋","wh_tab_history"],["suppliers","🤝","wh_tab_suppliers"]].map(([k,icon,key])=>(
-            <button key={k} onClick={()=>setTab(k)}
-              className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500 hover:text-gray-700"}`}>{icon} {tr(key,lang)}</button>
-          ))}
-        </div>
+        {/* Side-nav + content layout */}
+        <div style={{display:"flex",gap:20,alignItems:"flex-start"}}>
+          <aside className="wh-side-nav wh-fade-up">
+            {[["stock","🏪","wh_tab_stock"],["history","📋","wh_tab_history"],["suppliers","🤝","wh_tab_suppliers"]].map(([k,icon,key])=>(
+              <button key={k} onClick={()=>setTab(k)} className={`wh-side-tab${tab===k?" active":""}`}>
+                <span className="wh-side-ic">{icon}</span>
+                <span>{tr(key,lang)}</span>
+                <span className="wh-side-arrow">→</span>
+              </button>
+            ))}
+          </aside>
+
+          <div style={{flex:1,minWidth:0}}>
 
         {/* ── STOCK TAB ── */}
         {tab==="stock"&&(
@@ -318,6 +361,9 @@ export default function WarehousePage() {
           <SuppliersPanel suppliers={suppliers} canEdit={canEdit} isAdmin={isAdmin}
             addSupplier={addSupplier} updateSupplier={updateSupplier} deleteSupplier={deleteSupplier}/>
         )}
+
+          </div>
+        </div>
 
         {/* Modals */}
         {showIn&&<StockInModal itemId={showIn} stock={stock} suppliers={suppliers}
