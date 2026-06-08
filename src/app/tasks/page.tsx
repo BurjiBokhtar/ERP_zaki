@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 
 import { useStore } from "@/lib/store";
 import { today } from "@/lib/utils";
@@ -26,6 +28,7 @@ export default function TasksPage() {
   const { tasks, addTask, updateTaskStatus, projects } = useStore();
   const { users: authUsers } = useAuthStore();
   const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
   if (!mounted) return null;
   if (!isLoggedIn) { return null; }
   const filtered = tasks.filter(t => filter === "all" ? true : t.status === filter);
@@ -36,7 +39,7 @@ export default function TasksPage() {
       <Navbar />
       <div className="max-w-5xl mx-auto px-6 py-6">
         <div className="flex items-center justify-between mb-5">
-          <div><h1 className="text-[18px] font-semibold">Вазифаҳо</h1><p className="text-[12px] text-gray-400 mt-1">{tasks.length} умумӣ · {overdue > 0 ? `${overdue} таъхир` : "Ҳамаи мӯҳлатҳо меъёр"}</p></div>
+          <div><h1 className="text-[18px] font-semibold">{tr("page_title_tasks",lang)}</h1><p className="text-[12px] text-gray-400 mt-1">{tasks.length} умумӣ · {overdue > 0 ? `${overdue} таъхир` : "Ҳамаи мӯҳлатҳо меъёр"}</p></div>
           {hasAccess("tasks", "edit") && <button onClick={() => setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium hover:bg-gray-800">+ Вазифаи нав</button>}
         </div>
         <div className="grid grid-cols-4 gap-3 mb-5">
@@ -45,7 +48,7 @@ export default function TasksPage() {
           ))}
         </div>
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          {([["all","Ҳама"],["todo","Нашуд"],["in_progress","Дар иҷро"],["done","Шуд"]] as const).map(([k,l])=>(
+          {([["all",tr("tasks_filter_all",lang)],["todo",tr("tasks_filter_todo",lang)],["in_progress",tr("tasks_filter_progress",lang)],["done",tr("tasks_filter_done",lang)]] as const).map(([k,l])=>(
             <button key={k} onClick={()=>setFilter(k)} className={`px-4 py-1.5 rounded-lg text-[12px] transition-all ${filter===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
           ))}
         </div>

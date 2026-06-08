@@ -3,6 +3,8 @@ import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useAuthStore, DEFAULT_ACCESS } from "@/lib/authStore";
 import { useStore } from "@/lib/store";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { supabase, isConfigured } from "@/lib/supabase";
 import { COMPANY } from "@/lib/company";
 import type { ModuleKey, AccessLevel, AuthUser } from "@/lib/authStore";
@@ -66,6 +68,7 @@ export default function AdminPage() {
   },[]);
 
   const { users, currentUser, hasAccess, deleteUser , isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
   const { projects, usdRate, rubRate, initialBalance, setRates:saveRates, setInitialBalance } = useStore();
 
   useEffect(()=>{ if(!mounted)return; setRates({usd:usdRate,rub:rubRate}); setBalance({cash:initialBalance?.cash??0,card:initialBalance?.card??0}); },[mounted]);
@@ -107,8 +110,8 @@ export default function AdminPage() {
         </div>
 
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          {[["users","👥 Корбарон"],["settings","⚙️ Танзимот"]].map(([k,l])=>(
-            <button key={k} onClick={()=>setTab(k)} className={`px-5 py-2.5 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{l}</button>
+          {[["users","👥",tr("users_tab_users",lang)],["settings","⚙️",tr("users_tab_settings",lang)]].map(([k,icon,l])=>(
+            <button key={k} onClick={()=>setTab(k)} className={`px-5 py-2.5 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500"}`}>{icon} {l}</button>
           ))}
         </div>
 

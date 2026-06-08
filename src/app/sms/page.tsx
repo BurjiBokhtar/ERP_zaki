@@ -3,6 +3,8 @@ import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 
 // ── Types ──────────────────────────────────────────────────
 interface SmsConfig { apiKey: string; senderName: string; }
@@ -118,6 +120,7 @@ export default function SmsPage() {
   }, []);
 
   const { isLoggedIn, hasAccess, currentUser } = useAuthStore();
+  const { lang } = useLangStore();
   const { payments, contracts } = useStore();
   const allApts = Object.values(useStore.getState().aptsByProject || {}).flat() as any[];
 
@@ -307,10 +310,10 @@ export default function SmsPage() {
 
   const inp = "w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px] focus:outline-none focus:border-gray-300";
   const TABS = [
-    ["queue","📤 Навбат"],
-    ["history","📋 Таърих"],
-    ["templates","✏️ Шаблонҳо"],
-    ["settings","⚙️ Танзимот"],
+    ["queue",     "📤", tr("sms_tab_queue",lang)],
+    ["history",   "📋", tr("sms_tab_history",lang)],
+    ["templates", "✏️", tr("sms_tab_templates",lang)],
+    ["settings",  "⚙️", tr("sms_tab_settings",lang)],
   ];
 
   return (
@@ -321,7 +324,7 @@ export default function SmsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
-            <h1 className="text-[18px] font-semibold">💬 SMS</h1>
+            <h1 className="text-[18px] font-semibold">💬 {tr("page_title_sms",lang)}</h1>
             <p className="text-[12px] text-gray-400 mt-0.5">payom.tj · {config.senderName}</p>
           </div>
           <div className="flex gap-2">
@@ -349,10 +352,10 @@ export default function SmsPage() {
 
         {/* Tabs */}
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          {TABS.map(([k,l]) => (
+          {TABS.map(([k,icon,l]) => (
             <button key={k} onClick={() => setTab(k as any)}
               className={`px-4 py-2 rounded-lg text-[12px] font-medium transition-all ${tab===k?"bg-white shadow-sm text-[#1a1a1a]":"text-gray-500 hover:text-gray-700"}`}>
-              {l}
+              {icon} {l}
             </button>
           ))}
         </div>

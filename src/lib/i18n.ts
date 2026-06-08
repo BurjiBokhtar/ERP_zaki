@@ -168,6 +168,41 @@ export const TRANSLATIONS: Record<string, Record<Lang, string>> = {
   page_title_crm:        { tj:"Фурӯши хонаҳо",  ru:"Продажи квартир", en:"Apartment Sales" },
   page_title_production: { tj:"Истеҳсолот",     ru:"Производство",  en:"Production"  },
   page_title_warehouse:  { tj:"Анбор",          ru:"Склад",         en:"Warehouse"   },
+  page_title_sms:        { tj:"СМС",            ru:"СМС",           en:"SMS"         },
+  page_title_tasks:      { tj:"Вазифаҳо",       ru:"Задачи",        en:"Tasks"       },
+  page_title_users:      { tj:"Корбарон",       ru:"Пользователи",  en:"Users"       },
+  page_title_log:        { tj:"Журнали амалиёт", ru:"Журнал действий", en:"Activity log" },
+
+  /* ── CRM: tab names ── */
+  crm_tab_chess:     { tj:"Шахматка",      ru:"Шахматка",      en:"Chess board"   },
+  crm_tab_clients:   { tj:"Мизоҷон",       ru:"Клиенты",       en:"Clients"       },
+  crm_tab_setup:     { tj:"Созиш",         ru:"Настройки",     en:"Setup"         },
+
+  /* ── Production: tab names ── */
+  prod_tab_orders:    { tj:"Дархостҳо",     ru:"Заказы",        en:"Orders"        },
+  prod_tab_materials: { tj:"Ашёи хом",      ru:"Сырьё",         en:"Materials"     },
+  prod_tab_new:       { tj:"Дархости нав",  ru:"Новый заказ",   en:"New order"     },
+
+  /* ── Warehouse: tab names ── */
+  wh_tab_stock:      { tj:"Захира",        ru:"Склад",         en:"Stock"         },
+  wh_tab_history:    { tj:"Таърих",        ru:"История",       en:"History"       },
+  wh_tab_suppliers:  { tj:"Таъминкорон",   ru:"Поставщики",    en:"Suppliers"     },
+
+  /* ── SMS: tab names ── */
+  sms_tab_queue:      { tj:"Навбат",        ru:"Очередь",       en:"Queue"         },
+  sms_tab_history:    { tj:"Таърих",        ru:"История",       en:"History"       },
+  sms_tab_templates:  { tj:"Шаблонҳо",      ru:"Шаблоны",       en:"Templates"     },
+  sms_tab_settings:   { tj:"Танзимот",      ru:"Настройки",     en:"Settings"      },
+
+  /* ── Users: tab names ── */
+  users_tab_users:    { tj:"Корбарон",      ru:"Пользователи",  en:"Users"         },
+  users_tab_settings: { tj:"Танзимот",      ru:"Настройки",     en:"Settings"      },
+
+  /* ── Tasks: filters ── */
+  tasks_filter_all:      { tj:"Ҳама",       ru:"Все",           en:"All"           },
+  tasks_filter_todo:     { tj:"Нашуд",      ru:"Не сделано",    en:"To do"         },
+  tasks_filter_progress: { tj:"Дар иҷро",   ru:"В процессе",    en:"In progress"   },
+  tasks_filter_done:     { tj:"Шуд",        ru:"Сделано",       en:"Done"          },
 };
 
 /** Get translation for a key in the current language */

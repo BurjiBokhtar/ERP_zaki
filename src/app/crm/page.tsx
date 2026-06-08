@@ -8,6 +8,8 @@ import type { Apartment, Currency, Project } from "@/types";
 import { aptTotalPrice, numToWords, today } from "@/lib/utils";
 import { exportToExcel } from "@/lib/exportExcel";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
@@ -210,6 +212,7 @@ export default function CrmPage() {
   const store = useStore();
   const { projects, getApts, payments } = store;
   const { currentUser: authUser, hasAccess , isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
   const canEdit = hasAccess("crm", "edit");
 
   // Show only allowed projects
@@ -264,7 +267,7 @@ export default function CrmPage() {
           <div style={{position:"relative",zIndex:1,display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:16}}>
             <div>
               <div style={{fontSize:9,color:"rgba(255,255,255,.5)",fontWeight:700,letterSpacing:3,textTransform:"uppercase",marginBottom:8}}>Модули фурӯш</div>
-              <h1 style={{fontSize:"clamp(20px,3vw,30px)",fontWeight:900,color:"#fff",letterSpacing:-.5,lineHeight:1.1,margin:0}}>Фурӯши хонаҳо</h1>
+              <h1 style={{fontSize:"clamp(20px,3vw,30px)",fontWeight:900,color:"#fff",letterSpacing:-.5,lineHeight:1.1,margin:0}}>{tr("page_title_crm",lang)}</h1>
               <p style={{fontSize:12,color:"rgba(255,255,255,.6)",margin:"6px 0 0"}}>{activeProjects.length} лоиҳа · {totalApts} хона</p>
             </div>
             <div style={{display:"flex",gap:20,flexWrap:"wrap"}}>
@@ -324,8 +327,8 @@ export default function CrmPage() {
         {/* ── Inner tabs ── */}
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           <div style={{display:"flex",gap:2,background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:14,padding:3}}>
-            {[["chess","🏠 Шахматка"],["clients","👥 Мизоҷон"],["setup","⚙️ Созиш"]].map(([k,l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`crm-tab-pill${tab===k?" active":""}`}>{l}</button>
+            {[["chess","🏠","crm_tab_chess"],["clients","👥","crm_tab_clients"],["setup","⚙️","crm_tab_setup"]].map(([k,icon,key]) => (
+              <button key={k} onClick={() => setTab(k)} className={`crm-tab-pill${tab===k?" active":""}`}>{icon} {tr(key,lang)}</button>
             ))}
           </div>
         </div>

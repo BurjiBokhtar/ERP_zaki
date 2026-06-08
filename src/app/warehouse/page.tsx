@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
 import type { StockCategory } from "@/types";
@@ -68,6 +70,7 @@ export default function WarehousePage() {
           addStockIn, addStockOut, addStockItem, updateStockItem, deleteStockItem,
           addSupplier, updateSupplier, deleteSupplier } = useStore();
   const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
   if (!mounted) return null;
   if (!isLoggedIn) { return null; }
 
@@ -103,7 +106,7 @@ export default function WarehousePage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3" style={{position:"relative",zIndex:1}}>
             <div>
-              <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>📦 Анбор — Захираи молҳо</h1>
+              <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>📦 {tr("page_title_warehouse",lang)} — Захираи молҳо</h1>
               <p style={{color:"rgba(255,255,255,.7)",fontSize:12,marginTop:4}}>{stock.length} намуди мол · Умумии арзиш: <span style={{color:"#86efac",fontWeight:700}}>{fmtM(totalValue)}</span></p>
             </div>
           </div>
@@ -186,9 +189,9 @@ export default function WarehousePage() {
 
         {/* Tabs */}
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
-          {[["stock","🏪 Захира"],["history","📋 Таърих"],["suppliers","🤝 Таъминкорон"]].map(([k,l])=>(
+          {[["stock","🏪",  "wh_tab_stock"],["history","📋","wh_tab_history"],["suppliers","🤝","wh_tab_suppliers"]].map(([k,icon,key])=>(
             <button key={k} onClick={()=>setTab(k)}
-              className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500 hover:text-gray-700"}`}>{l}</button>
+              className={`px-4 py-2 rounded-lg text-[12px] transition-all ${tab===k?"bg-white font-medium shadow-sm":"text-gray-500 hover:text-gray-700"}`}>{icon} {tr(key,lang)}</button>
           ))}
         </div>
 

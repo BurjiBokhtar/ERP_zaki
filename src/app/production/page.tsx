@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { COMPANY } from "@/lib/company";
 import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
@@ -51,6 +53,7 @@ export default function ProductionPage() {
   },[]);
   const { batches, materials, stock, addBatch, updateBatch, addShipment, projects, recipes, addRecipe, updateRecipe, addStockIn, suppliers } = useStore();
   const { currentUser, hasAccess , isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
   if(!mounted) return null;
   if (!isLoggedIn) { return null; }
   if (!hasAccess("production","view")) return (
@@ -114,7 +117,7 @@ export default function ProductionPage() {
             <div style={{position:"absolute",top:"-40%",right:"-8%",width:260,height:260,borderRadius:"50%",background:"radial-gradient(circle,rgba(74,222,128,.25),transparent 70%)"}}/>
           </div>
           <div style={{position:"relative",zIndex:1}}>
-            <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>🏭 Истеҳсолот — Заводи Бетон</h1>
+            <h1 style={{color:"#fff",fontSize:18,fontWeight:700,margin:0}}>🏭 {tr("page_title_production",lang)} — Заводи Бетон</h1>
             <p style={{color:"rgba(255,255,255,.7)",fontSize:12,marginTop:4}}>Дархости истеҳсолот · Рейсҳо · Борхат</p>
           </div>
           <div className="flex gap-2 flex-wrap" style={{position:"relative",zIndex:1}}>
@@ -144,9 +147,9 @@ export default function ProductionPage() {
         {/* Tabs — centered */}
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>
           <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:14,padding:3,border:"1px solid #e2e8f0"}}>
-            {[["orders","🏭 Дархостҳо"],["materials","📦 Ашёи хом"],["new","+ Дархости нав"]].map(([k,l])=>(
+            {[["orders","🏭",tr("prod_tab_orders",lang)],["materials","📦",tr("prod_tab_materials",lang)],["new","+",tr("prod_tab_new",lang)]].map(([k,icon,l])=>(
               <button key={k} onClick={()=>setTab(k)} className={`pr-tab-pill${tab===k?" active":""}`}>
-                {l}
+                {icon} {l}
               </button>
             ))}
           </div>

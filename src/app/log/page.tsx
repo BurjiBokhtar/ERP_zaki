@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useAuthStore } from "@/lib/authStore";
+import { useLangStore } from "@/lib/langStore";
+import { t as tr } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { exportToExcel } from "@/lib/exportExcel";
 
@@ -33,6 +35,7 @@ export default function LogPage() {
 
   const { logs } = useStore();
   const { hasAccess, isLoggedIn } = useAuthStore();
+  const { lang } = useLangStore();
 
   if(!mounted||!isLoggedIn) return null;
   if(!hasAccess("log","view")) return (
@@ -80,7 +83,7 @@ export default function LogPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
           <div>
-            <h1 className="text-[18px] font-semibold">Журнали амалиёт</h1>
+            <h1 className="text-[18px] font-semibold">{tr("page_title_log",lang)}</h1>
             <p className="text-[12px] text-gray-400 mt-0.5">
               {filtered.length} из {logs.length} амалиёт
             </p>
