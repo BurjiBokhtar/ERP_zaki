@@ -255,6 +255,56 @@ export default function FinancePage() {
   const weOwe = (stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="debt").reduce((s:number,m:any)=>s+(m.totalCost||0),0);
   const netDebt = owedToUs - weOwe;
 
+  // ── Period report export (PDF / Excel) ────────────────────
+  const exportReportExcel = () => {
+    exportToExcel({
+      sheetName:"Ҳисобот",
+      headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ TJS","Кӣ"],
+      colWidths:[12,10,16,28,18,14,16],
+      rows: periodTx.map((t:any)=>{
+        const p = projects.find((x:any)=>x.id===t.projectId);
+        const cat = ALL_CATS[t.category];
+        return [t.date, t.type==="income"?"Даромад":"Харҷ", cat?.label??t.category, t.description??"", p?.name??"", t.type==="income"?t.amountTJS:-t.amountTJS, t.createdBy??""];
+      }),
+    }, `hisobot-${period}.xlsx`);
+  };
+
+  const exportReportPDF = () => {
+    const iframe=document.createElement("iframe");
+    iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+    document.body.appendChild(iframe);
+    const doc=iframe.contentWindow?.document; if(!doc) return;
+    const rowsHtml = periodTx.map((t:any)=>{
+      const p = projects.find((x:any)=>x.id===t.projectId);
+      const cat = ALL_CATS[t.category];
+      const sum = t.type==="income" ? t.amountTJS : -t.amountTJS;
+      return `<tr><td>${t.date}</td><td>${t.type==="income"?"Даромад":"Харҷ"}</td><td>${cat?.label??t.category}</td><td>${t.description??""}</td><td>${p?.name??"-"}</td><td style="text-align:right;color:${sum<0?"#dc2626":"#15803d"}">${sum.toLocaleString("ru")}</td><td>${t.createdBy??""}</td></tr>`;
+    }).join("");
+    doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ҳисоботи молиявӣ</title><style>
+      @page{size:A4 landscape;margin:10mm}
+      body{font-family:Arial,sans-serif;font-size:11px;color:#1a1a1a}
+      h1{font-size:16px;margin:0 0 4px}
+      p{font-size:11px;color:#64748b;margin:0 0 14px}
+      table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left}
+      th{background:#f1f5f9;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#64748b}
+      .sum{margin-top:14px;display:flex;gap:24px;font-size:12px}
+      .sum b{font-size:14px}
+    </style></head><body>
+      <h1>📊 Ҳисоботи молиявӣ — ${periodLabel}</h1>
+      <p>Бо санаи чоп: ${today()} · Ҳамагӣ амалиёт: ${periodTx.length}</p>
+      <table><thead><tr><th>Сана</th><th>Навъ</th><th>Категория</th><th>Тавсиф</th><th>Объект</th><th style="text-align:right">Маблағ TJS</th><th>Кӣ</th></tr></thead>
+      <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;color:#94a3b8">Маълумот нест</td></tr>`}</tbody></table>
+      <div class="sum">
+        <span>↑ Даромад: <b style="color:#15803d">${pInc.toLocaleString("ru")} TJS</b></span>
+        <span>↓ Харҷ: <b style="color:#dc2626">${pExp.toLocaleString("ru")} TJS</b></span>
+        <span>Тавозун: <b style="color:${(pInc-pExp)>=0?"#15803d":"#dc2626"}">${(pInc-pExp).toLocaleString("ru")} TJS</b></span>
+      </div>
+    </body></html>`);
+    doc.close();
+    setTimeout(()=>{ iframe.contentWindow?.print(); setTimeout(()=>document.body.removeChild(iframe),2000); },400);
+  };
+
   // ── Agent helpers ─────────────────────────────────────────
   const addAgentExp = (e:any) => {
     // Сохраняем в financeTx с agentId — так читает agent/page.tsx
@@ -380,6 +430,26 @@ export default function FinancePage() {
         .fin-white-card.bd-expense { border-left-color:#ef4444; }
         .fin-white-card.bd-cash { border-left-color:#22c55e; }
         .fin-white-card.bd-debt { border-left-color:#f59e0b; }
+
+        /* ── Side action rail (report export buttons) ── */
+        .fin-side-rail {
+          flex:1 1 180px; background:#fff; border:1px solid #f1f5f9; border-radius:18px;
+          padding:14px; display:flex; flex-direction:column; gap:8px; justify-content:center;
+        }
+        .fin-side-rail-label { font-size:9px; color:#94a3b8; font-weight:700; letter-spacing:.5px; text-transform:uppercase; }
+        .fin-side-rail-hint { font-size:9.5px; color:#cbd5e1; margin-top:2px; }
+        .fin-side-btn {
+          display:flex; align-items:center; gap:10px; width:100%;
+          padding:9px 12px; border-radius:12px; border:1px solid #f1f5f9; background:#f8fafc;
+          color:#1a1a1a; font-size:12px; font-weight:600; font-family:inherit; cursor:pointer;
+          transition:transform .15s, box-shadow .15s, background .15s, color .15s;
+        }
+        .fin-side-btn:hover {
+          transform:translateX(3px);
+          background:linear-gradient(115deg,#15803d,#16a34a,#22c55e);
+          color:#fff; box-shadow:0 8px 20px rgba(22,163,74,.3);
+        }
+        .fin-side-btn-ic { font-size:15px; }
       `}</style>
       <Navbar/>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-4">
@@ -472,65 +542,50 @@ export default function FinancePage() {
           <input value={objSearch} onChange={e=>setObjSearch(e.target.value)} placeholder="Ҳамаи объектҳо…" className="fin-search-input"/>
         </div>
 
-        {/* ── White stat cards: Приходи / Расходи / Баланс / Қарзҳо ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-          <div className="fin-white-card bd-income fin-fade-up" style={{animationDelay:".08s"}}>
-            <div className="flex items-start justify-between">
-              <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↑ {tr("fin_income",lang).toUpperCase()}</div>
-                <div className="flex items-baseline gap-2 mt-1.5">
-                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
-                  <span style={{fontSize:18,fontWeight:800,color:"#15803d"}}><FinAnimNum value={pInc} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
-                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
-                  <span style={{fontSize:14,fontWeight:800,color:"#16a34a"}}><FinAnimNum value={pIncUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
-                </div>
-                <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>{pIncCnt} амалиёт</div>
+        {/* ── Trends + Debts + side action rail (no duplication with hero) ── */}
+        <div className="flex flex-wrap gap-3 mb-5 items-stretch">
+          <div className="fin-white-card bd-income fin-fade-up" style={{animationDelay:".08s",flex:"2 1 320px"}}>
+            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5,marginBottom:8}}>📈 {tr("fin_income",lang).toUpperCase()} / {tr("fin_expense",lang).toUpperCase()} · 6 {lang==="ru"?"мес.":lang==="en"?"months":"моҳ"}</div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span style={{width:10,height:10,borderRadius:3,background:"#22c55e",display:"inline-block"}}/>
+                <span style={{fontSize:11,color:"#64748b"}}>{tr("fin_income",lang)}</span>
+                <Sparkline data={trendMonths.map((m:any)=>m.inc)} color="#22c55e" active={kpiActive}/>
               </div>
-              <Sparkline data={trendMonths.map(m=>m.inc)} color="#22c55e" active={kpiActive}/>
-            </div>
-          </div>
-
-          <div className="fin-white-card bd-expense fin-fade-up" style={{animationDelay:".12s"}}>
-            <div className="flex items-start justify-between">
-              <div>
-                <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>↓ {tr("fin_expense",lang).toUpperCase()}</div>
-                <div className="flex items-baseline gap-2 mt-1.5">
-                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
-                  <span style={{fontSize:18,fontWeight:800,color:"#dc2626"}}><FinAnimNum value={pExp} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
-                  <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
-                  <span style={{fontSize:14,fontWeight:800,color:"#ef4444"}}><FinAnimNum value={pExpUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
-                </div>
-                <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>{pExpCnt} амалиёт</div>
+              <div className="flex items-center gap-2">
+                <span style={{width:10,height:10,borderRadius:3,background:"#ef4444",display:"inline-block"}}/>
+                <span style={{fontSize:11,color:"#64748b"}}>{tr("fin_expense",lang)}</span>
+                <Sparkline data={trendMonths.map((m:any)=>m.exp)} color="#ef4444" active={kpiActive}/>
               </div>
-              <Sparkline data={trendMonths.map(m=>m.exp)} color="#ef4444" active={kpiActive}/>
             </div>
           </div>
 
-          <div className="fin-white-card bd-cash fin-fade-up" style={{animationDelay:".16s"}}>
-            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>💳 БАЛАНСИ КАССА</div>
-            <div className="flex items-baseline gap-2 mt-1.5">
-              <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700}}>TJS</span>
-              <span style={{fontSize:18,fontWeight:800,color:"#15803d"}}><FinAnimNum value={totalBalance} active={kpiActive} fmt={(n)=>fmtShort(n)}/></span>
-              <span style={{fontSize:9,color:"#cbd5e1",fontWeight:700,marginLeft:6}}>USD</span>
-              <span style={{fontSize:14,fontWeight:800,color:"#16a34a"}}><FinAnimNum value={balUSD} active={kpiActive} fmt={(n)=>fmtU(n)}/></span>
-            </div>
-            <div style={{fontSize:10,color:"#94a3b8",marginTop:5}}>Баъд аз пешпардохти таъминкунандагон</div>
-          </div>
-
-          <div className="fin-white-card bd-debt fin-fade-up" style={{animationDelay:".2s"}}>
-            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>⏳ ҚАРЗҲО</div>
+          <div className="fin-white-card bd-debt fin-fade-up" style={{animationDelay:".14s",flex:"1 1 220px"}}>
+            <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,letterSpacing:.5}}>⏳ {tr("fin_debtors",lang).toUpperCase()} / {tr("fin_creditors",lang).toUpperCase()}</div>
             <div className="flex items-center gap-5 mt-1.5">
               <div>
-                <div style={{fontSize:9,color:"#16a34a",fontWeight:700}}>Ба мо қарздоранд</div>
+                <div style={{fontSize:9,color:"#16a34a",fontWeight:700}}>{tr("fin_owed_to_us",lang)}</div>
                 <div style={{fontSize:16,fontWeight:800,color:"#15803d"}}><FinAnimNum value={owedToUs} active={kpiActive} fmt={(n)=>fmtShort(n)}/></div>
               </div>
               <div style={{width:1,height:30,background:"#f1f5f9"}}/>
               <div>
-                <div style={{fontSize:9,color:"#dc2626",fontWeight:700}}>Мо қарздорем</div>
+                <div style={{fontSize:9,color:"#dc2626",fontWeight:700}}>{tr("fin_we_owe",lang)}</div>
                 <div style={{fontSize:16,fontWeight:800,color:"#dc2626"}}><FinAnimNum value={weOwe} active={kpiActive} fmt={(n)=>fmtShort(n)}/></div>
               </div>
             </div>
-            <div style={{fontSize:10,color:"#94a3b8",marginTop:6}}>Нетто: <span style={{fontWeight:800,color:netDebt>=0?"#15803d":"#dc2626"}}>{fmtShort(netDebt)} TJS</span></div>
+            <div style={{fontSize:10,color:"#94a3b8",marginTop:6}}>{tr("net_label",lang)}: <span style={{fontWeight:800,color:netDebt>=0?"#15803d":"#dc2626"}}>{fmtShort(netDebt)} TJS</span></div>
+          </div>
+
+          {/* Side action rail — report export */}
+          <div className="fin-side-rail fin-fade-up" style={{animationDelay:".2s"}}>
+            <div className="fin-side-rail-label">{tr("btn_export_pdf",lang)} / {tr("btn_export_excel",lang)}</div>
+            <button onClick={exportReportPDF} className="fin-side-btn">
+              <span className="fin-side-btn-ic">📄</span><span>{tr("btn_export_pdf",lang)}</span>
+            </button>
+            <button onClick={exportReportExcel} className="fin-side-btn">
+              <span className="fin-side-btn-ic">📊</span><span>{tr("btn_export_excel",lang)}</span>
+            </button>
+            <div className="fin-side-rail-hint">{periodLabel} · {periodTx.length} {lang==="ru"?"операций":lang==="en"?"records":"амалиёт"}</div>
           </div>
         </div>
 

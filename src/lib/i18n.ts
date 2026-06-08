@@ -121,7 +121,6 @@ export const TRANSLATIONS: Record<string, Record<Lang, string>> = {
   btn_search:      { tj:"Ҷустуҷӯ",                ru:"Поиск",               en:"Search"              },
   btn_filter:      { tj:"Филтр",                  ru:"Фильтр",              en:"Filter"              },
   btn_close:       { tj:"Пӯшидан",                ru:"Закрыть",             en:"Close"               },
-  btn_open:        { tj:"Кушодан",                ru:"Открыть",             en:"Open"                },
   btn_view_all:    { tj:"Ҳамаро дидан",           ru:"Смотреть все",        en:"View all"            },
   btn_new_op:      { tj:"Амалиёти нав",           ru:"Новая операция",      en:"New operation"       },
   not_found:       { tj:"Ҳеҷ чиз ёфт нашуд",      ru:"Ничего не найдено",   en:"Nothing found"       },
