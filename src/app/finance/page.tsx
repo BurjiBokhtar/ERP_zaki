@@ -431,6 +431,54 @@ export default function FinancePage() {
         .fin-white-card.bd-cash { border-left-color:#22c55e; }
         .fin-white-card.bd-debt { border-left-color:#f59e0b; }
 
+        /* ── Finance vertical sidebar nav ── */
+        .fin-sidenav {
+          display:flex; flex-direction:column; gap:4px;
+          background:#fff; border:1px solid #e8e8e5; border-radius:22px;
+          padding:10px; box-shadow:0 2px 14px rgba(0,0,0,.05);
+          position:sticky; top:82px; min-width:192px;
+        }
+        .fin-sidenav-cta {
+          display:flex; align-items:center; gap:9px;
+          padding:11px 14px; border-radius:14px; border:none; cursor:pointer;
+          background:linear-gradient(135deg,#15803d,#22c55e); background-size:200% 100%;
+          color:#fff; font-size:12.5px; font-weight:700; font-family:inherit;
+          box-shadow:0 4px 16px rgba(34,197,94,.4); margin-bottom:6px;
+          animation:fin-cta-pulse 2.6s ease-in-out infinite;
+          transition:transform .18s, box-shadow .18s; position:relative; overflow:hidden;
+        }
+        .fin-sidenav-cta::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%); background-size:200% 100%; animation:fin-shimmer 2.4s ease-in-out infinite; }
+        .fin-sidenav-cta:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(34,197,94,.5); }
+        .fin-sidenav-cta span { position:relative; z-index:1; }
+        .fin-sidenav-sep { height:1px; background:#f1f5f9; margin:4px 6px; }
+        .fin-sidenav-tab {
+          display:flex; align-items:center; gap:10px;
+          padding:10px 12px; border-radius:12px; border:none; cursor:pointer;
+          background:transparent; color:#6b7280; font-size:12.5px; font-weight:600;
+          font-family:inherit; text-align:left; transition:background .18s,color .18s,transform .15s;
+          position:relative; overflow:hidden;
+        }
+        .fin-sidenav-tab:hover { background:#f0fdf4; color:#16a34a; transform:translateX(2px); }
+        .fin-sidenav-ic {
+          width:34px; height:34px; border-radius:10px; display:flex; align-items:center;
+          justify-content:center; font-size:16px; flex-shrink:0; background:#f8fafc;
+          transition:background .2s, transform .25s;
+        }
+        .fin-sidenav-tab.active {
+          background:linear-gradient(115deg,#15803d,#16a34a,#22c55e,#15803d);
+          background-size:300% 300%; animation:fin-hero-pan 14s ease infinite;
+          color:#fff; box-shadow:0 6px 18px rgba(22,163,74,.32); transform:translateX(4px);
+        }
+        .fin-sidenav-tab.active .fin-sidenav-ic { background:rgba(255,255,255,.2); transform:scale(1.08) rotate(-5deg); }
+        .fin-sidenav-tab.active::before { content:""; position:absolute; left:0; top:10%; bottom:10%; width:3px; border-radius:3px; background:#fff; opacity:.8; }
+        .fin-sidenav-arrow { margin-left:auto; font-size:12px; opacity:0; transform:translateX(-4px); transition:opacity .18s,transform .18s; }
+        .fin-sidenav-tab.active .fin-sidenav-arrow { opacity:1; transform:translateX(0); }
+        @media(max-width:860px){
+          .fin-sidenav { flex-direction:row; position:static; overflow-x:auto; min-width:unset; width:100%; padding:6px; }
+          .fin-sidenav-tab { white-space:nowrap; }
+          .fin-sidenav-sep { display:none; }
+        }
+
         /* ── Side action rail (report export buttons) ── */
         .fin-side-rail {
           flex:1 1 180px; background:#fff; border:1px solid #f1f5f9; border-radius:18px;
@@ -492,7 +540,6 @@ export default function FinancePage() {
                 </span>
               )}
             </div>
-            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-cta-btn-light" style={{flexShrink:0}}><span>＋ {tr("btn_new_op",lang)}</span></button>}
           </div>
 
           {/* Income / Expense glass cards for the period */}
@@ -589,41 +636,49 @@ export default function FinancePage() {
           </div>
         </div>
 
-        {/* ── Tabs — sleek underline nav ───────────────────────── */}
-        <div className="fin-nav-wrap mb-5">
-          <div className="fin-nav-track">
+        {/* ── Sidebar nav + content ── */}
+        <div style={{display:"flex",gap:18,alignItems:"flex-start"}}>
+          <nav className="fin-sidenav">
+            {canEdit&&<button onClick={()=>setShowAdd(true)} className="fin-sidenav-cta"><span>＋ {tr("btn_new_op",lang)}</span></button>}
+            <div className="fin-sidenav-sep"/>
             {TABS.map(([k,icon,key])=>(
-              <button key={k} onClick={()=>setTab(k)} className={`fin-nav-tab${tab===k?" active":""}`}>{icon} {tr(key,lang)}</button>
+              <button key={k} onClick={()=>setTab(k)} className={`fin-sidenav-tab${tab===k?" active":""}`}>
+                <span className="fin-sidenav-ic">{icon}</span>
+                <span>{tr(key,lang)}</span>
+                <span className="fin-sidenav-arrow">→</span>
+              </button>
             ))}
+          </nav>
+
+          <div style={{flex:1,minWidth:0}}>
+            {tab==="ledger"    && <LedgerPanel financeTx={visibleFinanceTx} ALL_CATS={ALL_CATS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
+            {tab==="cashflow"  && <CashFlowPanel financeTx={visibleFinanceTx} projects={projects} initialBalance={initialBalance}/>}
+            {tab==="debts"     && <DebtsPanel
+                owedToUs={owedToUs} weOwe={weOwe} netDebt={netDebt}
+                creditorsProps={{stockMovements, stock, suppliers, financeTx, addTx, userName:currentUser?.name??""}}
+                debtorsProps={{payments, contracts, projects, getApts}}
+              />}
+            {tab==="agents"    && <AgentsPanel
+                agentExp={agentExp}
+                agentAdv={agentAdvances}
+                employees={employees}
+                projects={projects}
+                isAdmin={isAdmin} canEdit={canEdit}
+                currentUser={currentUser}
+                onAddExp={addAgentExp}
+                onAddAdv={addAgentAdv}
+                onDelExp={delAgentExp}
+                onDelAgent={delAgent}
+                addEmployee={addEmployee}
+                stock={stock} addStockIn={addStockIn}
+                suppliers={suppliers} addTx={addTx} usdRate={usdRate}
+              />}
+            {tab==="salary"    && <SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
+            {tab==="invoices"  && <InvoicesPanel invoices={invoices} suppliers={suppliers} projects={projects} canEdit={canEdit} addInvoice={addInvoice} updateInvoice={updateInvoice} payInvoice={payInvoice} deleteInvoice={deleteInvoice} currentUser={currentUser}/>}
+            {tab==="taxes"     && <TaxesPanel taxRecords={taxRecords} canEdit={canEdit} addTaxRecord={addTaxRecord} payTax={payTax}/>}
+            {tab==="settings"  && isAdmin && <SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
           </div>
         </div>
-
-        {tab==="ledger"    && <LedgerPanel financeTx={visibleFinanceTx} ALL_CATS={ALL_CATS} projects={projects} canEdit={canEdit} isAdmin={isAdmin} deleteTx={deleteTx}/>}
-        {tab==="cashflow"  && <CashFlowPanel financeTx={visibleFinanceTx} projects={projects} initialBalance={initialBalance}/>}
-        {tab==="debts"     && <DebtsPanel
-            owedToUs={owedToUs} weOwe={weOwe} netDebt={netDebt}
-            creditorsProps={{stockMovements, stock, suppliers, financeTx, addTx, userName:currentUser?.name??""}}
-            debtorsProps={{payments, contracts, projects, getApts}}
-          />}
-        {tab==="agents"    && <AgentsPanel
-            agentExp={agentExp}
-            agentAdv={agentAdvances}
-            employees={employees}
-            projects={projects}
-            isAdmin={isAdmin} canEdit={canEdit}
-            currentUser={currentUser}
-            onAddExp={addAgentExp}
-            onAddAdv={addAgentAdv}
-            onDelExp={delAgentExp}
-            onDelAgent={delAgent}
-            addEmployee={addEmployee}
-            stock={stock} addStockIn={addStockIn}
-            suppliers={suppliers} addTx={addTx} usdRate={usdRate}
-          />}
-        {tab==="salary"    && <SalaryPanel employees={employees} salaryPayments={salaryPayments} canEdit={canEdit} isAdmin={isAdmin} addEmployee={addEmployee} updateEmployee={updateEmployee} deleteEmployee={deleteEmployee} generateMonthlySalaries={generateMonthlySalaries} paySalary={paySalary} updateSalaryPayment={updateSalaryPayment} currentUser={currentUser}/>}
-        {tab==="invoices"  && <InvoicesPanel invoices={invoices} suppliers={suppliers} projects={projects} canEdit={canEdit} addInvoice={addInvoice} updateInvoice={updateInvoice} payInvoice={payInvoice} deleteInvoice={deleteInvoice} currentUser={currentUser}/>}
-        {tab==="taxes"     && <TaxesPanel taxRecords={taxRecords} canEdit={canEdit} addTaxRecord={addTaxRecord} payTax={payTax}/>}
-        {tab==="settings"  && isAdmin && <SettingsPanel ALL_CATS={ALL_CATS} BASE_CATS={BASE_CATS} customCats={customCats} customObjs={customObjs} ALL_OBJS={ALL_OBJS} onAddCat={addCat} onRemoveCat={removeCat} onAddObj={addObj} onRemoveObj={removeObj} initialBalance={initialBalance} setInitialBalance={setInitialBalance}/>}
       </div>
 
       {showAdd && <AddTxModal projects={projects} ALL_CATS={ALL_CATS} ALL_OBJS={ALL_OBJS} stock={stock} suppliers={suppliers}

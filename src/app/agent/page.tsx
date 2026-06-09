@@ -196,16 +196,35 @@ export default function AgentPage() {
   // ── HOME ──
   if (screen==="home") return (
     <div style={S.page}>
-      <div style={S.hdr}>
-        <div style={{ fontSize:17, fontWeight:500 }}>{myName}</div>
-        <div style={{ fontSize:13, color:"#888", marginTop:2 }}>
-          {new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}
+      {/* ── Gradient hero header ── */}
+      <div style={{
+        background:"linear-gradient(115deg,#1e1b4b,#312e81,#4338ca,#1e1b4b)",
+        backgroundSize:"300% 300%",animation:"agent-hero-pan 14s ease infinite",
+        padding:"20px 16px 24px",position:"sticky",top:0,zIndex:5,
+      }}>
+        <style>{`@keyframes agent-hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}`}</style>
+        <div style={{fontSize:11,color:"rgba(255,255,255,.6)",fontWeight:700,letterSpacing:1.2,marginBottom:4}}>👤 ТАЪМИНОТЧӢ</div>
+        <div style={{fontSize:20,fontWeight:800,color:"#fff",marginBottom:2}}>{myName}</div>
+        <div style={{fontSize:12,color:"rgba(255,255,255,.6)"}}>{new Date().toLocaleDateString("ru",{day:"numeric",month:"long",year:"numeric"})}</div>
+        <div style={{marginTop:16,display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
+          <div style={{background:"rgba(255,255,255,.12)",borderRadius:14,padding:"10px 12px",backdropFilter:"blur(6px)"}}>
+            <div style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:.5,marginBottom:4}}>АВАНС TJS</div>
+            <div style={{fontSize:18,fontWeight:800,color:"#fff"}}>{myAdvsTJS.toLocaleString("ru")}</div>
+          </div>
+          <div style={{background:"rgba(127,29,29,.35)",borderRadius:14,padding:"10px 12px",backdropFilter:"blur(6px)"}}>
+            <div style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:.5,marginBottom:4}}>ХАРҶ TJS</div>
+            <div style={{fontSize:18,fontWeight:800,color:"#fca5a5"}}>{spentTJS.toLocaleString("ru")}</div>
+          </div>
+          <div style={{background:balTJS>=0?"rgba(21,128,61,.45)":"rgba(127,29,29,.45)",borderRadius:14,padding:"10px 12px",backdropFilter:"blur(6px)"}}>
+            <div style={{fontSize:9,color:"rgba(255,255,255,.65)",fontWeight:700,letterSpacing:.5,marginBottom:4}}>БОҚИМОНДА</div>
+            <div style={{fontSize:18,fontWeight:800,color:balTJS>=0?"#86efac":"#fca5a5"}}>{balTJS.toLocaleString("ru")}</div>
+          </div>
         </div>
       </div>
 
       <div style={{ flex:1, padding:"12px 12px 100px", overflowY:"auto" }}>
 
-        {/* Balance card */}
+        {/* Balance detail card (USD + extra info) */}
         <div style={{ background:"#fff", border:"1px solid #e5e5e5", borderRadius:16, padding:16, marginBottom:12 }}>
           {/* TJS row */}
           <div style={{ marginBottom:10 }}>
