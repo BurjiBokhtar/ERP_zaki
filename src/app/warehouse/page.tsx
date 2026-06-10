@@ -157,6 +157,25 @@ export default function WarehousePage() {
           .wh-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.09)}
           .wh-kpi-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 
+          /* ── Category card grid ── */
+          .wh-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-bottom:16px}
+          .wh-cat-card{
+            display:flex;align-items:center;gap:10px;
+            padding:10px 12px;border-radius:14px;border:1.5px solid #e8e8e5;
+            background:#fff;cursor:pointer;text-align:left;font-family:inherit;
+            transition:transform .18s,box-shadow .18s,border-color .18s,background .18s;
+            position:relative;overflow:hidden;
+          }
+          .wh-cat-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.07);border-color:#d1d5db}
+          .wh-cat-card.active{box-shadow:0 8px 22px rgba(0,0,0,.1);transform:translateY(-2px)}
+          .wh-cat-card.active::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:2px 0 0 2px;background:currentColor;opacity:.6}
+          .wh-cat-icon{font-size:22px;flex-shrink:0;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#f8fafc;transition:transform .2s}
+          .wh-cat-card.active .wh-cat-icon{transform:scale(1.12) rotate(-5deg)}
+          .wh-cat-info{flex:1;min-width:0}
+          .wh-cat-name{font-size:11.5px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .wh-cat-meta{font-size:10px;color:#94a3b8;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .wh-cat-badge{font-size:10px;font-weight:800;min-width:22px;height:22px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#64748b;flex-shrink:0;padding:0 5px;transition:background .18s,color .18s}
+
           /* ── Side nav (vertical tab rail) ── */
           .wh-side-nav{
             display:flex;flex-direction:column;gap:6px;
@@ -241,30 +260,51 @@ export default function WarehousePage() {
         {/* ── STOCK TAB ── */}
         {tab==="stock"&&(
           <div>
-            {/* Category pills */}
-            <div className="flex gap-2 mb-4 flex-wrap">
+            {/* ── Category card grid ── */}
+            <div className="wh-cat-grid">
               {CATS.map(cat=>{
                 const cnt = cat.key==="all" ? stock.length : stock.filter(s=>s.category===cat.key).length;
                 if (cnt===0&&cat.key!=="all") return null;
+                const val = cat.key==="all"
+                  ? totalValue
+                  : stock.filter(s=>s.category===cat.key).reduce((a,s)=>a+s.currentQty*s.pricePerUnit,0);
                 const isActive = activeCat===cat.key;
                 return (
-                  <button key={cat.key} onClick={()=>setActiveCat(cat.key)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] border transition-all ${isActive?"border-transparent text-white":"bg-white border-gray-200 text-gray-600 hover:border-gray-300"}`}
-                    style={isActive?{background:cat.color,borderColor:cat.color}:{}}>
-                    <span>{cat.icon}</span>
-                    <span className="hidden sm:inline">{cat.tj}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isActive?"bg-white/25 text-white":"bg-gray-100 text-gray-500"}`}>{cnt}</span>
+                  <button key={cat.key} onClick={()=>{setActiveCat(cat.key);setSearch("");}}
+                    className={`wh-cat-card${isActive?" active":""}`}
+                    style={isActive?{borderColor:cat.color,background:cat.bg,color:cat.color}:{}}>
+                    <span className="wh-cat-icon" style={isActive?{background:cat.color+"22"}:{}}>{cat.icon}</span>
+                    <div className="wh-cat-info">
+                      <div className="wh-cat-name" style={isActive?{color:cat.color}:{}}>{cat.tj}</div>
+                      <div className="wh-cat-meta">{fmtM(val)}</div>
+                    </div>
+                    <span className="wh-cat-badge" style={isActive?{background:cat.color,color:"#fff"}:{}}>{cnt}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Search */}
-            <div className="flex gap-2 mb-4">
-              <div className="relative flex-1 max-w-xs">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[13px]">🔍</span>
-                <input placeholder="Ҷустуҷӯи мол..." className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl text-[12px] bg-white focus:outline-none focus:border-gray-300"
-                  value={search} onChange={e=>setSearch(e.target.value)}/>
+            {/* ── Search toolbar ── */}
+            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:16}}>
+              <div style={{position:"relative",flex:1,maxWidth:340}}>
+                <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#94a3b8",fontSize:14}}>🔍</span>
+                <input
+                  placeholder="Ҷустуҷӯи мол..."
+                  style={{width:"100%",padding:"10px 14px 10px 36px",border:"1.5px solid #e2e8f0",borderRadius:14,fontSize:12,background:"#fff",outline:"none",fontFamily:"inherit",transition:"border-color .2s"}}
+                  value={search}
+                  onChange={e=>{setSearch(e.target.value);if(e.target.value)setActiveCat("all");}}
+                  onFocus={e=>(e.target.style.borderColor="#16a34a")}
+                  onBlur={e=>(e.target.style.borderColor="#e2e8f0")}
+                />
+              </div>
+              {(search||activeCat!=="all")&&(
+                <button onClick={()=>{setSearch("");setActiveCat("all");}}
+                  style={{padding:"9px 14px",border:"1px solid #e2e8f0",borderRadius:12,background:"#fff",fontSize:11,color:"#94a3b8",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+                  ✕ Тоза
+                </button>
+              )}
+              <div style={{marginLeft:"auto",fontSize:11,color:"#94a3b8",whiteSpace:"nowrap"}}>
+                {search||activeCat!=="all"?`${filtered.length} / ${stock.length}`:`${stock.length} мол`}
               </div>
             </div>
 
