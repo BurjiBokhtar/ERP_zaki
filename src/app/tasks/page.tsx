@@ -6,6 +6,9 @@ import { useLangStore } from "@/lib/langStore";
 import { t as tr } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { today } from "@/lib/utils";
+import { exportToExcel } from "@/lib/exportExcel";
+import { exportToPDF } from "@/lib/exportPdf";
+import ExportButtons from "@/components/ExportButtons";
 import type { TaskPriority, TaskStatus } from "@/types";
 
 const PRIORITY_CONFIG: Record<TaskPriority,{label:string;color:string;bg:string;dot:string}> = {
@@ -78,6 +81,31 @@ export default function TasksPage() {
   const filtered    = filter==="all"?safeTasks:safeTasks.filter(t=>t.status===filter);
 
   const canEdit = hasAccess("tasks","edit");
+
+  const exportTasksExcel = () => {
+    exportToExcel({
+      sheetName:"Вазифаҳо",
+      headers:["Сарлавҳа","Ҳолат","Дараҷа","Модул","Иҷрокунанда","Мӯҳлат","Тавсиф"],
+      colWidths:[30,12,10,12,18,12,35],
+      rows: filtered.map(t=>[t.title, STATUS_CONFIG[t.status as TaskStatus]?.label??t.status, PRIORITY_CONFIG[t.priority as TaskPriority]?.label??t.priority, MODULE_ICON[t.module]?`${MODULE_ICON[t.module]} ${t.module}`:t.module, t.assigneeName??"", t.dueDate??"", t.description??""]),
+    }, "vazifaho.xlsx");
+  };
+
+  const exportTasksPDF = () => {
+    exportToPDF({
+      title: `📋 ${tr("page_title_tasks",lang)}`,
+      subtitle: `Бо санаи чоп: ${today()} · Ҳамагӣ: ${filtered.length}`,
+      columns: [
+        {label:"Сарлавҳа"},{label:"Ҳолат"},{label:"Дараҷа"},{label:"Модул"},{label:"Иҷрокунанда"},{label:"Мӯҳлат"},
+      ],
+      rows: filtered.map(t=>[t.title, STATUS_CONFIG[t.status as TaskStatus]?.label??t.status, PRIORITY_CONFIG[t.priority as TaskPriority]?.label??t.priority, t.module, t.assigneeName??"", t.dueDate??""]),
+      summary: [
+        {label:lang==="ru"?"Выполнено":lang==="en"?"Done":"Тамом", value:String(done.length), color:"#16a34a"},
+        {label:lang==="ru"?"В процессе":lang==="en"?"In progress":"Дар иҷро", value:String(inProg.length), color:"#2563eb"},
+        {label:lang==="ru"?"Просрочено":lang==="en"?"Overdue":"Таъхир", value:String(overdue.length), color:"#dc2626"},
+      ],
+    });
+  };
 
   return (
     <div className="min-h-screen bg-[#f7f7f5]">
@@ -214,6 +242,7 @@ export default function TasksPage() {
               </button>
             ))}
           </div>
+          <ExportButtons onPdf={exportTasksPDF} onExcel={exportTasksExcel}/>
         </div>
 
         {/* ── KANBAN VIEW ── */}

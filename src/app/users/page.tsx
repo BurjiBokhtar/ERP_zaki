@@ -7,6 +7,9 @@ import { useLangStore } from "@/lib/langStore";
 import { t as tr } from "@/lib/i18n";
 import { supabase, isConfigured } from "@/lib/supabase";
 import { COMPANY } from "@/lib/company";
+import { exportToExcel } from "@/lib/exportExcel";
+import { exportToPDF } from "@/lib/exportPdf";
+import ExportButtons from "@/components/ExportButtons";
 import type { ModuleKey, AccessLevel, AuthUser } from "@/lib/authStore";
 
 const ROLES = [
@@ -98,6 +101,32 @@ export default function AdminPage() {
   if(!isAdmin)return(<div className="min-h-screen bg-[#f7f7f5] "><Navbar/><div className="flex items-center justify-center h-64 text-gray-400">🔒 Фақат администратор</div></div>);
 
   const saveSettings=()=>{saveRates(rates.usd,rates.rub);setInitialBalance(balance.cash,balance.card);setSaved(true);setTimeout(()=>setSaved(false),2000);};
+
+  const exportUsersExcel = () => {
+    exportToExcel({
+      sheetName:"Корбарон",
+      headers:["Ном","Логин","Вазифа","Объектҳо"],
+      colWidths:[22,16,18,30],
+      rows: users.map(u=>{
+        const ri=ROLES.find(r=>r.key===u.role)??ROLES[ROLES.length-1];
+        const projNames = (u.allowedProjects??[]).map((id:any)=>projects.find((p:any)=>p.id===id)?.name).filter(Boolean).join(", ");
+        return [u.name, u.email??"", ri.label, projNames || "Ҳамаи объектҳо"];
+      }),
+    }, "korbaron.xlsx");
+  };
+
+  const exportUsersPDF = () => {
+    exportToPDF({
+      title: "👥 Рӯйхати корбарон",
+      subtitle: `Бо санаи чоп: ${new Date().toLocaleDateString("ru")} · Ҳамагӣ: ${users.length}`,
+      columns: [{label:"Ном"},{label:"Логин"},{label:"Вазифа"},{label:"Объектҳо"}],
+      rows: users.map(u=>{
+        const ri=ROLES.find(r=>r.key===u.role)??ROLES[ROLES.length-1];
+        const projNames = (u.allowedProjects??[]).map((id:any)=>projects.find((p:any)=>p.id===id)?.name).filter(Boolean).join(", ");
+        return [u.name, u.email??"", ri.label, projNames || "Ҳамаи объектҳо"];
+      }),
+    });
+  };
   const inp2="w-full px-3 py-2 border border-gray-200 rounded-xl text-[13px]";
 
   return (
@@ -106,7 +135,12 @@ export default function AdminPage() {
       <div className="max-w-5xl mx-auto px-4 py-5">
         <div className="flex items-center justify-between mb-5">
           <div><h1 className="text-[18px] font-semibold">⚙️ Идораи система</h1><p className="text-[12px] text-gray-400 mt-0.5">Фақат администратор</p></div>
-          {tab==="users"&&<button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">+ Корбари нав</button>}
+          {tab==="users"&&(
+            <div className="flex items-center gap-2">
+              <ExportButtons onPdf={exportUsersPDF} onExcel={exportUsersExcel}/>
+              <button onClick={()=>setShowAdd(true)} className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-medium">+ Корбари нав</button>
+            </div>
+          )}
         </div>
 
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}>

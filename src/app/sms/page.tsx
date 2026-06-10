@@ -5,6 +5,9 @@ import { useStore } from "@/lib/store";
 import { useAuthStore } from "@/lib/authStore";
 import { useLangStore } from "@/lib/langStore";
 import { t as tr } from "@/lib/i18n";
+import { exportToExcel } from "@/lib/exportExcel";
+import { exportToPDF } from "@/lib/exportPdf";
+import ExportButtons from "@/components/ExportButtons";
 
 // ── Types ──────────────────────────────────────────────────
 interface SmsConfig { apiKey: string; senderName: string; }
@@ -301,6 +304,30 @@ export default function SmsPage() {
     (!search || h.client.toLowerCase().includes(search.toLowerCase()) || h.phone.includes(search))
   );
 
+  const exportHistoryExcel = () => {
+    exportToExcel({
+      sheetName: "SMS",
+      headers: ["Сана", "Мизоҷ", "Телефон", "Матн", "Ҳолат", "Хато"],
+      colWidths: [16, 22, 16, 45, 12, 25],
+      rows: filteredHistory.map(h => [h.date, h.client, displayPhone(h.phone), h.text, h.status==="ok"?"Муваффақ":"Хатогӣ", h.error??""]),
+    }, "sms-tarix.xlsx");
+  };
+
+  const exportHistoryPDF = () => {
+    exportToPDF({
+      title: `💬 Таърихи SMS`,
+      subtitle: `Бо санаи чоп: ${new Date().toLocaleDateString("ru")} · Ҳамагӣ: ${filteredHistory.length}`,
+      columns: [
+        { label: "Сана" }, { label: "Мизоҷ" }, { label: "Телефон" }, { label: "Матн" }, { label: "Ҳолат", align: "right" },
+      ],
+      rows: filteredHistory.map(h => [h.date, h.client, displayPhone(h.phone), h.text, h.status==="ok"?"Муваффақ":"Хатогӣ"]),
+      summary: [
+        { label: "Муваффақ", value: String(okCount), color: "#16a34a" },
+        { label: "Хатогӣ", value: String(errCount), color: "#dc2626" },
+      ],
+    });
+  };
+
   const okCount   = history.filter(h => h.status === "ok").length;
   const errCount  = history.filter(h => h.status === "error").length;
   const weekCount = history.filter(h => {
@@ -489,9 +516,12 @@ export default function SmsPage() {
                 <span className="text-[12px] font-semibold">
                   Таърихи фиристодашуда ({filteredHistory.length})
                 </span>
-                <div className="flex gap-3 text-[11px]">
-                  <span className="text-green-600">✅ {okCount}</span>
-                  <span className="text-red-500">❌ {errCount}</span>
+                <div className="flex items-center gap-3">
+                  <div className="flex gap-3 text-[11px]">
+                    <span className="text-green-600">✅ {okCount}</span>
+                    <span className="text-red-500">❌ {errCount}</span>
+                  </div>
+                  {filteredHistory.length>0 && <ExportButtons onPdf={exportHistoryPDF} onExcel={exportHistoryExcel}/>}
                 </div>
               </div>
               {filteredHistory.length === 0 ? (

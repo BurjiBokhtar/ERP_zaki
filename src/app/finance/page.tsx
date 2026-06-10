@@ -108,6 +108,10 @@ export default function FinancePage() {
   const [period,     setPeriod]    = useState<"today"|"month"|"year"|"all">("today");
   const [curView,    setCurView]   = useState<"TJS"|"USD">("TJS");
   const [objSearch,  setObjSearch] = useState("");
+  const [reportProj, setReportProj] = useState("all");
+  const [reportCat,  setReportCat]  = useState("all");
+  const [reportFrom, setReportFrom] = useState("");
+  const [reportTo,   setReportTo]   = useState("");
 
   useEffect(()=>{
     const t=setTimeout(()=>setKpiActive(true),150);
@@ -255,13 +259,35 @@ export default function FinancePage() {
   const weOwe = (stockMovements||[]).filter((m:any)=>m.type==="in"&&m.paymentStatus==="debt").reduce((s:number,m:any)=>s+(m.totalCost||0),0);
   const netDebt = owedToUs - weOwe;
 
+  // ── Custom report filters (object / category / date range) ──
+  const reportHasFilter = reportProj!=="all" || reportCat!=="all" || !!reportFrom || !!reportTo;
+  const reportTx = reportHasFilter
+    ? visibleFinanceTx.filter((t:any)=>{
+        if(reportProj!=="all" && String(t.projectId)!==reportProj) return false;
+        if(reportCat!=="all" && t.category!==reportCat) return false;
+        if(reportFrom && t.date < reportFrom) return false;
+        if(reportTo && t.date > reportTo) return false;
+        return true;
+      })
+    : periodTx;
+  const reportInc = reportTx.filter((t:any)=>t.type==="income") .reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const reportExp = reportTx.filter((t:any)=>t.type==="expense").reduce((a:number,t:any)=>a+t.amountTJS,0);
+  const reportLabel = (()=>{
+    if(!reportHasFilter) return periodLabel;
+    const parts:string[]=[];
+    parts.push(reportFrom||reportTo ? `${reportFrom||"…"} – ${reportTo||"…"}` : periodLabel);
+    if(reportProj!=="all"){ const p=projects.find((x:any)=>String(x.id)===reportProj); if(p) parts.push(p.name); }
+    if(reportCat!=="all"){ const c=ALL_CATS[reportCat]; if(c) parts.push(c.label); }
+    return parts.join(" · ");
+  })();
+
   // ── Period report export (PDF / Excel) ────────────────────
   const exportReportExcel = () => {
     exportToExcel({
       sheetName:"Ҳисобот",
       headers:["Сана","Навъ","Категория","Тавсиф","Объект","Маблағ TJS","Кӣ"],
       colWidths:[12,10,16,28,18,14,16],
-      rows: periodTx.map((t:any)=>{
+      rows: reportTx.map((t:any)=>{
         const p = projects.find((x:any)=>x.id===t.projectId);
         const cat = ALL_CATS[t.category];
         return [t.date, t.type==="income"?"Даромад":"Харҷ", cat?.label??t.category, t.description??"", p?.name??"", t.type==="income"?t.amountTJS:-t.amountTJS, t.createdBy??""];
@@ -274,7 +300,7 @@ export default function FinancePage() {
     iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
     document.body.appendChild(iframe);
     const doc=iframe.contentWindow?.document; if(!doc) return;
-    const rowsHtml = periodTx.map((t:any)=>{
+    const rowsHtml = reportTx.map((t:any)=>{
       const p = projects.find((x:any)=>x.id===t.projectId);
       const cat = ALL_CATS[t.category];
       const sum = t.type==="income" ? t.amountTJS : -t.amountTJS;
@@ -291,14 +317,14 @@ export default function FinancePage() {
       .sum{margin-top:14px;display:flex;gap:24px;font-size:12px}
       .sum b{font-size:14px}
     </style></head><body>
-      <h1>📊 Ҳисоботи молиявӣ — ${periodLabel}</h1>
-      <p>Бо санаи чоп: ${today()} · Ҳамагӣ амалиёт: ${periodTx.length}</p>
+      <h1>📊 Ҳисоботи молиявӣ — ${reportLabel}</h1>
+      <p>Бо санаи чоп: ${today()} · Ҳамагӣ амалиёт: ${reportTx.length}</p>
       <table><thead><tr><th>Сана</th><th>Навъ</th><th>Категория</th><th>Тавсиф</th><th>Объект</th><th style="text-align:right">Маблағ TJS</th><th>Кӣ</th></tr></thead>
       <tbody>${rowsHtml || `<tr><td colspan="7" style="text-align:center;color:#94a3b8">Маълумот нест</td></tr>`}</tbody></table>
       <div class="sum">
-        <span>↑ Даромад: <b style="color:#15803d">${pInc.toLocaleString("ru")} TJS</b></span>
-        <span>↓ Харҷ: <b style="color:#dc2626">${pExp.toLocaleString("ru")} TJS</b></span>
-        <span>Тавозун: <b style="color:${(pInc-pExp)>=0?"#15803d":"#dc2626"}">${(pInc-pExp).toLocaleString("ru")} TJS</b></span>
+        <span>↑ Даромад: <b style="color:#15803d">${reportInc.toLocaleString("ru")} TJS</b></span>
+        <span>↓ Харҷ: <b style="color:#dc2626">${reportExp.toLocaleString("ru")} TJS</b></span>
+        <span>Тавозун: <b style="color:${(reportInc-reportExp)>=0?"#15803d":"#dc2626"}">${(reportInc-reportExp).toLocaleString("ru")} TJS</b></span>
       </div>
     </body></html>`);
     doc.close();
@@ -479,13 +505,25 @@ export default function FinancePage() {
           .fin-sidenav-sep { display:none; }
         }
 
-        /* ── Side action rail (report export buttons) ── */
+        /* ── Side action rail (report filters + export buttons) ── */
         .fin-side-rail {
-          flex:1 1 180px; background:#fff; border:1px solid #f1f5f9; border-radius:18px;
-          padding:14px; display:flex; flex-direction:column; gap:8px; justify-content:center;
+          flex:1 1 220px; background:#fff; border:1px solid #f1f5f9; border-radius:18px;
+          padding:14px; display:flex; flex-direction:column; gap:7px; justify-content:center;
         }
         .fin-side-rail-label { font-size:9px; color:#94a3b8; font-weight:700; letter-spacing:.5px; text-transform:uppercase; }
         .fin-side-rail-hint { font-size:9.5px; color:#cbd5e1; margin-top:2px; }
+        .fin-side-rail-sep { height:1px; background:#f1f5f9; margin:2px 0; }
+        .fin-report-select, .fin-report-date {
+          width:100%; font-family:inherit; font-size:11px; padding:7px 9px;
+          border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc;
+          color:#1a1a1a; outline:none; cursor:pointer; transition:border-color .15s;
+        }
+        .fin-report-date { cursor:text; }
+        .fin-report-select:focus, .fin-report-date:focus { border-color:#16a34a; }
+        .fin-report-clear {
+          font-size:10.5px; color:#dc2626; background:#fef2f2; border:1px solid #fee2e2;
+          border-radius:10px; padding:6px 9px; cursor:pointer; font-family:inherit; font-weight:600;
+        }
         .fin-side-btn {
           display:flex; align-items:center; gap:10px; width:100%;
           padding:9px 12px; border-radius:12px; border:1px solid #f1f5f9; background:#f8fafc;
@@ -546,23 +584,23 @@ export default function FinancePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4" style={{position:"relative",zIndex:1}}>
             <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".08s"}}>
               <div className="flex items-center gap-2">
-                <span style={{width:30,height:30,borderRadius:10,background:"rgba(255,255,255,.18)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↑</span>
-                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>{tr("fin_income",lang).toUpperCase()}</span>
+                <span style={{width:32,height:32,borderRadius:10,background:"rgba(255,255,255,.92)",color:"#15803d",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,boxShadow:"0 2px 8px rgba(0,0,0,.12)"}}>↑</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.85)",fontWeight:700,letterSpacing:.5}}>{tr("fin_income",lang).toUpperCase()}</span>
               </div>
-              <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
+              <div style={{fontSize:25,fontWeight:800,color:"#fff",marginTop:8}}>
                 <FinAnimNum value={curView==="TJS"?pInc:pIncUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
               </div>
-              <div style={{fontSize:10.5,color:"rgba(255,255,255,.65)",marginTop:3}}>{pIncCnt} амалиёт</div>
+              <div style={{fontSize:11,color:"rgba(255,255,255,.75)",marginTop:3}}>{pIncCnt} амалиёт</div>
             </div>
             <div className="fin-glass-tile fin-fade-up" style={{animationDelay:".14s"}}>
               <div className="flex items-center gap-2">
-                <span style={{width:30,height:30,borderRadius:10,background:"rgba(127,29,29,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>↓</span>
-                <span style={{fontSize:10,color:"rgba(255,255,255,.7)",fontWeight:700,letterSpacing:.5}}>{tr("fin_expense",lang).toUpperCase()}</span>
+                <span style={{width:32,height:32,borderRadius:10,background:"rgba(255,255,255,.92)",color:"#dc2626",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,boxShadow:"0 2px 8px rgba(0,0,0,.12)"}}>↓</span>
+                <span style={{fontSize:10,color:"rgba(255,255,255,.85)",fontWeight:700,letterSpacing:.5}}>{tr("fin_expense",lang).toUpperCase()}</span>
               </div>
-              <div style={{fontSize:21,fontWeight:800,color:"#fff",marginTop:8}}>
+              <div style={{fontSize:25,fontWeight:800,color:"#fff",marginTop:8}}>
                 <FinAnimNum value={curView==="TJS"?pExp:pExpUSD} active={kpiActive} fmt={curView==="TJS"?((n)=>fmtM(n)):((n)=>fmtU(n))}/>
               </div>
-              <div style={{fontSize:10.5,color:"rgba(255,255,255,.65)",marginTop:3}}>{pExpCnt} амалиёт</div>
+              <div style={{fontSize:11,color:"rgba(255,255,255,.75)",marginTop:3}}>{pExpCnt} амалиёт</div>
             </div>
           </div>
 
@@ -623,16 +661,34 @@ export default function FinancePage() {
             <div style={{fontSize:10,color:"#94a3b8",marginTop:6}}>{tr("net_label",lang)}: <span style={{fontWeight:800,color:netDebt>=0?"#15803d":"#dc2626"}}>{fmtShort(netDebt)} TJS</span></div>
           </div>
 
-          {/* Side action rail — report export */}
+          {/* Side action rail — report filters + export */}
           <div className="fin-side-rail fin-fade-up" style={{animationDelay:".2s"}}>
-            <div className="fin-side-rail-label">{tr("btn_export_pdf",lang)} / {tr("btn_export_excel",lang)}</div>
+            <div className="fin-side-rail-label">📑 {lang==="ru"?"Параметры отчёта":lang==="en"?"Report filters":"Параметрҳои ҳисобот"}</div>
+            <select className="fin-report-select" value={reportProj} onChange={e=>setReportProj(e.target.value)}>
+              <option value="all">{lang==="ru"?"Все объекты":lang==="en"?"All objects":"Ҳамаи объектҳо"}</option>
+              {projects.map((p:any)=><option key={p.id} value={String(p.id)}>{p.name}</option>)}
+            </select>
+            <select className="fin-report-select" value={reportCat} onChange={e=>setReportCat(e.target.value)}>
+              <option value="all">{lang==="ru"?"Все категории":lang==="en"?"All categories":"Ҳамаи категорияҳо"}</option>
+              {Object.entries(ALL_CATS).map(([k,c]:any)=><option key={k} value={k}>{c.label}</option>)}
+            </select>
+            <div style={{display:"flex",gap:4}}>
+              <input type="date" className="fin-report-date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)} style={{flex:1}} title={lang==="ru"?"С даты":lang==="en"?"From date":"Аз сана"}/>
+              <input type="date" className="fin-report-date" value={reportTo} onChange={e=>setReportTo(e.target.value)} style={{flex:1}} title={lang==="ru"?"По дату":lang==="en"?"To date":"То сана"}/>
+            </div>
+            {reportHasFilter && (
+              <button className="fin-report-clear" onClick={()=>{setReportProj("all");setReportCat("all");setReportFrom("");setReportTo("");}}>
+                ✕ {lang==="ru"?"Сбросить фильтры":lang==="en"?"Clear filters":"Тоза кардани филтр"}
+              </button>
+            )}
+            <div className="fin-side-rail-sep"/>
             <button onClick={exportReportPDF} className="fin-side-btn">
               <span className="fin-side-btn-ic">📄</span><span>{tr("btn_export_pdf",lang)}</span>
             </button>
             <button onClick={exportReportExcel} className="fin-side-btn">
               <span className="fin-side-btn-ic">📊</span><span>{tr("btn_export_excel",lang)}</span>
             </button>
-            <div className="fin-side-rail-hint">{periodLabel} · {periodTx.length} {lang==="ru"?"операций":lang==="en"?"records":"амалиёт"}</div>
+            <div className="fin-side-rail-hint">{reportLabel} · {reportTx.length} {lang==="ru"?"операций":lang==="en"?"records":"амалиёт"}</div>
           </div>
         </div>
 

@@ -6,6 +6,8 @@ import { useAuthStore } from "@/lib/authStore";
 import { useLangStore } from "@/lib/langStore";
 import { t as tr } from "@/lib/i18n";
 import { exportToExcel } from "@/lib/exportExcel";
+import { exportToPDF } from "@/lib/exportPdf";
+import ExportButtons from "@/components/ExportButtons";
 import { today } from "@/lib/utils";
 import type { StockCategory } from "@/types";
 
@@ -52,6 +54,13 @@ const CAT = Object.fromEntries(CATS.map(c=>([c.key,c])));
 
 export default function WarehousePage() {
   const [activeCat, setActiveCat]   = useState<string>("all");
+  const [catOpen, setCatOpen]       = useState(false);
+  const catDropRef = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const onClick=(e:MouseEvent)=>{ if(catDropRef.current && !catDropRef.current.contains(e.target as Node)) setCatOpen(false); };
+    document.addEventListener("mousedown",onClick);
+    return ()=>document.removeEventListener("mousedown",onClick);
+  },[]);
   const [tab, setTab]               = useState("stock");
   const [search, setSearch]         = useState("");
   const [showAdd, setShowAdd]       = useState(false);
@@ -157,22 +166,40 @@ export default function WarehousePage() {
           .wh-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.09)}
           .wh-kpi-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 
-          /* ── Category card grid ── */
-          .wh-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-bottom:16px}
-          .wh-cat-card{
-            display:flex;align-items:center;gap:10px;
-            padding:10px 12px;border-radius:14px;border:1.5px solid #e8e8e5;
+          /* ── Category dropdown ── */
+          .wh-cat-dropdown{position:relative;flex-shrink:0}
+          .wh-cat-trigger{
+            display:flex;align-items:center;gap:8px;height:100%;
+            padding:9px 12px;border-radius:14px;border:1.5px solid #e2e8f0;
             background:#fff;cursor:pointer;text-align:left;font-family:inherit;
-            transition:transform .18s,box-shadow .18s,border-color .18s,background .18s;
-            position:relative;overflow:hidden;
+            font-size:12px;font-weight:700;color:#1a1a1a;white-space:nowrap;
+            transition:border-color .18s,box-shadow .18s;
           }
-          .wh-cat-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.07);border-color:#d1d5db}
-          .wh-cat-card.active{box-shadow:0 8px 22px rgba(0,0,0,.1);transform:translateY(-2px)}
-          .wh-cat-card.active::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:2px 0 0 2px;background:currentColor;opacity:.6}
-          .wh-cat-icon{font-size:22px;flex-shrink:0;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#f8fafc;transition:transform .2s}
-          .wh-cat-card.active .wh-cat-icon{transform:scale(1.12) rotate(-5deg)}
+          .wh-cat-trigger:hover{border-color:#d1d5db}
+          .wh-cat-trigger.open{border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.12)}
+          .wh-cat-trigger-ic{font-size:17px;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#f8fafc;flex-shrink:0}
+          .wh-cat-trigger-arrow{font-size:9px;opacity:.45;transition:transform .2s;margin-left:2px}
+          .wh-cat-trigger.open .wh-cat-trigger-arrow{transform:rotate(180deg)}
+          .wh-cat-trigger-badge{font-size:10px;font-weight:800;min-width:20px;height:20px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#64748b;padding:0 5px}
+          .wh-cat-panel{
+            position:absolute;top:calc(100% + 6px);left:0;z-index:30;
+            background:#fff;border:1px solid #e8e8e5;border-radius:16px;
+            box-shadow:0 14px 36px rgba(0,0,0,.13);padding:6px;
+            min-width:280px;max-height:380px;overflow-y:auto;
+            display:flex;flex-direction:column;gap:2px;
+            animation:wh-cat-pop .16s ease;
+          }
+          @keyframes wh-cat-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+          .wh-cat-row{
+            display:flex;align-items:center;gap:10px;padding:8px 10px;
+            border-radius:11px;border:none;background:transparent;cursor:pointer;
+            text-align:left;font-family:inherit;width:100%;transition:background .15s;
+          }
+          .wh-cat-row:hover{background:#f8fafc}
+          .wh-cat-row.active{box-shadow:inset 0 0 0 1.5px currentColor}
+          .wh-cat-icon{font-size:18px;flex-shrink:0;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#f8fafc}
           .wh-cat-info{flex:1;min-width:0}
-          .wh-cat-name{font-size:11.5px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .wh-cat-name{font-size:12px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
           .wh-cat-meta{font-size:10px;color:#94a3b8;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
           .wh-cat-badge{font-size:10px;font-weight:800;min-width:22px;height:22px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:#64748b;flex-shrink:0;padding:0 5px;transition:background .18s,color .18s}
 
@@ -219,10 +246,18 @@ export default function WarehousePage() {
             <span style={{position:"relative",zIndex:1,fontSize:16}}>+</span>
             <span style={{position:"relative",zIndex:1}}>Моли нав</span>
           </button>
-          <button style={{padding:"9px 18px",border:"1px solid #e2e8f0",borderRadius:12,background:"#fff",fontSize:12,cursor:"pointer",color:"#64748b",fontFamily:"inherit"}}
-            onClick={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],colWidths:[25,15,8,10,10,12,14,14],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])},"anbor.xlsx")}>
-            📊 Excel
-          </button>
+          <div style={{marginLeft:"auto"}}>
+            <ExportButtons
+              onPdf={()=>exportToPDF({
+                title:"📦 Ҳисоботи анбор",
+                subtitle:`Бо санаи чоп: ${today()} · Ҳамагӣ намудҳо: ${stock.length} · Арзиши умумӣ: ${fmtM(totalValue)}`,
+                columns:[{label:"Ном"},{label:"Категория"},{label:"Воҳид"},{label:"Захира",align:"right"},{label:"Ниёзи мин",align:"right"},{label:"Нарх/воҳид",align:"right"},{label:"Арзиш TJS",align:"right"}],
+                rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit.toLocaleString("ru"),(s.currentQty*s.pricePerUnit).toLocaleString("ru")]),
+                summary:[{label:"Арзиши умумӣ",value:`${totalValue.toLocaleString("ru")} TJS`,color:"#15803d"}],
+              })}
+              onExcel={()=>exportToExcel({sheetName:"Анбор",headers:["Ном","Категория","Воҳид","Захира","Ниёзи мин","Нарх/воҳид","Арзиш TJS","Санаи навсозӣ"],colWidths:[25,15,8,10,10,12,14,14],rows:stock.map(s=>[s.name,CAT[s.category]?.tj??s.category,s.unit,s.currentQty,s.minQty,s.pricePerUnit,s.currentQty*s.pricePerUnit,s.lastUpdated??"-"])},"anbor.xlsx")}
+            />
+          </div>
         </div>
 
         {/* KPI strip — beautiful cards */}
@@ -260,33 +295,41 @@ export default function WarehousePage() {
         {/* ── STOCK TAB ── */}
         {tab==="stock"&&(
           <div>
-            {/* ── Category card grid ── */}
-            <div className="wh-cat-grid">
-              {CATS.map(cat=>{
-                const cnt = cat.key==="all" ? stock.length : stock.filter(s=>s.category===cat.key).length;
-                if (cnt===0&&cat.key!=="all") return null;
-                const val = cat.key==="all"
-                  ? totalValue
-                  : stock.filter(s=>s.category===cat.key).reduce((a,s)=>a+s.currentQty*s.pricePerUnit,0);
-                const isActive = activeCat===cat.key;
-                return (
-                  <button key={cat.key} onClick={()=>{setActiveCat(cat.key);setSearch("");}}
-                    className={`wh-cat-card${isActive?" active":""}`}
-                    style={isActive?{borderColor:cat.color,background:cat.bg,color:cat.color}:{}}>
-                    <span className="wh-cat-icon" style={isActive?{background:cat.color+"22"}:{}}>{cat.icon}</span>
-                    <div className="wh-cat-info">
-                      <div className="wh-cat-name" style={isActive?{color:cat.color}:{}}>{cat.tj}</div>
-                      <div className="wh-cat-meta">{fmtM(val)}</div>
-                    </div>
-                    <span className="wh-cat-badge" style={isActive?{background:cat.color,color:"#fff"}:{}}>{cnt}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* ── Search toolbar ── */}
-            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:16}}>
-              <div style={{position:"relative",flex:1,maxWidth:340}}>
+            {/* ── Category dropdown + search toolbar ── */}
+            <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:16,flexWrap:"wrap"}}>
+              <div className="wh-cat-dropdown" ref={catDropRef}>
+                <button type="button" className={`wh-cat-trigger${catOpen?" open":""}`} onClick={()=>setCatOpen(o=>!o)}>
+                  <span className="wh-cat-trigger-ic">{CAT[activeCat]?.icon}</span>
+                  <span>{CAT[activeCat]?.tj}</span>
+                  <span className="wh-cat-trigger-badge">{activeCat==="all"?stock.length:stock.filter(s=>s.category===activeCat).length}</span>
+                  <span className="wh-cat-trigger-arrow">▾</span>
+                </button>
+                {catOpen&&(
+                  <div className="wh-cat-panel">
+                    {CATS.map(cat=>{
+                      const cnt = cat.key==="all" ? stock.length : stock.filter(s=>s.category===cat.key).length;
+                      if (cnt===0&&cat.key!=="all") return null;
+                      const val = cat.key==="all"
+                        ? totalValue
+                        : stock.filter(s=>s.category===cat.key).reduce((a,s)=>a+s.currentQty*s.pricePerUnit,0);
+                      const isActive = activeCat===cat.key;
+                      return (
+                        <button key={cat.key} onClick={()=>{setActiveCat(cat.key);setSearch("");setCatOpen(false);}}
+                          className={`wh-cat-row${isActive?" active":""}`}
+                          style={isActive?{color:cat.color,background:cat.bg}:{}}>
+                          <span className="wh-cat-icon" style={isActive?{background:cat.color+"22"}:{}}>{cat.icon}</span>
+                          <div className="wh-cat-info">
+                            <div className="wh-cat-name" style={isActive?{color:cat.color}:{}}>{cat.tj}</div>
+                            <div className="wh-cat-meta">{fmtM(val)}</div>
+                          </div>
+                          <span className="wh-cat-badge" style={isActive?{background:cat.color,color:"#fff"}:{}}>{cnt}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div style={{position:"relative",flex:1,minWidth:180,maxWidth:340}}>
                 <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#94a3b8",fontSize:14}}>🔍</span>
                 <input
                   placeholder="Ҷустуҷӯи мол..."
@@ -359,7 +402,15 @@ export default function WarehousePage() {
           <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
               <span className="text-[13px] font-semibold">Таърихи амалиётҳо ({stockMovements.length})</span>
-              <button className="text-[11px] px-3 py-1.5 border border-gray-200 rounded-lg hover:bg-gray-50" onClick={()=>exportToExcel({sheetName:"Таърихи ҳаракат",headers:["Сана","Мол","Намуд","Миқдор","Воҳид","Рақами расид","Сабаб","Корманд"],colWidths:[12,25,12,10,8,14,25,18],rows:stockMovements.slice(0,500).map(m=>{const item=stock.find(s=>s.id===m.itemId);return[m.date,item?.name??"—",m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",m.qty,item?.unit??"—",m.receiptNumber??"—",m.reason,m.createdBy];})},"anbor-tarix.xlsx")}>📊 Excel</button>
+              <ExportButtons
+                onPdf={()=>exportToPDF({
+                  title:"📋 Таърихи ҳаракати анбор",
+                  subtitle:`Бо санаи чоп: ${today()} · Ҳамагӣ: ${stockMovements.length}`,
+                  columns:[{label:"Сана"},{label:"Мол"},{label:"Намуд"},{label:"Миқдор",align:"right"},{label:"Расид №"},{label:"Сабаб"},{label:"Корманд"}],
+                  rows:stockMovements.slice(0,500).map(m=>{const item=stock.find(s=>s.id===m.itemId);return[m.date,item?.name??"—",m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",`${m.type==="in"?"+":"-"}${m.qty} ${item?.unit??""}`,m.receiptNumber??"—",m.reason,m.createdBy];}),
+                })}
+                onExcel={()=>exportToExcel({sheetName:"Таърихи ҳаракат",headers:["Сана","Мол","Намуд","Миқдор","Воҳид","Рақами расид","Сабаб","Корманд"],colWidths:[12,25,12,10,8,14,25,18],rows:stockMovements.slice(0,500).map(m=>{const item=stock.find(s=>s.id===m.itemId);return[m.date,item?.name??"—",m.type==="in"?"Воридот":m.type==="out"?"Хуруҷ":m.type==="production"?"Истеҳсолот":m.type==="project_send"?"Ба объект":"Дигар",m.qty,item?.unit??"—",m.receiptNumber??"—",m.reason,m.createdBy];})},"anbor-tarix.xlsx")}
+              />
             </div>
             <table className="w-full text-[12px]">
               <thead><tr className="border-b border-gray-100">

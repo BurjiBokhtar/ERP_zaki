@@ -6,6 +6,8 @@ import { useLangStore } from "@/lib/langStore";
 import { t as tr } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { exportToExcel } from "@/lib/exportExcel";
+import { exportToPDF } from "@/lib/exportPdf";
+import ExportButtons from "@/components/ExportButtons";
 
 const MOD_LABELS: Record<string,string> = {
   all:"Ҳама", crm:"Фурӯш", production:"Истеҳсол",
@@ -75,6 +77,25 @@ export default function LogPage() {
     },"jurnal.xlsx");
   };
 
+  const exportLogsPDF = () => {
+    exportToPDF({
+      title: `📋 ${tr("page_title_log",lang)}`,
+      subtitle: `Бо санаи чоп: ${new Date().toLocaleDateString("ru")} · Ҳамагӣ амалиёт: ${filtered.length}`,
+      columns: [
+        { label:"Сана" }, { label:"Вақт" }, { label:"Модул" }, { label:"Амалиёт" }, { label:"Тафсилот" }, { label:"Корманд" },
+      ],
+      rows: filtered.map(l=>{
+        const d = new Date(l.timestamp);
+        return[
+          d.toLocaleDateString("ru"),
+          d.toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}),
+          MOD_LABELS[l.module]??l.module,
+          l.action, l.detail||"", l.userName||"",
+        ];
+      }),
+    });
+  };
+
   return(
     <div className="min-h-screen bg-[#f7f7f5]">
       <Navbar/>
@@ -88,10 +109,7 @@ export default function LogPage() {
               {filtered.length} из {logs.length} амалиёт
             </p>
           </div>
-          <button onClick={exportLogs}
-            className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-[12px] hover:bg-gray-50 flex items-center gap-2">
-            📊 Excel
-          </button>
+          <ExportButtons onPdf={exportLogsPDF} onExcel={exportLogs}/>
         </div>
 
         {/* Filters */}
