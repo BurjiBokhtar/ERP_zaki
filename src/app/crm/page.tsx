@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { createPortal } from "react-dom";
 import { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { useStore } from "@/lib/store";
@@ -357,9 +358,27 @@ export default function CrmPage() {
    CHESS PANEL
 ══════════════════════════════════════════ */
 const CHESS_STATUS = {
-  free: { bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)", border:"rgba(134,239,172,.7)", text:"#15803d", glow:"rgba(21,128,61,.18)", icon:"🟢", label:"Холӣ" },
-  res:  { bg:"linear-gradient(145deg,#fffbeb,#fef3c7)", border:"rgba(252,176,69,.7)",  text:"#b45309", glow:"rgba(180,83,9,.15)",  icon:"🟡", label:"Брон" },
-  sold: { bg:"linear-gradient(145deg,#fff1f2,#fecdd3)", border:"rgba(251,113,133,.7)", text:"#dc2626", glow:"rgba(220,38,38,.15)", icon:"🔴", label:"Фурӯхта" },
+  free: {
+    bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)",                       // soft — KPI / legend
+    cell:"linear-gradient(155deg,#6ee7b7 0%,#34d399 48%,#10b981 100%)", // vivid — grid cells
+    border:"rgba(134,239,172,.7)", cellBorder:"rgba(4,120,87,.45)",
+    text:"#15803d", cellText:"#04412b", glow:"rgba(16,185,129,.45)",
+    icon:"🟢", label:"Холӣ",
+  },
+  res:  {
+    bg:"linear-gradient(145deg,#fffbeb,#fef3c7)",
+    cell:"linear-gradient(155deg,#fcd34d 0%,#fbbf24 48%,#f59e0b 100%)",
+    border:"rgba(252,176,69,.7)", cellBorder:"rgba(146,64,14,.4)",
+    text:"#b45309", cellText:"#713c06", glow:"rgba(245,158,11,.45)",
+    icon:"🟡", label:"Брон",
+  },
+  sold: {
+    bg:"linear-gradient(145deg,#fff1f2,#fecdd3)",
+    cell:"linear-gradient(155deg,#fda4af 0%,#fb7185 48%,#f43f5e 100%)",
+    border:"rgba(251,113,133,.7)", cellBorder:"rgba(159,18,57,.4)",
+    text:"#dc2626", cellText:"#7c0f2c", glow:"rgba(244,63,94,.45)",
+    icon:"🔴", label:"Фурӯхта",
+  },
 };
 const CELL_SIZES = {
   sm: { w:66, h:54, gap:3, numFs:12, subFs:8, floorW:22 },
@@ -545,7 +564,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                   const sep=si>0;
                   const emptyCell=(
                     <div key={`e${si}`} style={{width:C.w,height:C.h,flexShrink:0,
-                      background:"#fafafa",border:"1px dashed #f1f5f9",borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      background:"#fafafa",border:"1px dashed #e8edf2",borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center"}}>
                       <span style={{fontSize:8,color:"#e2e8f0"}}>—</span>
                     </div>
                   );
@@ -571,11 +590,14 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       <div
                         className={`chess-cell${isSel?" selected":""}`}
                         style={{
-                          width:C.w, height:C.h, borderRadius:11,
-                          background:isSel?"linear-gradient(145deg,#ecfdf5,#d1fae5)":cs.bg,
-                          border:isSel?`2px solid #16a34a`:`1px solid ${cs.border}`,
-                          boxShadow:isSel?`0 0 0 3px rgba(22,163,74,.2),0 4px 20px ${cs.glow}`:`0 2px 6px ${cs.glow}`,
-                          opacity:dim?.22:1,
+                          width:C.w, height:C.h, borderRadius:12,
+                          background:cs.cell,
+                          border:isSel?`2px solid #065f46`:`1px solid ${cs.cellBorder}`,
+                          boxShadow:isSel
+                            ?`0 0 0 3px rgba(6,95,70,.35),inset 0 1.5px 1px rgba(255,255,255,.7),inset 0 -4px 8px rgba(0,0,0,.16),0 8px 22px ${cs.glow}`
+                            :`inset 0 1.5px 1px rgba(255,255,255,.6),inset 0 -3px 6px rgba(0,0,0,.13),0 3px 9px ${cs.glow}`,
+                          opacity:dim?.18:1,
+                          filter:dim?"saturate(.4)":"none",
                           pointerEvents:dim?"none":"auto",
                           display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,
                           animationDelay:`${(fi*maxSections+si)*0.01}s`,
@@ -596,10 +618,10 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         onMouseLeave={()=>setTooltip(null)}>
 
                         {/* Apt number */}
-                        <span style={{fontSize:C.numFs,fontWeight:700,color:cs.text,lineHeight:1,letterSpacing:-.2}}>{apt.number}</span>
+                        <span style={{fontSize:C.numFs,fontWeight:800,color:cs.cellText,lineHeight:1,letterSpacing:-.2,textShadow:"0 1px 0 rgba(255,255,255,.35)"}}>{apt.number}</span>
                         {/* Area + rooms */}
-                        <span style={{fontSize:C.subFs,color:cs.text,opacity:.7,lineHeight:1,fontWeight:500}}>{apt.area}м²</span>
-                        {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.text,opacity:.55,lineHeight:1,fontWeight:400}}>{apt.rooms||"?"}-хона</span>}
+                        <span style={{fontSize:C.subFs,color:cs.cellText,opacity:.8,lineHeight:1,fontWeight:600}}>{apt.area}м²</span>
+                        {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.cellText,opacity:.65,lineHeight:1,fontWeight:500}}>{apt.rooms||"?"}-хона</span>}
 
                         {/* Floor plan icon */}
                         {(apt as any).floorPlan&&(
@@ -607,16 +629,16 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         )}
                         {/* Full paid checkmark */}
                         {paidFull&&(
-                          <div style={{position:"absolute",top:3,right:4,fontSize:8,fontWeight:900,color:"#16a34a",opacity:.8}}>✓</div>
+                          <div style={{position:"absolute",top:3,right:3,width:13,height:13,borderRadius:"50%",background:"rgba(255,255,255,.92)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:900,color:"#15803d",boxShadow:"0 1px 3px rgba(0,0,0,.2)"}}>✓</div>
                         )}
                         {/* Debt dot */}
                         {hasDebt&&(
-                          <div style={{position:"absolute",top:4,right:4,width:6,height:6,borderRadius:"50%",background:"#ef4444",boxShadow:"0 0 4px rgba(239,68,68,.6)"}}/>
+                          <div style={{position:"absolute",top:4,right:4,width:7,height:7,borderRadius:"50%",background:"#fff",boxShadow:"0 0 0 2px #ef4444,0 1px 3px rgba(0,0,0,.25)"}}/>
                         )}
                         {/* Payment progress bar at bottom */}
                         {apt.status==="sold"&&(
-                          <div style={{position:"absolute",bottom:0,left:0,right:0,height:3,background:"rgba(0,0,0,.08)",borderRadius:"0 0 8px 8px",overflow:"hidden"}}>
-                            <div style={{height:"100%",width:`${paidPct}%`,background:paidFull?"#16a34a":"#f59e0b",transition:"width .4s ease"}}/>
+                          <div style={{position:"absolute",bottom:0,left:0,right:0,height:4,background:"rgba(0,0,0,.18)",borderRadius:"0 0 11px 11px",overflow:"hidden"}}>
+                            <div style={{height:"100%",width:`${paidPct}%`,background:paidFull?"#065f46":"rgba(255,255,255,.85)",transition:"width .4s ease"}}/>
                           </div>
                         )}
                       </div>
@@ -652,7 +674,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
             const cs=CHESS_STATUS[s];
             return(
               <div key={s} style={{display:"flex",alignItems:"center",gap:5}}>
-                <div style={{width:12,height:12,borderRadius:3,background:cs.bg,border:`1.5px solid ${cs.border}`}}/>
+                <div style={{width:13,height:13,borderRadius:4,background:cs.cell,border:`1px solid ${cs.cellBorder}`,boxShadow:`inset 0 1px 0 rgba(255,255,255,.5)`}}/>
                 <span style={{fontSize:10,color:"#64748b",fontWeight:500}}>{cs.label}</span>
               </div>
             );
@@ -931,22 +953,25 @@ function AptTooltip({apt,x,y,payments,usdRate=10.92}:{apt:Apartment;x:number;y:n
   const totalUSD=Math.round(total/usdRate);
   const paidUSDtjs=(payments[apt.id]??[]).filter((p:any)=>p.currency==="USD").reduce((s:number,p:any)=>s+p.sumOrig,0);
   const rooms=apt.rooms||"?";
+  const [host,setHost]=useState<HTMLElement|null>(null);
+  useEffect(()=>{ setHost(document.body); },[]);
   // Smart positioning: flip left if near right edge, flip up if near bottom
   const TW=260, TH=apt.status==="free"?150:220;
   const vw=typeof window!=="undefined"?window.innerWidth:1200;
   const vh=typeof window!=="undefined"?window.innerHeight:800;
   const goLeft=x+TW+20>vw;
   const goUp=y+TH+20>vh;
-  const left=goLeft?Math.max(8,x-TW-8):x+14;
-  const top=goUp?Math.max(8,y-TH-8):Math.max(8,y-10);
+  const left=goLeft?Math.max(8,x-TW-14):x+16;
+  const top=goUp?Math.max(8,y-TH+10):Math.max(8,y+16);
   const style:React.CSSProperties={
-    position:"fixed",zIndex:200,left,top,
+    position:"fixed",zIndex:9999,left,top,
     background:"rgba(255,255,255,.97)",border:"1px solid rgba(0,0,0,.07)",borderRadius:18,
     boxShadow:"0 12px 40px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06)",
     width:TW,pointerEvents:"none",overflow:"hidden",
     backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",
   };
-  return (
+  if(!host) return null;
+  return createPortal(
     <div style={style}>
       {/* Header */}
       <div style={{padding:"12px 16px 10px",background:`linear-gradient(135deg,${stBg},transparent)`,borderBottom:"1px solid rgba(0,0,0,.05)"}}>
@@ -995,7 +1020,8 @@ function AptTooltip({apt,x,y,payments,usdRate=10.92}:{apt:Apartment;x:number;y:n
       <div style={{padding:"6px 16px 10px",fontSize:10,color:"#bbb",textAlign:"center"}}>
         {apt.status==="free"?"↑ Клик → шартнома / брон":"↑ Клик → пардохт / маълумот"}
       </div>
-    </div>
+    </div>,
+    host
   );
 }
 
