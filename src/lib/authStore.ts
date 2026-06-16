@@ -34,6 +34,7 @@ export interface AuthUser {
   allowedProjects?: number[];   // empty/undefined = all projects
   financeOnlyOwnProjects?: boolean; // only see finance of own projects
   linkedEmployeeId?: string;    // links auth user to employee record
+  avatarColor?: string;
 }
 
 export const DEFAULT_ACCESS: Record<string, Record<ModuleKey, AccessLevel>> = {

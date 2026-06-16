@@ -124,7 +124,7 @@ interface ErpStore {
   // Employees
   employees: Employee[];
   salaryPayments: SalaryPayment[];
-  addEmployee: (e: Omit<Employee,"id">) => void;
+  addEmployee: (e: Omit<Employee,"id"> & { id?: string }) => void;
   updateEmployee: (id: string, fields: Partial<Employee>) => void;
   deleteEmployee: (id: string) => void;
   generateMonthlySalaries: (month: string) => void;

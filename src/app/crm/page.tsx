@@ -250,12 +250,23 @@ export default function CrmPage() {
         @keyframes crm-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
         @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes chess-cell-in{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+        @keyframes chess-pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.5)}70%{box-shadow:0 0 0 6px rgba(22,163,74,0)}}
         .crm-stat-card{background:#fff;border:1px solid #e8e8e5;border-radius:16px;padding:18px 20px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s,transform .2s}
         .crm-stat-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.08);transform:translateY(-2px)}
         .crm-proj-btn{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;transition:all .2s;border:1px solid #e5e7eb;background:#fff;color:#374151;box-shadow:0 1px 4px rgba(0,0,0,.06)}
         .crm-proj-btn.active{background:linear-gradient(135deg,#064e3b,#16a34a);color:#fff;border:none;box-shadow:0 4px 16px rgba(22,163,74,.3)}
         .crm-tab-pill{font-size:11px;padding:6px 16px;border-radius:10px;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:transparent;color:#6b7280;font-weight:400}
         .crm-tab-pill.active{background:linear-gradient(135deg,#065f46,#16a34a);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(22,163,74,.25)}
+        .chess-kpi-card{border-radius:16px;padding:12px 14px;cursor:pointer;font-family:inherit;text-align:left;transition:all .2s;border:1.5px solid transparent;position:relative;overflow:hidden;}
+        .chess-kpi-card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 70% 30%,rgba(255,255,255,.4),transparent 60%)}
+        .chess-kpi-card:hover::before{opacity:1}
+        .chess-cell{transition:transform .15s cubic-bezier(.2,.8,.25,1),box-shadow .15s,opacity .15s;position:relative;flex-shrink:0;cursor:pointer;overflow:hidden;animation:chess-cell-in .3s ease both;}
+        .chess-cell:hover{transform:scale(1.08)!important;z-index:20;}
+        .chess-cell.selected{animation:chess-pulse 1.8s infinite!important;z-index:25;}
+        .chess-floor-lbl{font-size:10px;color:#94a3b8;font-weight:700;text-align:right;flex-shrink:0;padding-right:4px;letter-spacing:.3px;user-select:none;}
+        .chess-sec-lbl{font-size:9px;color:#94a3b8;font-weight:700;text-align:center;flex-shrink:0;text-transform:uppercase;letter-spacing:.8px;}
+        .chess-sec-sep{width:1px;background:linear-gradient(to bottom,transparent,#e2e8f0 30%,#e2e8f0 70%,transparent);flex-shrink:0;align-self:stretch;}
         @media(max-width:640px){.crm-sum-grid{grid-template-columns:repeat(2,1fr)!important}}
       `}</style>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5">
@@ -344,130 +355,337 @@ export default function CrmPage() {
 /* ══════════════════════════════════════════
    CHESS PANEL
 ══════════════════════════════════════════ */
+const CHESS_STATUS = {
+  free: { bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)", border:"rgba(134,239,172,.7)", text:"#15803d", glow:"rgba(21,128,61,.18)", icon:"🟢", label:"Холӣ" },
+  res:  { bg:"linear-gradient(145deg,#fffbeb,#fef3c7)", border:"rgba(252,176,69,.7)",  text:"#b45309", glow:"rgba(180,83,9,.15)",  icon:"🟡", label:"Брон" },
+  sold: { bg:"linear-gradient(145deg,#fff1f2,#fecdd3)", border:"rgba(251,113,133,.7)", text:"#dc2626", glow:"rgba(220,38,38,.15)", icon:"🔴", label:"Фурӯхта" },
+};
+const CELL_SIZES = {
+  sm: { w:62, h:52, gap:3, numFs:11, subFs:7.5, floorW:20 },
+  md: { w:78, h:64, gap:4, numFs:13, subFs:8.5, floorW:26 },
+  lg: { w:96, h:78, gap:5, numFs:15, subFs:9.5, floorW:30 },
+};
+
 function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: any) {
   const [filters, setFilters] = useState({ free:true, res:true, sold:true });
-  const [tooltip,  setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
+  const [tooltip, setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
+  const [cellSize, setCellSize] = useState<"sm"|"md"|"lg">("md");
   const { payments } = store;
 
-  const sold = apts.filter((a:any)=>a.status==="sold").length;
-  const res  = apts.filter((a:any)=>a.status==="res").length;
-  const free = apts.filter((a:any)=>a.status==="free").length;
+  const soldApts = apts.filter((a:any)=>a.status==="sold");
+  const resApts  = apts.filter((a:any)=>a.status==="res");
+  const freeApts = apts.filter((a:any)=>a.status==="free");
+  const sold=soldApts.length, res=resApts.length, free=freeApts.length;
   const totalArea = apts.reduce((s:number,a:any)=>s+a.area,0);
-  const soldArea  = apts.filter((a:any)=>a.status==="sold").reduce((s:number,a:any)=>s+a.area,0);
+  const soldArea  = soldApts.reduce((s:number,a:any)=>s+a.area,0);
+  const totalRevenue = soldApts.reduce((s:number,a:any)=>s+(payments[a.id]??[]).reduce((x:number,p:any)=>x+p.sumTJS,0),0);
+  const potentialRevenue = apts.reduce((s:number,a:any)=>s+aptTotalPrice(a.area,a.pricePerSqm),0);
+  const occupancyPct = apts.length>0 ? Math.round(sold/apts.length*100) : 0;
+  const revenuePct   = potentialRevenue>0 ? Math.round(totalRevenue/potentialRevenue*100) : 0;
+
+  const C = CELL_SIZES[cellSize];
+  const maxSections = proj.aptLayout
+    ? Math.max(...proj.aptLayout.map((a:any)=>a.section||1))
+    : proj.sections;
+
+  // Section-level stats for footer
+  const secStats = Array.from({length:maxSections},(_,si)=>{
+    const s=si+1;
+    const secApts=apts.filter((a:any)=>a.section===s);
+    return { sold:secApts.filter((a:any)=>a.status==="sold").length, total:secApts.length };
+  });
+
+  const exportChessPDF = () => {
+    const rows = apts.map((a:any)=>{
+      const pays=(payments[a.id]??[]);
+      const paid=pays.reduce((x:number,p:any)=>x+p.sumTJS,0);
+      const total=aptTotalPrice(a.area,a.pricePerSqm);
+      return [a.number, a.floor, a.section, `${a.rooms}-хона`, `${a.area}м²`,
+        CHESS_STATUS[a.status as keyof typeof CHESS_STATUS]?.label??a.status,
+        a.client||"—", total.toLocaleString("ru"), paid.toLocaleString("ru")];
+    });
+    const iframe=document.createElement("iframe");
+    iframe.style.cssText="position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:0;";
+    document.body.appendChild(iframe);
+    const doc=iframe.contentWindow?.document;if(!doc)return;
+    doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+      @page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10px}
+      h2{margin:0 0 4px;font-size:16px}p{margin:0 0 10px;color:#666;font-size:11px}
+      table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:4px 6px}
+      th{background:#f1f5f9;font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:#64748b}
+      .free{color:#16a34a}.res{color:#ca8a04}.sold{color:#dc2626}
+    </style></head><body>
+      <h2>🏠 Шахматкаи квартираҳо — ${proj.name}</h2>
+      <p>Санаи чоп: ${new Date().toLocaleDateString("ru")} · Фурӯхта: ${sold}/${apts.length} · Даромад: ${totalRevenue.toLocaleString("ru")} TJS</p>
+      <table><thead><tr><th>№</th><th>Ошёна</th><th>Бахш</th><th>Ҳуҷраҳо</th><th>Масоҳат</th><th>Статус</th><th>Харидор</th><th>Нарх</th><th>Пардохта</th></tr></thead>
+      <tbody>${rows.map((r:any[])=>`<tr class="${r[5]==="Холӣ"?"free":r[5]==="Брон"?"res":"sold"}">${r.map((c:any)=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    </body></html>`);
+    doc.close();
+    setTimeout(()=>{iframe.contentWindow?.print();setTimeout(()=>document.body.removeChild(iframe),2000);},400);
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-start" style={{animation:"crm-fade-up .4s ease both"}}>
     <div>
-      {/* Project info — gallery + stats */}
+      {/* Project gallery + info */}
       <ProjectBanner proj={proj} sold={sold} res={res} free={free} apts={apts} totalArea={totalArea} soldArea={soldArea} usdRate={store.usdRate||10.92} payments={store.payments}/>
 
-      {/* Bulk price change for all unsold */}
+      {/* Bulk price tool */}
       {canEdit && <BulkPricePanel apts={apts} proj={proj} store={store}/>}
 
-      {/* Filters */}
-      <div className="flex gap-2 mb-3 items-center flex-wrap">
-        {(["free","res","sold"] as const).map(s => (
-          <button key={s} onClick={()=>setFilters(f=>({...f,[s]:!f[s]}))}
-            className={`text-[11px] px-3 py-1 rounded-full border transition-all ${filters[s]?s==="free"?"bg-green-50 text-green-800 border-transparent":s==="res"?"bg-amber-50 text-amber-800 border-transparent":"bg-red-50 text-red-700 border-transparent":"border-gray-200 text-gray-400"}`}>
-            {STATUS_TJ[s]}
-          </button>
-        ))}
+      {/* ── KPI cards ── */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:14}}>
+        {(["free","res","sold"] as const).map(s=>{
+          const cs=CHESS_STATUS[s];
+          const count=s==="free"?free:s==="res"?res:sold;
+          const pct=apts.length>0?Math.round(count/apts.length*100):0;
+          const on=filters[s];
+          return (
+            <button key={s} onClick={()=>setFilters(f=>({...f,[s]:!f[s]}))}
+              className="chess-kpi-card"
+              style={{
+                background:on?cs.bg:"#f8fafc",
+                borderColor:on?cs.border:"#e5e7eb",
+                boxShadow:on?`0 4px 16px ${cs.glow}`:"none",
+                opacity:on?1:.5,
+              }}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+                <span style={{fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:.8,color:on?cs.text:"#94a3b8"}}>{cs.label}</span>
+                <span style={{fontSize:10,background:on?cs.text+"22":"#e5e7eb",color:on?cs.text:"#9ca3af",borderRadius:20,padding:"1px 8px",fontWeight:700}}>{pct}%</span>
+              </div>
+              <div style={{fontSize:28,fontWeight:900,color:on?cs.text:"#9ca3af",lineHeight:1,letterSpacing:-1,marginBottom:2}}>{count}</div>
+              <div style={{fontSize:9,color:on?cs.text+"99":"#cbd5e1"}}>хона · {on?"✓ харитада":"– яширин"}</div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Chess grid — Variant 2: medium comfortable cells */}
-      <div className="bg-white border border-gray-100 rounded-2xl p-3 sm:p-4 overflow-x-auto">
+      {/* ── Progress + controls row ── */}
+      <div style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",flexWrap:"wrap",gap:12,alignItems:"center"}}>
+        {/* Occupancy */}
+        <div style={{flex:"1 1 160px"}}>
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+            <span style={{fontSize:9,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.8}}>Фурӯши умумӣ</span>
+            <span style={{fontSize:10,fontWeight:800,color:"#16a34a"}}>{occupancyPct}%</span>
+          </div>
+          <div style={{height:7,background:"#f1f5f9",borderRadius:4,overflow:"hidden"}}>
+            <div style={{height:"100%",width:`${occupancyPct}%`,background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:4,transition:"width .6s ease"}}/>
+          </div>
+        </div>
+        {/* Revenue */}
+        <div style={{flex:"1 1 160px"}}>
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+            <span style={{fontSize:9,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.8}}>Пардохта</span>
+            <span style={{fontSize:10,fontWeight:800,color:"#2563eb"}}>{fmtShort(totalRevenue)} TJS</span>
+          </div>
+          <div style={{height:7,background:"#f1f5f9",borderRadius:4,overflow:"hidden"}}>
+            <div style={{height:"100%",width:`${revenuePct}%`,background:"linear-gradient(90deg,#60a5fa,#2563eb)",borderRadius:4,transition:"width .6s ease"}}/>
+          </div>
+        </div>
+        {/* Cell size */}
+        <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:"auto"}}>
+          <span style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>Андоза:</span>
+          <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:10,padding:3}}>
+            {(["sm","md","lg"] as const).map(v=>(
+              <button key={v} onClick={()=>setCellSize(v)}
+                style={{width:28,height:24,borderRadius:7,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:9,fontWeight:700,transition:"all .15s",
+                  background:cellSize===v?"#1a1a1a":"transparent",color:cellSize===v?"#fff":"#6b7280"}}>
+                {v==="sm"?"S":v==="md"?"M":"L"}
+              </button>
+            ))}
+          </div>
+          <button onClick={exportChessPDF}
+            style={{padding:"5px 10px",borderRadius:9,border:"1px solid #e2e8f0",background:"#fff",fontSize:10,fontWeight:600,cursor:"pointer",color:"#374151",display:"flex",alignItems:"center",gap:5}}>
+            📄 PDF
+          </button>
+        </div>
+      </div>
+
+      {/* ── Chess grid ── */}
+      <div style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:20,padding:"14px 10px 10px",overflowX:"auto",boxShadow:"0 2px 16px rgba(0,0,0,.04)"}}>
         {/* Section headers */}
-        <div className="flex gap-[4px] mb-1" style={{marginLeft:28}}>
-          {Array.from({length:proj.aptLayout ? Math.max(...proj.aptLayout.map((a:any)=>a.section||1)) : proj.sections},(_,i)=>(
-            <div key={i} className="w-[72px] text-[10px] text-gray-400 text-center font-medium flex-shrink-0">Б{i+1}</div>
+        <div style={{display:"flex",gap:C.gap,marginLeft:C.floorW+8,marginBottom:6,paddingLeft:2}}>
+          {Array.from({length:maxSections},(_,i)=>(
+            <React.Fragment key={i}>
+              {i>0&&<div className="chess-sec-sep" style={{height:16,alignSelf:"center"}}/>}
+              <div className="chess-sec-lbl" style={{width:C.w,flexShrink:0}}>
+                {proj.blocks>1?(proj.blockNames?.[i]||`Подъезд ${i+1}`):`Бахш ${i+1}`}
+              </div>
+            </React.Fragment>
           ))}
         </div>
-        {/* Rows top→bottom (highest floor first) */}
-        <div className="flex flex-col gap-[4px]">
+
+        {/* Floor rows — top floor first */}
+        <div style={{display:"flex",flexDirection:"column",gap:C.gap}}>
           {Array.from({length:proj.floors},(_,fi)=>{
             const f=proj.floors-fi;
+            const isGround=f===1;
             return (
-              <div key={f} className="flex gap-[4px] items-center">
+              <div key={f} style={{display:"flex",gap:C.gap,alignItems:"center"}}>
                 {/* Floor label */}
-                <div className="text-[10px] text-gray-500 w-[22px] text-right flex-shrink-0 font-medium">{f}</div>
-                {(()=>{
-                  // Get sections for this floor (support floor groups)
-                  const aptLayout = proj.aptLayout || [];
-                  const floorApts = aptLayout.filter((cell:any)=>cell.floor===f);
-                  const sectCount = floorApts.length > 0 ? Math.max(...floorApts.map((a:any)=>a.section)) : proj.sections;
-                  const maxSects = proj.aptLayout ? Math.max(...proj.aptLayout.map((a:any)=>a.section||1)) : proj.sections;
-                  return Array.from({length:sectCount},(_,si)=>{
+                <div className="chess-floor-lbl" style={{width:C.floorW,fontSize:C.subFs+.5,
+                  color:isGround?"#f59e0b":"#94a3b8",fontWeight:isGround?800:600}}>
+                  {isGround?"1Ш":f}
+                </div>
+                {/* Cells */}
+                {Array.from({length:maxSections},(_,si)=>{
                   const apt=apts.find((a:any)=>a.floor===f&&a.section===si+1);
-                  if(!apt) return <div key={si} className="w-[72px] h-[58px] flex-shrink-0"/>;
-                  const dim=!filters[apt.status as keyof typeof filters]?"opacity-20 pointer-events-none":"";
-                  const sel=selApt?.id===apt.id?"ring-2 ring-green-500 ring-offset-1 z-10 scale-105":"";
+                  const sep=si>0;
+                  const emptyCell=(
+                    <div key={`e${si}`} style={{width:C.w,height:C.h,flexShrink:0,
+                      background:"#fafafa",border:"1px dashed #f1f5f9",borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      <span style={{fontSize:8,color:"#e2e8f0"}}>—</span>
+                    </div>
+                  );
+                  if(!apt) return (
+                    <React.Fragment key={si}>
+                      {sep&&<div className="chess-sec-sep"/>}
+                      {emptyCell}
+                    </React.Fragment>
+                  );
+                  const cs=CHESS_STATUS[apt.status as keyof typeof CHESS_STATUS]||CHESS_STATUS.free;
+                  const dim=!filters[apt.status as keyof typeof filters];
+                  const isSel=selApt?.id===apt.id;
                   const pays=(payments[apt.id]??[]);
                   const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
                   const total=aptTotalPrice(apt.area,apt.pricePerSqm);
-                  const hasDebt=apt.status==="sold"&&paid<total;
                   const paidPct=total>0?Math.round(paid/total*100):0;
+                  const hasDebt=apt.status==="sold"&&paid<total;
+                  const paidFull=apt.status==="sold"&&paid>=total;
+
                   return (
-                    <div key={`${si}-${apt.status}`}
-                      className={`w-[72px] h-[58px] rounded-[6px] cursor-pointer flex flex-col items-center justify-center gap-0.5 transition-all hover:scale-105 hover:z-10 relative flex-shrink-0 ${dim} ${sel}`}
-                      style={APT_STYLE[apt.status]||APT_STYLE.free}
-                      onClick={()=>onSelect(apt)}
-                      onContextMenu={e=>{
-                        e.preventDefault();
-                        if(!canEdit||!store?.updateApt)return;
-                        if(apt.status==="free"){
-                          store.updateApt(apt.id,{status:"res"});
-                        } else if(apt.status==="res"){
-                          store.updateApt(apt.id,{status:"free"});
-                        } else if(apt.status==="sold"){
-                          if(window.confirm(`Кв.${apt.number}: фурӯшро бекор кунам?`))
-                            store.updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});
-                        }
-                      }}
-                      onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
-                      onMouseMove={e=>setTooltip(t=>t?{...t,x:e.clientX,y:e.clientY}:null)}
-                      onMouseLeave={()=>setTooltip(null)}>
-                      {/* Apt number */}
-                      <span className="text-[13px] font-bold leading-none">{apt.number}</span>
-                      {/* Area */}
-                      <span className="text-[9px] opacity-80 leading-none">{apt.area}м²</span>
-                      {/* Rooms */}
-                      <span className="text-[9px] opacity-70 leading-none">{apt.rooms||"?"}-хона</span>
-                      {/* Floor plan icon */}
-                      {(apt as any).floorPlan&&(
-                        <div className="absolute top-0.5 left-1" style={{fontSize:8,opacity:.7}} title="Нақша мавҷуд">📐</div>
-                      )}
-                      {/* Debt indicator */}
-                      {hasDebt&&(
-                        <div className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500" title={`Қисмпардохт ${paidPct}%`}/>
-                      )}
-                      {/* Paid progress bar for sold apts */}
-                      {apt.status==="sold"&&paid>0&&(
-                        <div className="absolute bottom-0 left-0 right-0 h-[3px] rounded-b-[6px] bg-black/10">
-                          <div className="h-full rounded-b-[6px] bg-current opacity-40" style={{width:`${paidPct}%`}}/>
-                        </div>
-                      )}
-                    </div>
+                    <React.Fragment key={si}>
+                      {sep&&<div className="chess-sec-sep"/>}
+                      <div
+                        className={`chess-cell${isSel?" selected":""}`}
+                        style={{
+                          width:C.w, height:C.h, borderRadius:9,
+                          background:isSel?"linear-gradient(145deg,#ecfdf5,#d1fae5)":cs.bg,
+                          border:isSel?`2px solid #16a34a`:`1.5px solid ${cs.border}`,
+                          boxShadow:isSel?`0 0 0 3px rgba(22,163,74,.25),0 4px 16px ${cs.glow}`:`0 1px 4px ${cs.glow}`,
+                          opacity:dim?.25:1,
+                          pointerEvents:dim?"none":"auto",
+                          display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,
+                          animationDelay:`${(fi*maxSections+si)*0.012}s`,
+                        }}
+                        onClick={()=>!dim&&onSelect(apt)}
+                        onContextMenu={e=>{
+                          e.preventDefault();
+                          if(!canEdit||!store?.updateApt)return;
+                          if(apt.status==="free") store.updateApt(apt.id,{status:"res"});
+                          else if(apt.status==="res") store.updateApt(apt.id,{status:"free"});
+                          else if(apt.status==="sold"){
+                            if(window.confirm(`Кв.${apt.number}: фурӯшро бекор кунам?`))
+                              store.updateApt(apt.id,{status:"free",client:undefined,clientPhone:undefined,contractId:undefined,contractDate:undefined});
+                          }
+                        }}
+                        onMouseEnter={e=>setTooltip({apt,x:e.clientX,y:e.clientY})}
+                        onMouseMove={e=>setTooltip(t=>t?{...t,x:e.clientX,y:e.clientY}:null)}
+                        onMouseLeave={()=>setTooltip(null)}>
+
+                        {/* Apt number */}
+                        <span style={{fontSize:C.numFs,fontWeight:900,color:cs.text,lineHeight:1,letterSpacing:-.3}}>{apt.number}</span>
+                        {/* Area + rooms */}
+                        <span style={{fontSize:C.subFs,color:cs.text,opacity:.75,lineHeight:1}}>{apt.area}м²</span>
+                        {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.text,opacity:.6,lineHeight:1}}>{apt.rooms||"?"}-хона</span>}
+
+                        {/* Floor plan icon */}
+                        {(apt as any).floorPlan&&(
+                          <div style={{position:"absolute",top:3,left:4,fontSize:7,opacity:.6}}>📐</div>
+                        )}
+                        {/* Full paid checkmark */}
+                        {paidFull&&(
+                          <div style={{position:"absolute",top:3,right:4,fontSize:8,fontWeight:900,color:"#16a34a",opacity:.8}}>✓</div>
+                        )}
+                        {/* Debt dot */}
+                        {hasDebt&&(
+                          <div style={{position:"absolute",top:4,right:4,width:6,height:6,borderRadius:"50%",background:"#ef4444",boxShadow:"0 0 4px rgba(239,68,68,.6)"}}/>
+                        )}
+                        {/* Payment progress bar at bottom */}
+                        {apt.status==="sold"&&(
+                          <div style={{position:"absolute",bottom:0,left:0,right:0,height:3,background:"rgba(0,0,0,.08)",borderRadius:"0 0 8px 8px",overflow:"hidden"}}>
+                            <div style={{height:"100%",width:`${paidPct}%`,background:paidFull?"#16a34a":"#f59e0b",transition:"width .4s ease"}}/>
+                          </div>
+                        )}
+                      </div>
+                    </React.Fragment>
                   );
-                  });
-                })()}
+                })}
               </div>
             );
           })}
+        </div>
+
+        {/* Section footer — sold count per section */}
+        <div style={{display:"flex",gap:C.gap,marginLeft:C.floorW+8,marginTop:8,paddingLeft:2}}>
+          {secStats.map((s,i)=>(
+            <React.Fragment key={i}>
+              {i>0&&<div style={{width:1,flexShrink:0}}/>}
+              <div style={{width:C.w,flexShrink:0,textAlign:"center"}}>
+                <div style={{fontSize:8,color:s.sold===s.total?"#dc2626":s.sold>0?"#d97706":"#16a34a",fontWeight:700}}>
+                  {s.sold}/{s.total}
+                </div>
+                <div style={{height:3,background:"#f1f5f9",borderRadius:2,marginTop:2,overflow:"hidden"}}>
+                  <div style={{height:"100%",width:s.total>0?`${Math.round(s.sold/s.total*100)}%`:"0%",
+                    background:s.sold===s.total?"#dc2626":s.sold>0?"#f59e0b":"#22c55e",borderRadius:2}}/>
+                </div>
+              </div>
+            </React.Fragment>
+          ))}
+        </div>
+
+        {/* Legend */}
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:16,marginTop:12,paddingTop:10,borderTop:"1px solid #f1f5f9",flexWrap:"wrap"}}>
+          {(["free","res","sold"] as const).map(s=>{
+            const cs=CHESS_STATUS[s];
+            return(
+              <div key={s} style={{display:"flex",alignItems:"center",gap:5}}>
+                <div style={{width:12,height:12,borderRadius:3,background:cs.bg,border:`1.5px solid ${cs.border}`}}/>
+                <span style={{fontSize:10,color:"#64748b",fontWeight:500}}>{cs.label}</span>
+              </div>
+            );
+          })}
+          <div style={{display:"flex",alignItems:"center",gap:5}}>
+            <div style={{width:6,height:6,borderRadius:"50%",background:"#ef4444",boxShadow:"0 0 4px rgba(239,68,68,.6)"}}/>
+            <span style={{fontSize:10,color:"#64748b",fontWeight:500}}>Қарздорӣ</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:5}}>
+            <span style={{fontSize:10,fontWeight:900,color:"#16a34a"}}>✓</span>
+            <span style={{fontSize:10,color:"#64748b",fontWeight:500}}>Пурра пардохт</span>
+          </div>
         </div>
       </div>
 
       {/* Tooltip */}
       {tooltip&&<AptTooltip apt={tooltip.apt} x={tooltip.x} y={tooltip.y} payments={payments} usdRate={store.usdRate||10.92}/>}
-      {canEdit&&<div className="text-[10px] text-gray-400 mt-1 text-center">💡 Рост-клик → статусро зуд тағйир диҳед (Холӣ ↔ Брон)</div>}
+      {canEdit&&(
+        <div style={{textAlign:"center",marginTop:6,fontSize:10,color:"#94a3b8"}}>
+          💡 Рост-клик → Холӣ ↔ Брон · Клик → Детальнӣ
+        </div>
+      )}
     </div>
 
-    {/* RIGHT SIDE PANEL - always visible, shows placeholder or apt data */}
-    <div id="apt-panel" className="bg-white border border-gray-100 rounded-2xl overflow-hidden sticky top-20 self-start">
+    {/* RIGHT SIDE PANEL */}
+    <div id="apt-panel" style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:20,overflow:"hidden",position:"sticky",top:80,alignSelf:"start",boxShadow:"0 2px 16px rgba(0,0,0,.05)"}}>
       {!selApt ? (
-        <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3 p-6">
-          <div className="text-4xl opacity-20">←</div>
-          <div className="text-[13px] text-center">Хонаро интихоб кунед</div>
-          <div className="text-[11px] text-center opacity-60">Рӯи шахматка клик кунед</div>
+        <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:280,gap:12,padding:24}}>
+          <div style={{width:56,height:56,borderRadius:16,background:"linear-gradient(145deg,#f0fdf4,#dcfce7)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:24}}>🏠</div>
+          <div style={{textAlign:"center"}}>
+            <div style={{fontSize:14,fontWeight:700,color:"#374151",marginBottom:4}}>Хонаро интихоб кунед</div>
+            <div style={{fontSize:11,color:"#94a3b8",lineHeight:1.5}}>Шахматка рӯи квартира клик кунед — маълумот ва таърих дар инҷо нишон дода мешавад</div>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,width:"100%",marginTop:4}}>
+            {(["free","res","sold"] as const).map(s=>{
+              const count=s==="free"?free:s==="res"?res:sold;
+              const cs=CHESS_STATUS[s];
+              return(
+                <div key={s} style={{textAlign:"center",background:cs.bg,border:`1px solid ${cs.border}`,borderRadius:10,padding:"8px 6px"}}>
+                  <div style={{fontSize:18,fontWeight:900,color:cs.text}}>{count}</div>
+                  <div style={{fontSize:8,color:cs.text,opacity:.7,fontWeight:600,textTransform:"uppercase"}}>{cs.label}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <AptSidePanel
@@ -1537,7 +1755,7 @@ function HistoryTab({apt}:{apt:Apartment}) {
 
 /* ── New Payment Form ── */
 function NewPaymentForm({apt,pays,total,usdRate,addPayment,userName,onReceiptReady}:any) {
-  const [form,setForm]=useState({label:`Пардохти ${pays.length+1}`,date:today(),sum:String(Math.floor(total*.1)),currency:"TJS" as Currency,method:"Ғайринақдӣ" as any,rate:String(usdRate)});
+  const [form,setForm]=useState({label:`Пардохти ${pays.length+1}`,date:today(),sum:String(Math.floor(total*.1)),currency:"TJS" as Currency,method:"Ғайринақдӣ" as any,rate:String(usdRate),barterDesc:""});
   const sumOrig=parseFloat(form.sum)||0;
   const rate=parseFloat(form.rate)||1;
   const sumTJS=form.currency==="TJS"?sumOrig:Math.round(sumOrig*rate);

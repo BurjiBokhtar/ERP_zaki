@@ -417,7 +417,7 @@ export interface LogEntry {
   userId: string;
   userName: string;
   timestamp: string;
-  color: string;
+  color?: string;
 }
 
 // ── USERS ────────────────────────────────────────────────────
