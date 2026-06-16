@@ -26,6 +26,9 @@ interface ContractData {
   contractId: string;
   projectName: string;
   projectLocation: string;
+  penaltyRate?: number;   // % per month, default 0.1
+  repName?: string;       // signatory name
+  contractNotes?: string; // extra clauses HTML
 }
 
 function numToWordsTJ(n: number): string {
@@ -214,7 +217,7 @@ export function generateContractHTML(d: ContractData): string {
     <div class="section-title">Масъулият ва чораҳои ҷаримавӣ</div>
   </div>
   <div class="section-body">
-    <div class="penalty-item"><div class="penalty-dot"></div><div>Таъхири пардохт аз як моҳ зиёд — ҷарима <strong>0,1%</strong> аз маблағи шартнома барои ҳар рӯзи таъхир, на зиёда аз <strong>10%</strong> маблағи умумӣ.</div></div>
+    <div class="penalty-item"><div class="penalty-dot"></div><div>Таъхири пардохт аз як моҳ зиёд — ҷарима <strong>${(d.penaltyRate??0.1).toString().replace(".",",")}%</strong> аз маблағи шартнома барои ҳар рӯзи таъхир, на зиёда аз <strong>10%</strong> маблағи умумӣ.</div></div>
     <div class="penalty-item"><div class="penalty-dot"></div><div>Рад кардани объект баъди анҷоми сохтмон — ҷарима <strong>10%</strong> аз маблағи умумии шартнома.</div></div>
     <div class="penalty-item"><div class="penalty-dot"></div><div>Дар сурати 2 (ду) моҳ пардохт накардан «Фурӯшанда» ҳуқуқ дорад шартномаро бекор созад ва хонаро ба дигар муштарӣ фурӯшад.</div></div>
   </div>
@@ -286,11 +289,12 @@ export function generateContractHTML(d: ContractData): string {
     <div class="work-item"><div class="work-icon">✦</div><div>Пайвасти оби корез</div></div>
     <div class="work-item"><div class="work-icon">✦</div><div>Домафон · Интернет · WiFi</div></div>
   </div>
+  ${d.contractNotes?`<div style="margin-top:14px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:8px;font-size:10pt;line-height:1.6;color:#374151;"><strong>Иловагӣ:</strong> ${d.contractNotes}</div>`:""}
   <div class="signatures" style="margin-top:16px;">
     <div>
       <div style="font-size:10pt;font-weight:700;margin-bottom:6px;">«Фурӯшанда»</div>
       <div class="sig-line"></div>
-      <div class="sig-hint">${COMPANY.director}</div>
+      <div class="sig-hint">${d.repName ?? COMPANY.director}</div>
     </div>
     <div>
       <div style="font-size:10pt;font-weight:700;margin-bottom:6px;">«Харидор»</div>

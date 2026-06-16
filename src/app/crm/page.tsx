@@ -370,7 +370,22 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
   const [filters, setFilters] = useState({ free:true, res:true, sold:true });
   const [tooltip, setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
   const [cellSize, setCellSize] = useState<"sm"|"md"|"lg">("md");
+  const [roomFilter, setRoomFilter] = useState<number|"all">("all");
+  const [aptSearch, setAptSearch] = useState("");
   const { payments } = store;
+
+  // Apply extra filters (rooms, search) at display time
+  const aptVisible = (apt: any) => {
+    if (!filters[apt.status as keyof typeof filters]) return false;
+    if (roomFilter !== "all") {
+      if (roomFilter === 3 ? (apt.rooms ?? 0) < 3 : apt.rooms !== roomFilter) return false;
+    }
+    if (aptSearch) {
+      const q = aptSearch.toLowerCase();
+      if (!String(apt.number).includes(q) && !(apt.client ?? "").toLowerCase().includes(q)) return false;
+    }
+    return true;
+  };
 
   const soldApts = apts.filter((a:any)=>a.status==="sold");
   const resApts  = apts.filter((a:any)=>a.status==="res");
@@ -460,9 +475,8 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
         })}
       </div>
 
-      {/* ── Progress + controls row ── */}
-      <div style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",flexWrap:"wrap",gap:12,alignItems:"center"}}>
-        {/* Occupancy */}
+      {/* ── Progress bars ── */}
+      <div style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:16,padding:"12px 16px",marginBottom:10,display:"flex",flexWrap:"wrap",gap:12,alignItems:"center"}}>
         <div style={{flex:"1 1 160px"}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
             <span style={{fontSize:9,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.8}}>Фурӯши умумӣ</span>
@@ -472,7 +486,6 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
             <div style={{height:"100%",width:`${occupancyPct}%`,background:"linear-gradient(90deg,#22c55e,#16a34a)",borderRadius:4,transition:"width .6s ease"}}/>
           </div>
         </div>
-        {/* Revenue */}
         <div style={{flex:"1 1 160px"}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
             <span style={{fontSize:9,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.8}}>Пардохта</span>
@@ -482,23 +495,52 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
             <div style={{height:"100%",width:`${revenuePct}%`,background:"linear-gradient(90deg,#60a5fa,#2563eb)",borderRadius:4,transition:"width .6s ease"}}/>
           </div>
         </div>
-        {/* Cell size */}
-        <div style={{display:"flex",alignItems:"center",gap:8,marginLeft:"auto"}}>
-          <span style={{fontSize:9,color:"#94a3b8",fontWeight:600}}>Андоза:</span>
+        <div style={{display:"flex",alignItems:"center",gap:6,marginLeft:"auto"}}>
           <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:10,padding:3}}>
             {(["sm","md","lg"] as const).map(v=>(
               <button key={v} onClick={()=>setCellSize(v)}
-                style={{width:28,height:24,borderRadius:7,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:9,fontWeight:700,transition:"all .15s",
+                style={{width:26,height:22,borderRadius:7,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:9,fontWeight:700,transition:"all .15s",
                   background:cellSize===v?"#1a1a1a":"transparent",color:cellSize===v?"#fff":"#6b7280"}}>
                 {v==="sm"?"S":v==="md"?"M":"L"}
               </button>
             ))}
           </div>
           <button onClick={exportChessPDF}
-            style={{padding:"5px 10px",borderRadius:9,border:"1px solid #e2e8f0",background:"#fff",fontSize:10,fontWeight:600,cursor:"pointer",color:"#374151",display:"flex",alignItems:"center",gap:5}}>
+            style={{padding:"5px 10px",borderRadius:9,border:"1px solid #e2e8f0",background:"#fff",fontSize:10,fontWeight:600,cursor:"pointer",color:"#374151",display:"flex",alignItems:"center",gap:4}}>
             📄 PDF
           </button>
         </div>
+      </div>
+
+      {/* ── Filter bar: rooms + search ── */}
+      <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",marginBottom:12}}>
+        {/* Room count filter */}
+        <div style={{display:"flex",gap:4,background:"#fff",border:"1px solid #e8e8e5",borderRadius:12,padding:"4px 6px"}}>
+          <span style={{fontSize:9,color:"#94a3b8",fontWeight:700,alignSelf:"center",paddingRight:2}}>ХОНАЛАР:</span>
+          {([["all","Ҳама"],[1,"1-хона"],[2,"2-хона"],[3,"3+"]] as const).map(([v,l])=>(
+            <button key={String(v)} onClick={()=>setRoomFilter(v as any)}
+              style={{padding:"3px 10px",borderRadius:8,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:10,fontWeight:600,transition:"all .15s",
+                background:roomFilter===v?"#1a1a1a":"transparent",color:roomFilter===v?"#fff":"#6b7280"}}>
+              {l}
+            </button>
+          ))}
+        </div>
+        {/* Apt/client search */}
+        <div style={{position:"relative",flex:"1 1 180px",maxWidth:260}}>
+          <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",fontSize:13,color:"#94a3b8",pointerEvents:"none"}}>🔍</span>
+          <input
+            value={aptSearch} onChange={e=>setAptSearch(e.target.value)}
+            placeholder="Кв. № ё номи харидор..."
+            style={{width:"100%",padding:"7px 10px 7px 30px",border:"1px solid #e8e8e5",borderRadius:12,fontSize:11,background:"#fff",outline:"none",fontFamily:"inherit",boxSizing:"border-box"}}
+          />
+          {aptSearch&&<button onClick={()=>setAptSearch("")} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#94a3b8"}}>✕</button>}
+        </div>
+        {(roomFilter!=="all"||aptSearch)&&(
+          <button onClick={()=>{setRoomFilter("all");setAptSearch("");}}
+            style={{padding:"5px 10px",borderRadius:9,border:"1px solid #fca5a5",background:"#fff1f2",fontSize:10,fontWeight:600,color:"#dc2626",cursor:"pointer"}}>
+            ✕ Тоза
+          </button>
+        )}
       </div>
 
       {/* ── Chess grid ── */}
@@ -544,7 +586,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                     </React.Fragment>
                   );
                   const cs=CHESS_STATUS[apt.status as keyof typeof CHESS_STATUS]||CHESS_STATUS.free;
-                  const dim=!filters[apt.status as keyof typeof filters];
+                  const dim=!aptVisible(apt);
                   const isSel=selApt?.id===apt.id;
                   const pays=(payments[apt.id]??[]);
                   const paid=pays.reduce((s:number,p:any)=>s+p.sumTJS,0);
@@ -919,13 +961,19 @@ function AptTooltip({apt,x,y,payments,usdRate=10.92}:{apt:Apartment;x:number;y:n
   const totalUSD=Math.round(total/usdRate);
   const paidUSDtjs=(payments[apt.id]??[]).filter((p:any)=>p.currency==="USD").reduce((s:number,p:any)=>s+p.sumOrig,0);
   const rooms=apt.rooms||"?";
-  // Position: try not to overflow viewport right edge
-  const left=Math.min(x+14,window.innerWidth-260);
+  // Smart positioning: flip left if near right edge, flip up if near bottom
+  const TW=260, TH=apt.status==="free"?150:220;
+  const vw=typeof window!=="undefined"?window.innerWidth:1200;
+  const vh=typeof window!=="undefined"?window.innerHeight:800;
+  const goLeft=x+TW+20>vw;
+  const goUp=y+TH+20>vh;
+  const left=goLeft?Math.max(8,x-TW-8):x+14;
+  const top=goUp?Math.max(8,y-TH-8):Math.max(8,y-10);
   const style:React.CSSProperties={
-    position:"fixed",zIndex:200,left:left,top:Math.max(8,y-10),
+    position:"fixed",zIndex:200,left,top,
     background:"rgba(255,255,255,.97)",border:"1px solid rgba(0,0,0,.07)",borderRadius:18,
     boxShadow:"0 12px 40px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06)",
-    minWidth:240,pointerEvents:"none",overflow:"hidden",
+    width:TW,pointerEvents:"none",overflow:"hidden",
     backdropFilter:"blur(12px)",WebkitBackdropFilter:"blur(12px)",
   };
   return (
@@ -1623,6 +1671,9 @@ function renderAndPrintContract(contract:any, apt:any, proj:any) {
     contractId:         contract.id,
     projectName:        proj?.name ?? "ЖК «Бурҷи Бохтар»",
     projectLocation:    proj?.location ?? COMPANY.city,
+    penaltyRate:        proj?.penaltyRate,
+    repName:            proj?.repName,
+    contractNotes:      proj?.contractNotes,
   });
 
   // Use window.open for reliable printing
@@ -2783,6 +2834,28 @@ function EditProjectModal({project,store,onClose}:{project:any;store:any;onClose
             <div className="grid grid-cols-2 gap-2">
               <PhotoUploadBox label="Акси фасад" value={form.photoFacade||null} onChange={v=>ff("photoFacade")(v)}/>
               <PhotoUploadBox label="Нақшаи ошёна" value={form.photoFloorPlan||null} onChange={v=>ff("photoFloorPlan")(v)}/>
+            </div>
+          </div>
+          {/* ── Contract settings ── */}
+          <div style={{borderTop:"1px solid #f1f5f9",paddingTop:14,marginTop:4}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#374151",marginBottom:10}}>📋 Танзими шартнома</div>
+            <div className="space-y-3">
+              <div><label className="text-[11px] text-gray-400 block mb-1">Намояндаи ширкат (имзогузор)</label>
+                <input className={inp} value={form.repName||""} onChange={e=>ff("repName")(e.target.value)} placeholder={`${project.repName||"Директор"}`}/>
+              </div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Ҷарима барои таъхир (% дар як рӯз)</label>
+                <div style={{display:"flex",alignItems:"center",gap:8}}>
+                  <input type="number" step="0.01" min="0" max="5" className={inp} style={{maxWidth:120}}
+                    value={form.penaltyRate??0.1} onChange={e=>ff("penaltyRate")(+e.target.value)}/>
+                  <span style={{fontSize:11,color:"#94a3b8"}}>% (ба ҷои стандарт 0.1%)</span>
+                </div>
+              </div>
+              <div><label className="text-[11px] text-gray-400 block mb-1">Иловагии шартнома (банд, шарт)</label>
+                <textarea className={`${inp} resize-none`} rows={3}
+                  value={form.contractNotes||""} onChange={e=>ff("contractNotes")(e.target.value)}
+                  placeholder="Масалан: Ҳар гуна тағйирот ба таркиб ё нақша бояд бо тарафайн тасдиқ шавад..."/>
+                <div style={{fontSize:9,color:"#94a3b8",marginTop:2}}>Ин матн ба шартнома пеш аз имзо илова мешавад</div>
+              </div>
             </div>
           </div>
         </div>

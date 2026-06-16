@@ -26,6 +26,10 @@ export interface Project {
   description?: string;
   completionDate?: string;
   aptLayout?: AptLayoutCell[];
+  // Contract customisation
+  contractNotes?: string;    // extra clauses appended to contract
+  penaltyRate?: number;      // % per month (default 0.1)
+  repName?: string;          // company representative name for signing
   // Material tracking per project
   materialLedger?: ProjectMaterialEntry[];
 }

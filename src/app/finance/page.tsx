@@ -808,8 +808,28 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
     ? (agentExp as any[]).filter(e=>e.agentId===myId||e.createdBy===currentUser?.name)
     : (agentExp as any[]);
 
+  const {users:authUsers}=useAuthStore.getState();
+
+  // Build map: employee id → auth user id (for filter matching)
+  const empToAuthId: Record<string,string> = {};
+  (authUsers as any[]).forEach((u:any)=>{
+    if(u.linkedEmployeeId) empToAuthId[u.linkedEmployeeId]=u.id;
+  });
+
   const filtered=(visibleExp as any[]).filter(e=>{
-    if(fAgent!=="all"&&e.agentId!==fAgent) return false;
+    if(fAgent!=="all"){
+      const authId=empToAuthId[fAgent];
+      const agentEmp=(agents as any[]).find((a:any)=>a.id===fAgent);
+      const agentName=agentEmp?.name;
+      const agentFirstName=agentName?.split(" ")[0];
+      const matches=
+        e.agentId===fAgent ||
+        (authId && e.agentId===authId) ||
+        (agentName && e.createdBy===agentName) ||
+        (agentFirstName && e.createdBy===agentFirstName) ||
+        (agentName && e.description?.startsWith(agentName+":"));
+      if(!matches) return false;
+    }
     if(df&&e.date<df) return false;
     if(dt&&e.date>dt) return false;
     return true;
@@ -817,8 +837,6 @@ function AgentsPanel({agentExp,agentAdv,employees,projects,isAdmin,canEdit,curre
 
   const totalAdv=(agentAdv as any[]).reduce((s:number,a:any)=>s+a.amount,0);
   const totalExp=(agentExp as any[]).reduce((s:number,e:any)=>s+(e.amountTJS||e.amount||0),0);
-
-  const {users:authUsers}=useAuthStore.getState();
   const agentStats=agents.map((a:any)=>{
     // Ищем auth-пользователя по linkedEmployeeId ИЛИ по имени (на случай несоответствия id)
     const linkedUser=authUsers.find((u:any)=>
@@ -1026,7 +1044,11 @@ function AddExpModal({agents,projects,currentUser,onClose,onAdd}:any) {
     if(!form.agentId||!form.description){setErr("Ҳамаи майдонҳоро пур кунед");return;}
     const amount=auto??+form.amount;
     if(!amount){setErr("Маблағ ворид кунед");return;}
-    onAdd({agentId:form.agentId,description:form.description,amount,projectId:form.projectId?+form.projectId:undefined,date:form.date,category:"agent",unit:form.unit,qty:+form.qty||undefined,unitPrice:+form.unitPrice||undefined,receiptNote:form.receiptNote,createdBy:currentUser?.name??""});
+    // Resolve employee id to auth user id so expenses match agent's login id
+    const {users:authUsers}=useAuthStore.getState();
+    const linked=(authUsers as any[]).find((u:any)=>u.linkedEmployeeId===form.agentId);
+    const resolvedAgentId=linked?.id??form.agentId;
+    onAdd({agentId:resolvedAgentId,description:form.description,amount,projectId:form.projectId?+form.projectId:undefined,date:form.date,category:"agent",unit:form.unit,qty:+form.qty||undefined,unitPrice:+form.unitPrice||undefined,receiptNote:form.receiptNote,createdBy:currentUser?.name??""});
     onClose();
   };
   return(
