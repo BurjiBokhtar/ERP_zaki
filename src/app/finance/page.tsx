@@ -10,9 +10,9 @@ import { t as tr } from "@/lib/i18n";
 import type { TxCategory } from "@/types";
 
 // ── Helpers ──────────────────────────────────────────────────
-const fmtM = (n:number) => n>=1e6?(n/1e6).toFixed(2)+" М TJS":n>=1000?(n/1000).toFixed(1)+" К TJS":n.toLocaleString("ru")+" TJS";
+const fmtM = (n:number) => Math.round(n).toLocaleString("ru")+" TJS";
 const fmtDate = (d:string) => d ? new Date(d).toLocaleDateString("ru",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "—";
-const fmtShort = (n:number) => { const a=Math.abs(n),s=n<0?"−":""; return a>=1e6?s+(a/1e6).toFixed(2)+" М":a>=1e3?s+(a/1e3).toFixed(1)+" К":s+Math.round(a).toLocaleString("ru"); };
+const fmtShort = (n:number) => { const a=Math.abs(n),s=n<0?"−":""; return s+Math.round(a).toLocaleString("ru"); };
 
 // ── Count-up animation helpers (mirrors CRM page pattern) ─────
 function useCntUp(target:number, active:boolean, dur=900){
@@ -192,7 +192,7 @@ export default function FinancePage() {
   const incUSD  = visibleFinanceTx.filter((t:any)=>t.type==="income"  && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
   const expUSD  = visibleFinanceTx.filter((t:any)=>t.type==="expense" && t.currency==="USD").reduce((a:number,t:any)=>a+t.amount,0);
   const balUSD  = incUSD - expUSD;
-  const fmtU=(n:number)=>{const a=Math.abs(n),s=n<0?"−$":"$";return a>=1e6?s+(a/1e6).toFixed(2)+" М":a>=1e3?s+(a/1e3).toFixed(1)+" К":s+Math.round(a).toLocaleString("ru");}
+  const fmtU=(n:number)=>{const a=Math.abs(n),s=n<0?"−$":"$";return s+Math.round(a).toLocaleString("ru");}
 
   // ── Period filter (Сегодня / Месяц / Год / Всё время) ─────
   const todayStr = today();

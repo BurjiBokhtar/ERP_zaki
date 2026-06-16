@@ -14,7 +14,7 @@ import { COMPANY } from "@/lib/company";
 import { generateContractHTML } from "@/lib/contractTemplate";
 
 const fmt    = (n: number) => n.toLocaleString("ru") + " TJS";
-const fmtShort = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К"; return s+Math.round(a).toLocaleString("ru"); };
+const fmtShort = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; return s+Math.round(a).toLocaleString("ru"); };
 
 /* ── Animated counter ── */
 function useCntUp(target: number, duration = 1100, active = true) {
@@ -250,21 +250,22 @@ export default function CrmPage() {
         @keyframes crm-fade-up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
         @keyframes hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
         @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes chess-cell-in{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
-        @keyframes chess-pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.5)}70%{box-shadow:0 0 0 6px rgba(22,163,74,0)}}
+        @keyframes chess-cell-in{from{opacity:0;transform:scale(.84) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+        @keyframes chess-pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}}
+        @keyframes chess-shimmer{0%{background-position:200% center}100%{background-position:-200% center}}
         .crm-stat-card{background:#fff;border:1px solid #e8e8e5;border-radius:16px;padding:18px 20px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s,transform .2s}
         .crm-stat-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.08);transform:translateY(-2px)}
         .crm-proj-btn{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:14px;font-size:12px;cursor:pointer;font-family:inherit;transition:all .2s;border:1px solid #e5e7eb;background:#fff;color:#374151;box-shadow:0 1px 4px rgba(0,0,0,.06)}
         .crm-proj-btn.active{background:linear-gradient(135deg,#064e3b,#16a34a);color:#fff;border:none;box-shadow:0 4px 16px rgba(22,163,74,.3)}
         .crm-tab-pill{font-size:11px;padding:6px 16px;border-radius:10px;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:transparent;color:#6b7280;font-weight:400}
         .crm-tab-pill.active{background:linear-gradient(135deg,#065f46,#16a34a);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(22,163,74,.25)}
-        .chess-kpi-card{border-radius:16px;padding:12px 14px;cursor:pointer;font-family:inherit;text-align:left;transition:all .2s;border:1.5px solid transparent;position:relative;overflow:hidden;}
-        .chess-kpi-card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 70% 30%,rgba(255,255,255,.4),transparent 60%)}
-        .chess-kpi-card:hover::before{opacity:1}
-        .chess-cell{transition:transform .15s cubic-bezier(.2,.8,.25,1),box-shadow .15s,opacity .15s;position:relative;flex-shrink:0;cursor:pointer;overflow:hidden;animation:chess-cell-in .3s ease both;}
-        .chess-cell:hover{transform:scale(1.08)!important;z-index:20;}
-        .chess-cell.selected{animation:chess-pulse 1.8s infinite!important;z-index:25;}
-        .chess-floor-lbl{font-size:10px;color:#94a3b8;font-weight:700;text-align:right;flex-shrink:0;padding-right:4px;letter-spacing:.3px;user-select:none;}
+        .chess-kpi-card{border-radius:14px;padding:12px 14px;cursor:pointer;font-family:inherit;text-align:left;transition:all .22s cubic-bezier(.2,.8,.3,1);border:1.5px solid transparent;position:relative;overflow:hidden;}
+        .chess-kpi-card::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .22s;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.55),transparent 65%)}
+        .chess-kpi-card:hover::after,.chess-kpi-card.kpi-focused::after{opacity:1}
+        .chess-cell{transition:transform .14s cubic-bezier(.2,.8,.25,1),box-shadow .14s,opacity .2s;position:relative;flex-shrink:0;cursor:pointer;overflow:hidden;animation:chess-cell-in .28s ease both;}
+        .chess-cell:hover{transform:scale(1.07)!important;z-index:20;}
+        .chess-cell.selected{animation:chess-pulse 2s infinite!important;z-index:25;}
+        .chess-floor-lbl{font-size:10px;color:#94a3b8;font-weight:600;text-align:right;flex-shrink:0;padding-right:4px;letter-spacing:.3px;user-select:none;}
         .chess-sec-lbl{font-size:9px;color:#94a3b8;font-weight:700;text-align:center;flex-shrink:0;text-transform:uppercase;letter-spacing:.8px;}
         .chess-sec-sep{width:1px;background:linear-gradient(to bottom,transparent,#e2e8f0 30%,#e2e8f0 70%,transparent);flex-shrink:0;align-self:stretch;}
         @media(max-width:640px){.crm-sum-grid{grid-template-columns:repeat(2,1fr)!important}}
@@ -285,7 +286,7 @@ export default function CrmPage() {
               {[{v:totalRevenue,lbl:"Пардохта",c:"#86efac"},{v:totalDebt,lbl:"Қарздорӣ",c:"#fca5a5"}].map(k=>(
                 <div key={k.lbl} style={{textAlign:"right"}}>
                   <div style={{fontSize:9,color:"rgba(255,255,255,.5)",fontWeight:700,letterSpacing:2,marginBottom:4}}>{k.lbl}</div>
-                  <div style={{fontSize:20,fontWeight:900,color:k.c,letterSpacing:-.5}}>{fmtShort(k.v)}</div>
+                  <div style={{fontSize:17,fontWeight:700,color:k.c,letterSpacing:-.3}}>{fmtShort(k.v)}</div>
                   <div style={{fontSize:9,color:"rgba(255,255,255,.35)"}}>TJS</div>
                 </div>
               ))}
@@ -306,9 +307,9 @@ export default function CrmPage() {
                 <div style={{fontSize:9,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:1.5}}>{k.lbl}</div>
                 <span style={{fontSize:14,opacity:.7}}>{k.ic}</span>
               </div>
-              <div style={{fontSize:"clamp(15px,1.8vw,21px)",fontWeight:800,color:k.col,letterSpacing:-.3,lineHeight:1.1,marginBottom:6}}>
+              <div style={{fontSize:"clamp(14px,1.6vw,19px)",fontWeight:700,color:k.col,letterSpacing:-.2,lineHeight:1.1,marginBottom:6}}>
                 <CrmAnimNum n={k.n} fmt={fmtShort} delay={k.delay+0.1}/>
-                <span style={{fontSize:10,fontWeight:600,color:"#94a3b8",marginLeft:4}}>TJS</span>
+                <span style={{fontSize:10,fontWeight:500,color:"#94a3b8",marginLeft:4}}>TJS</span>
               </div>
               <div style={{fontSize:11,color:"#94a3b8"}}>{k.sub}</div>
             </div>
@@ -361,31 +362,19 @@ const CHESS_STATUS = {
   sold: { bg:"linear-gradient(145deg,#fff1f2,#fecdd3)", border:"rgba(251,113,133,.7)", text:"#dc2626", glow:"rgba(220,38,38,.15)", icon:"🔴", label:"Фурӯхта" },
 };
 const CELL_SIZES = {
-  sm: { w:62, h:52, gap:3, numFs:11, subFs:7.5, floorW:20 },
-  md: { w:78, h:64, gap:4, numFs:13, subFs:8.5, floorW:26 },
-  lg: { w:96, h:78, gap:5, numFs:15, subFs:9.5, floorW:30 },
+  sm: { w:66, h:54, gap:3, numFs:12, subFs:8, floorW:22 },
+  md: { w:82, h:66, gap:4, numFs:14, subFs:9, floorW:28 },
+  lg: { w:98, h:80, gap:5, numFs:15, subFs:9.5, floorW:32 },
 };
 
 function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: any) {
-  const [filters, setFilters] = useState({ free:true, res:true, sold:true });
+  const [statusFocus, setStatusFocus] = useState<"free"|"res"|"sold"|null>(null);
   const [tooltip, setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
   const [cellSize, setCellSize] = useState<"sm"|"md"|"lg">("md");
-  const [roomFilter, setRoomFilter] = useState<number|"all">("all");
-  const [aptSearch, setAptSearch] = useState("");
   const { payments } = store;
 
-  // Apply extra filters (rooms, search) at display time
-  const aptVisible = (apt: any) => {
-    if (!filters[apt.status as keyof typeof filters]) return false;
-    if (roomFilter !== "all") {
-      if (roomFilter === 3 ? (apt.rooms ?? 0) < 3 : apt.rooms !== roomFilter) return false;
-    }
-    if (aptSearch) {
-      const q = aptSearch.toLowerCase();
-      if (!String(apt.number).includes(q) && !(apt.client ?? "").toLowerCase().includes(q)) return false;
-    }
-    return true;
-  };
+  // Filter: null = show all, else show only that status
+  const aptVisible = (apt: any) => statusFocus === null || apt.status === statusFocus;
 
   const soldApts = apts.filter((a:any)=>a.status==="sold");
   const resApts  = apts.filter((a:any)=>a.status==="res");
@@ -448,28 +437,34 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
       {/* Bulk price tool */}
       {canEdit && <BulkPricePanel apts={apts} proj={proj} store={store}/>}
 
-      {/* ── KPI cards ── */}
+      {/* ── Status filter cards ── */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:14}}>
         {(["free","res","sold"] as const).map(s=>{
           const cs=CHESS_STATUS[s];
           const count=s==="free"?free:s==="res"?res:sold;
           const pct=apts.length>0?Math.round(count/apts.length*100):0;
-          const on=filters[s];
+          const focused=statusFocus===s;
+          const dimmed=statusFocus!==null&&!focused;
           return (
-            <button key={s} onClick={()=>setFilters(f=>({...f,[s]:!f[s]}))}
-              className="chess-kpi-card"
+            <button key={s}
+              onClick={()=>setStatusFocus(f=>f===s?null:s)}
+              className={`chess-kpi-card${focused?" kpi-focused":""}`}
               style={{
-                background:on?cs.bg:"#f8fafc",
-                borderColor:on?cs.border:"#e5e7eb",
-                boxShadow:on?`0 4px 16px ${cs.glow}`:"none",
-                opacity:on?1:.5,
+                background:dimmed?"#f8fafc":cs.bg,
+                borderColor:dimmed?"#e5e7eb":cs.border,
+                boxShadow:focused?`0 6px 22px ${cs.glow}`:(dimmed?"none":`0 2px 8px ${cs.glow}`),
+                opacity:dimmed?.4:1,
+                transform:focused?"translateY(-3px)":"translateY(0)",
               }}>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
-                <span style={{fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:.8,color:on?cs.text:"#94a3b8"}}>{cs.label}</span>
-                <span style={{fontSize:10,background:on?cs.text+"22":"#e5e7eb",color:on?cs.text:"#9ca3af",borderRadius:20,padding:"1px 8px",fontWeight:700}}>{pct}%</span>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:5}}>
+                <span style={{fontSize:9,fontWeight:700,textTransform:"uppercase",letterSpacing:.8,color:dimmed?"#94a3b8":cs.text}}>{cs.label}</span>
+                <span style={{fontSize:10,background:dimmed?"#f1f5f9":cs.text+"1e",color:dimmed?"#9ca3af":cs.text,borderRadius:20,padding:"1px 8px",fontWeight:700}}>{pct}%</span>
               </div>
-              <div style={{fontSize:28,fontWeight:900,color:on?cs.text:"#9ca3af",lineHeight:1,letterSpacing:-1,marginBottom:2}}>{count}</div>
-              <div style={{fontSize:9,color:on?cs.text+"99":"#cbd5e1"}}>хона · {on?"✓ харитада":"– яширин"}</div>
+              <div style={{fontSize:26,fontWeight:700,color:dimmed?"#9ca3af":cs.text,lineHeight:1,letterSpacing:-.5,marginBottom:3}}>{count}</div>
+              <div style={{fontSize:9,color:dimmed?"#cbd5e1":cs.text+"99",display:"flex",alignItems:"center",gap:4}}>
+                <span>{cs.icon}</span>
+                <span>{focused?"▶ Филтр фаъол":"хона · клик → филтр"}</span>
+              </div>
             </button>
           );
         })}
@@ -489,13 +484,19 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
         <div style={{flex:"1 1 160px"}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
             <span style={{fontSize:9,fontWeight:700,color:"#94a3b8",textTransform:"uppercase",letterSpacing:.8}}>Пардохта</span>
-            <span style={{fontSize:10,fontWeight:800,color:"#2563eb"}}>{fmtShort(totalRevenue)} TJS</span>
+            <span style={{fontSize:10,fontWeight:600,color:"#2563eb"}}>{fmtShort(totalRevenue)} TJS</span>
           </div>
           <div style={{height:7,background:"#f1f5f9",borderRadius:4,overflow:"hidden"}}>
             <div style={{height:"100%",width:`${revenuePct}%`,background:"linear-gradient(90deg,#60a5fa,#2563eb)",borderRadius:4,transition:"width .6s ease"}}/>
           </div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:6,marginLeft:"auto"}}>
+          {statusFocus&&(
+            <button onClick={()=>setStatusFocus(null)}
+              style={{padding:"5px 10px",borderRadius:9,border:"1px solid #fca5a5",background:"#fff1f2",fontSize:10,fontWeight:600,color:"#dc2626",cursor:"pointer",whiteSpace:"nowrap"}}>
+              ✕ Ҳама
+            </button>
+          )}
           <div style={{display:"flex",gap:2,background:"#f1f5f9",borderRadius:10,padding:3}}>
             {(["sm","md","lg"] as const).map(v=>(
               <button key={v} onClick={()=>setCellSize(v)}
@@ -512,39 +513,8 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
         </div>
       </div>
 
-      {/* ── Filter bar: rooms + search ── */}
-      <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",marginBottom:12}}>
-        {/* Room count filter */}
-        <div style={{display:"flex",gap:4,background:"#fff",border:"1px solid #e8e8e5",borderRadius:12,padding:"4px 6px"}}>
-          <span style={{fontSize:9,color:"#94a3b8",fontWeight:700,alignSelf:"center",paddingRight:2}}>ХОНАЛАР:</span>
-          {([["all","Ҳама"],[1,"1-хона"],[2,"2-хона"],[3,"3+"]] as const).map(([v,l])=>(
-            <button key={String(v)} onClick={()=>setRoomFilter(v as any)}
-              style={{padding:"3px 10px",borderRadius:8,border:"none",cursor:"pointer",fontFamily:"inherit",fontSize:10,fontWeight:600,transition:"all .15s",
-                background:roomFilter===v?"#1a1a1a":"transparent",color:roomFilter===v?"#fff":"#6b7280"}}>
-              {l}
-            </button>
-          ))}
-        </div>
-        {/* Apt/client search */}
-        <div style={{position:"relative",flex:"1 1 180px",maxWidth:260}}>
-          <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",fontSize:13,color:"#94a3b8",pointerEvents:"none"}}>🔍</span>
-          <input
-            value={aptSearch} onChange={e=>setAptSearch(e.target.value)}
-            placeholder="Кв. № ё номи харидор..."
-            style={{width:"100%",padding:"7px 10px 7px 30px",border:"1px solid #e8e8e5",borderRadius:12,fontSize:11,background:"#fff",outline:"none",fontFamily:"inherit",boxSizing:"border-box"}}
-          />
-          {aptSearch&&<button onClick={()=>setAptSearch("")} style={{position:"absolute",right:8,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#94a3b8"}}>✕</button>}
-        </div>
-        {(roomFilter!=="all"||aptSearch)&&(
-          <button onClick={()=>{setRoomFilter("all");setAptSearch("");}}
-            style={{padding:"5px 10px",borderRadius:9,border:"1px solid #fca5a5",background:"#fff1f2",fontSize:10,fontWeight:600,color:"#dc2626",cursor:"pointer"}}>
-            ✕ Тоза
-          </button>
-        )}
-      </div>
-
       {/* ── Chess grid ── */}
-      <div style={{background:"#fff",border:"1px solid #e8e8e5",borderRadius:20,padding:"14px 10px 10px",overflowX:"auto",boxShadow:"0 2px 16px rgba(0,0,0,.04)"}}>
+      <div style={{background:"linear-gradient(160deg,#fafbff 0%,#ffffff 50%,#f8fff9 100%)",border:"1px solid #e8e8e5",borderRadius:20,padding:"14px 10px 10px",overflowX:"auto",boxShadow:"0 4px 24px rgba(0,0,0,.05),inset 0 1px 0 rgba(255,255,255,.9)"}}>
         {/* Section headers */}
         <div style={{display:"flex",gap:C.gap,marginLeft:C.floorW+8,marginBottom:6,paddingLeft:2}}>
           {Array.from({length:maxSections},(_,i)=>(
@@ -601,14 +571,14 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       <div
                         className={`chess-cell${isSel?" selected":""}`}
                         style={{
-                          width:C.w, height:C.h, borderRadius:9,
+                          width:C.w, height:C.h, borderRadius:11,
                           background:isSel?"linear-gradient(145deg,#ecfdf5,#d1fae5)":cs.bg,
-                          border:isSel?`2px solid #16a34a`:`1.5px solid ${cs.border}`,
-                          boxShadow:isSel?`0 0 0 3px rgba(22,163,74,.25),0 4px 16px ${cs.glow}`:`0 1px 4px ${cs.glow}`,
-                          opacity:dim?.25:1,
+                          border:isSel?`2px solid #16a34a`:`1px solid ${cs.border}`,
+                          boxShadow:isSel?`0 0 0 3px rgba(22,163,74,.2),0 4px 20px ${cs.glow}`:`0 2px 6px ${cs.glow}`,
+                          opacity:dim?.22:1,
                           pointerEvents:dim?"none":"auto",
                           display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,
-                          animationDelay:`${(fi*maxSections+si)*0.012}s`,
+                          animationDelay:`${(fi*maxSections+si)*0.01}s`,
                         }}
                         onClick={()=>!dim&&onSelect(apt)}
                         onContextMenu={e=>{
@@ -626,10 +596,10 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         onMouseLeave={()=>setTooltip(null)}>
 
                         {/* Apt number */}
-                        <span style={{fontSize:C.numFs,fontWeight:900,color:cs.text,lineHeight:1,letterSpacing:-.3}}>{apt.number}</span>
+                        <span style={{fontSize:C.numFs,fontWeight:700,color:cs.text,lineHeight:1,letterSpacing:-.2}}>{apt.number}</span>
                         {/* Area + rooms */}
-                        <span style={{fontSize:C.subFs,color:cs.text,opacity:.75,lineHeight:1}}>{apt.area}м²</span>
-                        {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.text,opacity:.6,lineHeight:1}}>{apt.rooms||"?"}-хона</span>}
+                        <span style={{fontSize:C.subFs,color:cs.text,opacity:.7,lineHeight:1,fontWeight:500}}>{apt.area}м²</span>
+                        {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.text,opacity:.55,lineHeight:1,fontWeight:400}}>{apt.rooms||"?"}-хона</span>}
 
                         {/* Floor plan icon */}
                         {(apt as any).floorPlan&&(
@@ -904,7 +874,7 @@ function ProjectBanner({proj,sold,res,free,apts,totalArea,soldArea,usdRate,payme
             {/* Income dual currency */}
             <div style={{display:"flex",gap:10,marginTop:8,flexWrap:"wrap"}}>
               <span style={{fontSize:11,fontWeight:700,color:"#16a34a",background:"rgba(22,163,74,.08)",border:"1px solid rgba(22,163,74,.2)",borderRadius:20,padding:"2px 10px"}}>
-                {soldIncome>=1e6?(soldIncome/1e6).toFixed(2)+" М TJS":Math.round(soldIncome).toLocaleString("ru")+" TJS"}
+                {Math.round(soldIncome).toLocaleString("ru")+" TJS"}
               </span>
               <span style={{fontSize:11,fontWeight:700,color:"#2563eb",background:"rgba(37,99,235,.08)",border:"1px solid rgba(37,99,235,.2)",borderRadius:20,padding:"2px 10px"}}>
                 ≈ ${soldIncomeUSD.toLocaleString("ru")}
@@ -2323,7 +2293,7 @@ function SetupPanel({store}:any) {
                   if(!cell) return null;
                   const isSel=selCells.has(cell._key);
                   const pps=cell.pricePerSqm||form.pricePerSqm;
-                  const totalM=(cell.area*pps/1e6).toFixed(1);
+                  const totalM=Math.round(cell.area*pps).toLocaleString("ru");
                   return (
                     <div key={si}
                       className={`flex-1 min-w-0 rounded cursor-pointer transition-all select-none border-2 ${isSel?"border-blue-500 shadow-sm":"border-transparent"}`}
@@ -2337,7 +2307,7 @@ function SetupPanel({store}:any) {
                           {cell.area}м²
                         </div>
                         <div className="text-center" style={{fontSize:7,color:ROOMS_TEXT[cell.rooms],opacity:0.6}}>
-                          {totalM}М
+                          {totalM}
                         </div>
                       </div>
                     </div>
@@ -2351,7 +2321,7 @@ function SetupPanel({store}:any) {
           <div className="mt-2 pt-2 border-t border-gray-100 text-[11px] text-gray-500">
             Умумӣ: {layout.filter(c=>c.block===b).length} хона ·{" "}
             {layout.filter(c=>c.block===b).reduce((s,c)=>s+c.area,0).toLocaleString()} м² ·{" "}
-            {(layout.filter(c=>c.block===b).reduce((s,c)=>s+c.area*(c.pricePerSqm||form.pricePerSqm),0)/1e6).toFixed(0)} М TJS
+            {Math.round(layout.filter(c=>c.block===b).reduce((s,c)=>s+c.area*(c.pricePerSqm||form.pricePerSqm),0)).toLocaleString("ru")} TJS
           </div>
         </div>
       ))}
@@ -2616,7 +2586,7 @@ function SetupPanel({store}:any) {
           <div className="font-semibold mb-2">Ҳисобкунии тахминӣ</div>
           {[
             ["Умумии хонаҳо", `${form.floors*form.sections*form.blocks} адад`],
-            ["Нархи тахминӣ", `${(form.floors*form.sections*form.blocks*60*form.pricePerSqm/1e6).toFixed(0)} М TJS`],
+            ["Нархи тахминӣ", `${Math.round(form.floors*form.sections*form.blocks*60*form.pricePerSqm).toLocaleString("ru")} TJS`],
           ].map(([k,v])=>(
             <div key={k} className="flex justify-between text-gray-600 mb-1">
               <span className="text-gray-400">{k}</span><span className="font-medium">{v}</span>

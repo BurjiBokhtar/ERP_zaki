@@ -10,11 +10,10 @@ import { aptTotalPrice } from "@/lib/utils";
 import { Chart, registerables } from "chart.js";
 
 /* ─── Formatters ─────────────────────────── */
-const fmtM   = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М TJS"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К TJS"; return s+a.toLocaleString("ru")+" TJS"; };
-const fmtU   = (n: number) => { const a=Math.abs(n),s=n<0?"−$":"$"; if(a>=1e6)return s+(a/1e6).toFixed(2)+"М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+"К"; return s+Math.round(a).toLocaleString("ru"); };
+const fmtM   = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; return s+Math.round(a).toLocaleString("ru")+" TJS"; };
+const fmtU   = (n: number) => { const a=Math.abs(n),s=n<0?"−$":"$"; return s+Math.round(a).toLocaleString("ru"); };
 const fmtN   = (n: number) => Math.round(n).toLocaleString("ru");
-// Magnitude without currency label — shown when currency is displayed as a group header
-const fmtVal = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; if(a>=1e6)return s+(a/1e6).toFixed(2)+" М"; if(a>=1e3)return s+(a/1e3).toFixed(1)+" К"; return s+Math.round(a).toLocaleString("ru"); };
+const fmtVal = (n: number) => { const a=Math.abs(n),s=n<0?"−":""; return s+Math.round(a).toLocaleString("ru"); };
 
 /* ─── Animated counter hook ─────────────── */
 function useCountUp(target: number, duration = 1100, active = true) {
@@ -439,7 +438,7 @@ export default function OmorPage() {
         <div style={{position:"absolute",top:12,right:14,fontSize:26,opacity:.12}}>{icon}</div>
         <div style={{fontSize:10,color:"#94a3b8",fontWeight:700,textTransform:"uppercase",letterSpacing:2,marginBottom:8}}>{label}</div>
         <div style={{fontSize:28,fontWeight:900,color:"#0f172a",letterSpacing:-1.5,lineHeight:1,marginBottom:4}}>
-          {animate?fmtN(Math.abs(cv))+(Math.abs(value)>=1e6?" М":""):fmtM(value)}
+          {animate?fmtN(Math.abs(cv)):fmtM(value)}
         </div>
         {sub&&<div style={{fontSize:11,color:color,fontWeight:600,marginTop:2}}>{sub}</div>}
         {pct!==undefined&&(

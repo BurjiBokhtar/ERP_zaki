@@ -9,7 +9,7 @@ import { COMPANY } from "@/lib/company";
 import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
 
-const fmtM = (n:number) => { if(n>=1e6)return(n/1e6).toFixed(2)+" М TJS";if(n>=1000)return(n/1000).toFixed(1)+" К TJS";return n.toLocaleString("ru")+" TJS"; };
+const fmtM = (n:number) => Math.round(n).toLocaleString("ru")+" TJS";
 
 // ── Count-up animation helpers (mirrors CRM/Finance pattern) ──
 function usePrCntUp(target:number, active:boolean, dur=900){

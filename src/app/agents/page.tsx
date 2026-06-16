@@ -7,7 +7,7 @@ import { exportToExcel } from "@/lib/exportExcel";
 import { today } from "@/lib/utils";
 
 const fmt  = (n: number) => n.toLocaleString("ru") + " TJS";
-const fmtM = (n: number) => n >= 1e6 ? (n/1e6).toFixed(2)+" М TJS" : n >= 1000 ? (n/1000).toFixed(1)+" К TJS" : n.toLocaleString("ru")+" TJS";
+const fmtM = (n: number) => Math.round(n).toLocaleString("ru")+" TJS";
 
 interface AgentExpense {
   id: string; agentId: string; date: string; description: string;

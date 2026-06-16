@@ -11,7 +11,7 @@ import ExportButtons from "@/components/ExportButtons";
 import { today } from "@/lib/utils";
 import type { StockCategory } from "@/types";
 
-const fmtM = (n:number) => { if(n>=1e6)return(n/1e6).toFixed(2)+" М TJS";if(n>=1000)return(n/1000).toFixed(1)+" К TJS";return n.toLocaleString("ru")+" TJS"; };
+const fmtM = (n:number) => Math.round(n).toLocaleString("ru")+" TJS";
 
 // ── Count-up animation helpers (mirrors CRM/Finance/Production) ──
 function useWhCntUp(target:number, active:boolean, dur=900){
@@ -811,7 +811,7 @@ function SuppliersPanel({suppliers,canEdit,isAdmin,addSupplier,updateSupplier,de
               {(s.categories??[]).map((cat:string)=><span key={cat} className="text-[9px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{CAT_OPTIONS.find(c=>c.v===cat)?.l??cat}</span>)}
             </div>
             <div className="flex items-center justify-between text-[11px] text-gray-400 pt-2 border-t border-gray-50">
-              <span>{s.totalOrders} фармоиш · {(s.totalSum/1e6).toFixed(1)}М TJS</span>
+              <span>{s.totalOrders} фармоиш · {Math.round(s.totalSum).toLocaleString("ru")} TJS</span>
               <span>{"⭐".repeat(Math.min(5,s.rating??4))}</span>
             </div>
             {s.notes&&<div className="mt-2 text-[10px] text-gray-400 bg-gray-50 rounded-lg px-2 py-1">{s.notes}</div>}

@@ -11,15 +11,11 @@ import "../omor.css";
 /* ─── Formatters ──────────────────────────── */
 const fmtM = (n: number) => {
   const a = Math.abs(n), s = n < 0 ? "−" : "";
-  if (a >= 1e6) return s + (a / 1e6).toFixed(2) + " М TJS";
-  if (a >= 1e3) return s + (a / 1e3).toFixed(1) + " К TJS";
-  return s + a.toLocaleString("ru") + " TJS";
+  return s + Math.round(a).toLocaleString("ru") + " TJS";
 };
 const fmtU = (n: number) => {
   const a = Math.abs(n), s = n < 0 ? "−$" : "$";
-  if (a >= 1e6) return s + (a / 1e6).toFixed(2) + " М";
-  if (a >= 1e3) return s + (a / 1e3).toFixed(1) + " К";
-  return s + a.toLocaleString("ru");
+  return s + Math.round(a).toLocaleString("ru");
 };
 const fmtN = (n: number) => Math.round(n).toLocaleString("ru");
 
@@ -477,10 +473,10 @@ export default function OmorPage() {
 
           {/* 4 big stats */}
           <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:20}}>
-            <BigStat value={salesPaidTJS>=1e6?(salesPaidTJS/1e6).toFixed(2)+"М":Math.round(salesPaidTJS).toLocaleString("ru")} label="Пардохта TJS" sub={`${sold.length} хона фурӯхта`} color="#22c55e" icon="💵" delay={.04}/>
+            <BigStat value={Math.round(salesPaidTJS).toLocaleString("ru")} label="Пардохта TJS" sub={`${sold.length} хона фурӯхта`} color="#22c55e" icon="💵" delay={.04}/>
             <BigStat value={"$"+fmtN(Math.round(salesPaidUSD))} label="Пардохта USD" sub={`≈ ${fmtM(salesPaidUSD*rate)}`} color="#2563eb" icon="💲" delay={.08}/>
-            <BigStat value={salesDebt>=1e6?(salesDebt/1e6).toFixed(2)+"М":Math.round(salesDebt).toLocaleString("ru")} label="Қисмпардохт" sub="Умумий қарздорӣ" color="#ef4444" icon="⚠️" pct={sold.length>0?Math.round(100-salesDebt/(sold.length*500000||1)*10):0} delay={.12}/>
-            <BigStat value={potential>=1e6?(potential/1e6).toFixed(2)+"М":Math.round(potential).toLocaleString("ru")} label="Потенсиал TJS" sub={`${free.length} хонаи холӣ`} color="#8b5cf6" icon="🏗" delay={.16}/>
+            <BigStat value={Math.round(salesDebt).toLocaleString("ru")} label="Қисмпардохт" sub="Умумий қарздорӣ" color="#ef4444" icon="⚠️" pct={sold.length>0?Math.round(100-salesDebt/(sold.length*500000||1)*10):0} delay={.12}/>
+            <BigStat value={Math.round(potential).toLocaleString("ru")} label="Потенсиал TJS" sub={`${free.length} хонаи холӣ`} color="#8b5cf6" icon="🏗" delay={.16}/>
           </div>
 
           {/* charts row */}
