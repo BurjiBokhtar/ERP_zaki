@@ -359,24 +359,24 @@ export default function CrmPage() {
 ══════════════════════════════════════════ */
 const CHESS_STATUS = {
   free: {
-    bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)",                       // soft — KPI / legend
-    cell:"linear-gradient(155deg,#6ee7b7 0%,#34d399 48%,#10b981 100%)", // vivid — grid cells
-    border:"rgba(134,239,172,.7)", cellBorder:"rgba(4,120,87,.45)",
-    text:"#15803d", cellText:"#04412b", glow:"rgba(16,185,129,.45)",
+    bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)",   // soft — KPI / legend
+    cell:"#3fb87f",                                 // flat — grid cells
+    border:"rgba(134,239,172,.7)", cellBorder:"rgba(4,120,87,.3)",
+    text:"#15803d", cellText:"#ffffff", glow:"rgba(16,185,129,.25)",
     icon:"🟢", label:"Холӣ",
   },
   res:  {
     bg:"linear-gradient(145deg,#fffbeb,#fef3c7)",
-    cell:"linear-gradient(155deg,#fcd34d 0%,#fbbf24 48%,#f59e0b 100%)",
-    border:"rgba(252,176,69,.7)", cellBorder:"rgba(146,64,14,.4)",
-    text:"#b45309", cellText:"#713c06", glow:"rgba(245,158,11,.45)",
+    cell:"#f0a93a",
+    border:"rgba(252,176,69,.7)", cellBorder:"rgba(146,64,14,.3)",
+    text:"#b45309", cellText:"#ffffff", glow:"rgba(245,158,11,.25)",
     icon:"🟡", label:"Брон",
   },
   sold: {
     bg:"linear-gradient(145deg,#fff1f2,#fecdd3)",
-    cell:"linear-gradient(155deg,#fda4af 0%,#fb7185 48%,#f43f5e 100%)",
-    border:"rgba(251,113,133,.7)", cellBorder:"rgba(159,18,57,.4)",
-    text:"#dc2626", cellText:"#7c0f2c", glow:"rgba(244,63,94,.45)",
+    cell:"#e8563f",
+    border:"rgba(251,113,133,.7)", cellBorder:"rgba(159,18,57,.3)",
+    text:"#dc2626", cellText:"#ffffff", glow:"rgba(244,63,94,.25)",
     icon:"🔴", label:"Фурӯхта",
   },
 };
@@ -390,10 +390,34 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
   const [statusFocus, setStatusFocus] = useState<"free"|"res"|"sold"|null>(null);
   const [tooltip, setTooltip] = useState<{apt:Apartment;x:number;y:number}|null>(null);
   const [cellSize, setCellSize] = useState<"sm"|"md"|"lg">("md");
+  const [floorFilter, setFloorFilter] = useState<number|"all">("all");
+  const [sectionFilter, setSectionFilter] = useState<number|"all">("all");
+  const [roomsFilter, setRoomsFilter] = useState<number|"all">("all");
+  const [areaFilter, setAreaFilter] = useState<number|"all">("all");
+  const [ppsFilter, setPpsFilter] = useState<number|"all">("all");
   const { payments } = store;
 
-  // Filter: null = show all, else show only that status
-  const aptVisible = (apt: any) => statusFocus === null || apt.status === statusFocus;
+  const sortNum=(a:number,b:number)=>a-b;
+  const floorOptions   = Array.from(new Set(apts.map((a:any)=>a.floor))).sort(sortNum).reverse() as number[];
+  const sectionOptions = Array.from(new Set(apts.map((a:any)=>a.section))).sort(sortNum) as number[];
+  const roomsOptions   = Array.from(new Set(apts.map((a:any)=>a.rooms))).sort(sortNum) as number[];
+  const areaOptions    = Array.from(new Set(apts.map((a:any)=>a.area))).sort(sortNum) as number[];
+  const ppsOptions     = Array.from(new Set(apts.map((a:any)=>a.pricePerSqm))).sort(sortNum) as number[];
+  const entranceLabel  = proj.blocks>1 ? "Подъезд" : "Бахш";
+
+  const filtersActive = floorFilter!=="all"||sectionFilter!=="all"||roomsFilter!=="all"||areaFilter!=="all"||ppsFilter!=="all"||statusFocus!==null;
+  const resetFilters = () => { setStatusFocus(null); setFloorFilter("all"); setSectionFilter("all"); setRoomsFilter("all"); setAreaFilter("all"); setPpsFilter("all"); };
+
+  // Filter: combine status focus + dropdown filters
+  const aptVisible = (apt: any) => {
+    if (statusFocus !== null && apt.status !== statusFocus) return false;
+    if (floorFilter !== "all" && apt.floor !== floorFilter) return false;
+    if (sectionFilter !== "all" && apt.section !== sectionFilter) return false;
+    if (roomsFilter !== "all" && apt.rooms !== roomsFilter) return false;
+    if (areaFilter !== "all" && apt.area !== areaFilter) return false;
+    if (ppsFilter !== "all" && apt.pricePerSqm !== ppsFilter) return false;
+    return true;
+  };
 
   const soldApts = apts.filter((a:any)=>a.status==="sold");
   const resApts  = apts.filter((a:any)=>a.status==="res");
@@ -455,6 +479,30 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
 
       {/* Bulk price tool */}
       {canEdit && <BulkPricePanel apts={apts} proj={proj} store={store}/>}
+
+      {/* ── Filter bar ── */}
+      <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:12,alignItems:"center",background:"#fff",border:"1px solid #e8e8e5",borderRadius:14,padding:"10px 12px"}}>
+        {[
+          {label:entranceLabel, value:sectionFilter, set:setSectionFilter, opts:sectionOptions, fmt:(v:number)=>`${entranceLabel} ${v}`},
+          {label:"Этаж", value:floorFilter, set:setFloorFilter, opts:floorOptions, fmt:(v:number)=>`${v}-ошёна`},
+          {label:"Комнаты", value:roomsFilter, set:setRoomsFilter, opts:roomsOptions, fmt:(v:number)=>`${v}-хона`},
+          {label:"Площадь, м²", value:areaFilter, set:setAreaFilter, opts:areaOptions, fmt:(v:number)=>`${v} м²`},
+          {label:"Цена м², руб.", value:ppsFilter, set:setPpsFilter, opts:ppsOptions, fmt:(v:number)=>v.toLocaleString("ru")},
+        ].map((f,i)=>(
+          <select key={i} value={f.value as any} onChange={e=>(f.set as any)(e.target.value==="all"?"all":+e.target.value)}
+            style={{fontSize:11,fontWeight:600,color:f.value==="all"?"#6b7280":"#1a1a1a",background:f.value==="all"?"#f8fafc":"#eef2ff",
+              border:`1px solid ${f.value==="all"?"#e2e8f0":"#c7d2fe"}`,borderRadius:9,padding:"6px 10px",cursor:"pointer",outline:"none"}}>
+            <option value="all">{f.label}</option>
+            {f.opts.map((v:number)=>(<option key={v} value={v}>{f.fmt(v)}</option>))}
+          </select>
+        ))}
+        {filtersActive&&(
+          <button onClick={resetFilters}
+            style={{marginLeft:"auto",padding:"6px 12px",borderRadius:9,border:"1px solid #fca5a5",background:"#fff1f2",fontSize:11,fontWeight:600,color:"#dc2626",cursor:"pointer",whiteSpace:"nowrap"}}>
+            ✕ Сбросить фильтры
+          </button>
+        )}
+      </div>
 
       {/* ── Status filter cards ── */}
       <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:14}}>
@@ -546,6 +594,26 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
           ))}
         </div>
 
+        {/* Unit-type sub-labels per column */}
+        <div style={{display:"flex",gap:C.gap,marginLeft:C.floorW+8,marginBottom:8,paddingLeft:2}}>
+          {Array.from({length:maxSections},(_,i)=>{
+            const secApts=apts.filter((a:any)=>a.section===i+1);
+            let unitLabel="—";
+            if(secApts.length>0){
+              const counts:Record<number,number>={};
+              secApts.forEach((a:any)=>{counts[a.rooms]=(counts[a.rooms]||0)+1;});
+              const domRooms=Object.keys(counts).map(Number).sort((a,b)=>counts[b]-counts[a])[0];
+              unitLabel=domRooms===0?"Студия":`${domRooms}-хона`;
+            }
+            return (
+              <React.Fragment key={i}>
+                {i>0&&<div style={{width:1,flexShrink:0}}/>}
+                <div style={{width:C.w,flexShrink:0,textAlign:"center",fontSize:9,color:"#b0b8c4",fontWeight:600}}>{unitLabel}</div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+
         {/* Floor rows — top floor first */}
         <div style={{display:"flex",flexDirection:"column",gap:C.gap}}>
           {Array.from({length:proj.floors},(_,fi)=>{
@@ -590,12 +658,10 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                       <div
                         className={`chess-cell${isSel?" selected":""}`}
                         style={{
-                          width:C.w, height:C.h, borderRadius:12,
+                          width:C.w, height:C.h, borderRadius:6,
                           background:cs.cell,
-                          border:isSel?`2px solid #065f46`:`1px solid ${cs.cellBorder}`,
-                          boxShadow:isSel
-                            ?`0 0 0 3px rgba(6,95,70,.35),inset 0 1.5px 1px rgba(255,255,255,.7),inset 0 -4px 8px rgba(0,0,0,.16),0 8px 22px ${cs.glow}`
-                            :`inset 0 1.5px 1px rgba(255,255,255,.6),inset 0 -3px 6px rgba(0,0,0,.13),0 3px 9px ${cs.glow}`,
+                          border:isSel?`2px solid #1a1a1a`:`1px solid ${cs.cellBorder}`,
+                          boxShadow:isSel?`0 0 0 2px rgba(26,26,26,.25),0 3px 8px ${cs.glow}`:"none",
                           opacity:dim?.18:1,
                           filter:dim?"saturate(.4)":"none",
                           pointerEvents:dim?"none":"auto",
@@ -618,7 +684,7 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         onMouseLeave={()=>setTooltip(null)}>
 
                         {/* Apt number */}
-                        <span style={{fontSize:C.numFs,fontWeight:800,color:cs.cellText,lineHeight:1,letterSpacing:-.2,textShadow:"0 1px 0 rgba(255,255,255,.35)"}}>{apt.number}</span>
+                        <span style={{fontSize:C.numFs,fontWeight:800,color:cs.cellText,lineHeight:1,letterSpacing:-.2}}>{apt.number}</span>
                         {/* Area + rooms */}
                         <span style={{fontSize:C.subFs,color:cs.cellText,opacity:.8,lineHeight:1,fontWeight:600}}>{apt.area}м²</span>
                         {cellSize!=="sm"&&<span style={{fontSize:C.subFs-.5,color:cs.cellText,opacity:.65,lineHeight:1,fontWeight:500}}>{apt.rooms||"?"}-хона</span>}
@@ -1132,6 +1198,12 @@ function AptSidePanel({apt,store,canEdit,userName,onClose}:{apt:Apartment;store:
           <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${apt.status==="free"?"bg-green-50 text-green-700":apt.status==="res"?"bg-amber-50 text-amber-700":"bg-red-50 text-red-600"}`}>{STATUS_TJ[apt.status]}</span>
         </div>
         <div className="flex items-center gap-1.5">
+          {(apt as any).floorPlan&&(
+            <button onClick={()=>setTab("plan")} title="Нақшаи ошёна"
+              style={{width:32,height:32,borderRadius:8,overflow:"hidden",border:"1px solid #e2e8f0",padding:0,cursor:"pointer",flexShrink:0}}>
+              <img src={(apt as any).floorPlan} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}} alt=""/>
+            </button>
+          )}
           <button onClick={onClose} className="text-gray-300 hover:text-gray-500 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-50 text-lg">✕</button>
         </div>
       </div>
@@ -1683,11 +1755,24 @@ function renderAndPrintContract(contract:any, apt:any, proj:any) {
 /* ── Client Info Tab ── */
 function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
   const [editing,setEditing]=useState(false);
-  const [form,setForm]=useState({client:apt.client??"",clientPhone:apt.clientPhone??"",clientAddress:apt.clientAddress??"",clientPassport:apt.clientPassport??""});
+  const [form,setForm]=useState({
+    client:apt.client??"",clientPhone:apt.clientPhone??"",clientAddress:apt.clientAddress??"",clientPassport:apt.clientPassport??"",
+    livingArea:apt.livingArea?.toString()??"", kitchenArea:apt.kitchenArea?.toString()??"",
+    balconyArea:apt.balconyArea?.toString()??"", loggiaArea:apt.loggiaArea?.toString()??"",
+  });
   const [showResale,setShowResale]=useState(false);
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
 
-  const save=()=>{updateApt(apt.id,form);setEditing(false);};
+  const save=()=>{
+    updateApt(apt.id,{
+      client:form.client, clientPhone:form.clientPhone, clientAddress:form.clientAddress, clientPassport:form.clientPassport,
+      livingArea:form.livingArea?+form.livingArea:undefined,
+      kitchenArea:form.kitchenArea?+form.kitchenArea:undefined,
+      balconyArea:form.balconyArea?+form.balconyArea:undefined,
+      loggiaArea:form.loggiaArea?+form.loggiaArea:undefined,
+    });
+    setEditing(false);
+  };
 
   if(showResale) return(
     <div>
@@ -1718,6 +1803,13 @@ function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
             <div key={k}><label className="text-[11px] text-gray-400 block mb-1">{l}</label>
               <input className={inp} value={(form as any)[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))}/></div>
           ))}
+          <div className="text-[11px] font-semibold text-gray-400 mt-1">Параметрҳои хона</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[["Зист м²","livingArea"],["Ошхона м²","kitchenArea"],["Балкон м²","balconyArea"],["Лоҷия м²","loggiaArea"]].map(([l,k])=>(
+              <div key={k}><label className="text-[11px] text-gray-400 block mb-1">{l}</label>
+                <input type="number" className={inp} value={(form as any)[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))}/></div>
+            ))}
+          </div>
         </div>
       ):(
         <div className="flex flex-col gap-1">
@@ -1725,6 +1817,9 @@ function ClientInfoTab({apt,contract,updateApt,canEdit,reassignOwner}:any) {
             ["Ном",apt.client??"—"],["Телефон",formatPhone(apt.clientPhone)??"—"],
             ["Суроға",apt.clientAddress??"—"],["Шиноснома",apt.clientPassport??"—"],
             ["Шартнома №",contract?.id??"—"],["Санаи шарт.",contract?.contractDate??"—"],
+            ["Умумӣ",`${apt.area} м²`],["Зист",apt.livingArea?`${apt.livingArea} м²`:"—"],
+            ["Ошхона",apt.kitchenArea?`${apt.kitchenArea} м²`:"—"],["Балкон",apt.balconyArea?`${apt.balconyArea} м²`:"—"],
+            ["Лоҷия",apt.loggiaArea?`${apt.loggiaArea} м²`:"—"],
           ].map(([k,v])=>(
             <div key={k} className="flex justify-between gap-4 py-1.5 border-b border-gray-50 last:border-0">
               <span className="text-[12px] text-gray-400">{k}</span>
