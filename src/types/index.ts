@@ -85,10 +85,6 @@ export interface Apartment {
   barterDetails?: BarterDetails;
   floorPlan?: string;       // base64 image of this apartment's floor plan
   aptPhoto?: string;        // base64 photo of the apartment
-  livingArea?: number;      // жилая площадь, м²
-  kitchenArea?: number;     // площадь кухни, м²
-  balconyArea?: number;     // площадь балкона, м²
-  loggiaArea?: number;      // площадь лоджии, м²
 }
 
 export interface PreviousOwner {
