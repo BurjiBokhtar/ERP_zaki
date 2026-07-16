@@ -252,7 +252,7 @@ export default function CrmPage() {
         @keyframes hero-pan{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
         @keyframes crm-num-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
         @keyframes chess-cell-in{from{opacity:0;transform:scale(.84) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
-        @keyframes chess-pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}}
+        @keyframes chess-pulse{0%,100%{box-shadow:0 0 0 0 rgba(15,23,42,.18)}70%{box-shadow:0 0 0 7px rgba(15,23,42,0)}}
         @keyframes chess-shimmer{0%{background-position:200% center}100%{background-position:-200% center}}
         .crm-stat-card{background:#fff;border:1px solid #e8e8e5;border-radius:16px;padding:18px 20px;box-shadow:0 1px 5px rgba(0,0,0,.04);transition:box-shadow .2s,transform .2s}
         .crm-stat-card:hover{box-shadow:0 6px 18px rgba(0,0,0,.08);transform:translateY(-2px)}
@@ -261,10 +261,10 @@ export default function CrmPage() {
         .crm-tab-pill{font-size:11px;padding:6px 16px;border-radius:10px;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:transparent;color:#6b7280;font-weight:400}
         .crm-tab-pill.active{background:linear-gradient(135deg,#065f46,#16a34a);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(22,163,74,.25)}
         .chess-kpi-card{border-radius:14px;padding:12px 14px;cursor:pointer;font-family:inherit;text-align:left;transition:all .22s cubic-bezier(.2,.8,.3,1);border:1.5px solid transparent;position:relative;overflow:hidden;}
-        .chess-kpi-card::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .22s;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.55),transparent 65%)}
+        .chess-kpi-card::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .22s;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.3),transparent 65%)}
         .chess-kpi-card:hover::after,.chess-kpi-card.kpi-focused::after{opacity:1}
         .chess-cell{transition:transform .14s cubic-bezier(.2,.8,.25,1),box-shadow .14s,opacity .2s;position:relative;flex-shrink:0;cursor:pointer;overflow:hidden;animation:chess-cell-in .28s ease both;}
-        .chess-cell:hover{transform:scale(1.07)!important;z-index:20;}
+        .chess-cell:hover{transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(15,23,42,.12)!important;z-index:20;}
         .chess-cell.selected{animation:chess-pulse 2s infinite!important;z-index:25;}
         .chess-floor-lbl{font-size:10px;color:#94a3b8;font-weight:600;text-align:right;flex-shrink:0;padding-right:4px;letter-spacing:.3px;user-select:none;}
         .chess-sec-lbl{font-size:9px;color:#94a3b8;font-weight:700;text-align:center;flex-shrink:0;text-transform:uppercase;letter-spacing:.8px;}
@@ -359,24 +359,24 @@ export default function CrmPage() {
 ══════════════════════════════════════════ */
 const CHESS_STATUS = {
   free: {
-    bg:"linear-gradient(145deg,#f0fdf4,#dcfce7)",                       // soft — KPI / legend
-    cell:"linear-gradient(155deg,#6ee7b7 0%,#34d399 48%,#10b981 100%)", // vivid — grid cells
-    border:"rgba(134,239,172,.7)", cellBorder:"rgba(4,120,87,.45)",
-    text:"#15803d", cellText:"#04412b", glow:"rgba(16,185,129,.45)",
+    bg:"linear-gradient(145deg,#f3faf6,#e6f4ec)",                       // soft — KPI / legend
+    cell:"linear-gradient(160deg,#e3f3ea 0%,#d3ebdf 100%)",             // flat, muted — grid cells
+    border:"rgba(163,209,184,.6)", cellBorder:"rgba(94,158,128,.45)",
+    text:"#3f7d5e", cellText:"#2f6249", glow:"rgba(63,125,94,.16)",
     icon:"🟢", label:"Холӣ",
   },
   res:  {
-    bg:"linear-gradient(145deg,#fffbeb,#fef3c7)",
-    cell:"linear-gradient(155deg,#fcd34d 0%,#fbbf24 48%,#f59e0b 100%)",
-    border:"rgba(252,176,69,.7)", cellBorder:"rgba(146,64,14,.4)",
-    text:"#b45309", cellText:"#713c06", glow:"rgba(245,158,11,.45)",
+    bg:"linear-gradient(145deg,#fbf6ee,#f6ecd8)",
+    cell:"linear-gradient(160deg,#f6ecd7 0%,#f0e0c1 100%)",
+    border:"rgba(214,184,130,.6)", cellBorder:"rgba(173,131,63,.45)",
+    text:"#93712f", cellText:"#7a5c25", glow:"rgba(147,113,47,.16)",
     icon:"🟡", label:"Брон",
   },
   sold: {
-    bg:"linear-gradient(145deg,#fff1f2,#fecdd3)",
-    cell:"linear-gradient(155deg,#fda4af 0%,#fb7185 48%,#f43f5e 100%)",
-    border:"rgba(251,113,133,.7)", cellBorder:"rgba(159,18,57,.4)",
-    text:"#dc2626", cellText:"#7c0f2c", glow:"rgba(244,63,94,.45)",
+    bg:"linear-gradient(145deg,#fbf2f2,#f5e2e2)",
+    cell:"linear-gradient(160deg,#f4e1e1 0%,#edcece 100%)",
+    border:"rgba(214,158,158,.6)", cellBorder:"rgba(163,95,95,.45)",
+    text:"#9c5a5a", cellText:"#814848", glow:"rgba(156,90,90,.16)",
     icon:"🔴", label:"Фурӯхта",
   },
 };
@@ -592,10 +592,10 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         style={{
                           width:C.w, height:C.h, borderRadius:12,
                           background:cs.cell,
-                          border:isSel?`2px solid #065f46`:`1px solid ${cs.cellBorder}`,
+                          border:isSel?`1.5px solid #0f172a`:`1px solid ${cs.cellBorder}`,
                           boxShadow:isSel
-                            ?`0 0 0 3px rgba(6,95,70,.35),inset 0 1.5px 1px rgba(255,255,255,.7),inset 0 -4px 8px rgba(0,0,0,.16),0 8px 22px ${cs.glow}`
-                            :`inset 0 1.5px 1px rgba(255,255,255,.6),inset 0 -3px 6px rgba(0,0,0,.13),0 3px 9px ${cs.glow}`,
+                            ?`0 0 0 3px rgba(15,23,42,.14),0 4px 10px ${cs.glow}`
+                            :`0 1px 3px ${cs.glow}`,
                           opacity:dim?.18:1,
                           filter:dim?"saturate(.4)":"none",
                           pointerEvents:dim?"none":"auto",
@@ -629,16 +629,16 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
                         )}
                         {/* Full paid checkmark */}
                         {paidFull&&(
-                          <div style={{position:"absolute",top:3,right:3,width:13,height:13,borderRadius:"50%",background:"rgba(255,255,255,.92)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:900,color:"#15803d",boxShadow:"0 1px 3px rgba(0,0,0,.2)"}}>✓</div>
+                          <div style={{position:"absolute",top:3,right:3,width:13,height:13,borderRadius:"50%",background:"rgba(255,255,255,.85)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,fontWeight:900,color:"#3f7d5e",boxShadow:"0 1px 2px rgba(15,23,42,.14)"}}>✓</div>
                         )}
                         {/* Debt dot */}
                         {hasDebt&&(
-                          <div style={{position:"absolute",top:4,right:4,width:7,height:7,borderRadius:"50%",background:"#fff",boxShadow:"0 0 0 2px #ef4444,0 1px 3px rgba(0,0,0,.25)"}}/>
+                          <div style={{position:"absolute",top:4,right:4,width:7,height:7,borderRadius:"50%",background:"#fff",boxShadow:"0 0 0 2px #b2555f,0 1px 2px rgba(15,23,42,.18)"}}/>
                         )}
                         {/* Payment progress bar at bottom */}
                         {apt.status==="sold"&&(
-                          <div style={{position:"absolute",bottom:0,left:0,right:0,height:4,background:"rgba(0,0,0,.18)",borderRadius:"0 0 11px 11px",overflow:"hidden"}}>
-                            <div style={{height:"100%",width:`${paidPct}%`,background:paidFull?"#065f46":"rgba(255,255,255,.85)",transition:"width .4s ease"}}/>
+                          <div style={{position:"absolute",bottom:0,left:0,right:0,height:4,background:"rgba(15,23,42,.1)",borderRadius:"0 0 11px 11px",overflow:"hidden"}}>
+                            <div style={{height:"100%",width:`${paidPct}%`,background:paidFull?"#3f7d5e":"rgba(255,255,255,.7)",transition:"width .4s ease"}}/>
                           </div>
                         )}
                       </div>
@@ -656,12 +656,12 @@ function ChessPanel({ proj, apts, selApt, onSelect, store, canEdit, userName }: 
             <React.Fragment key={i}>
               {i>0&&<div style={{width:1,flexShrink:0}}/>}
               <div style={{width:C.w,flexShrink:0,textAlign:"center"}}>
-                <div style={{fontSize:8,color:s.sold===s.total?"#dc2626":s.sold>0?"#d97706":"#16a34a",fontWeight:700}}>
+                <div style={{fontSize:8,color:s.sold===s.total?"#9c5a5a":s.sold>0?"#93712f":"#3f7d5e",fontWeight:700}}>
                   {s.sold}/{s.total}
                 </div>
                 <div style={{height:3,background:"#f1f5f9",borderRadius:2,marginTop:2,overflow:"hidden"}}>
                   <div style={{height:"100%",width:s.total>0?`${Math.round(s.sold/s.total*100)}%`:"0%",
-                    background:s.sold===s.total?"#dc2626":s.sold>0?"#f59e0b":"#22c55e",borderRadius:2}}/>
+                    background:s.sold===s.total?"#c3969a":s.sold>0?"#d9bd82":"#8dbba3",borderRadius:2}}/>
                 </div>
               </div>
             </React.Fragment>
@@ -2219,7 +2219,7 @@ function SetupPanel({store}:any) {
     setNewProjectId(null);
   };
 
-  const ROOMS_COLORS: Record<number,string> = {1:"#bfdbfe",2:"#bbf7d0",3:"#fde68a",4:"#fca5a5",5:"#e9d5ff"};
+  const ROOMS_COLORS: Record<number,string> = {1:"#dbe7f5",2:"#dcece3",3:"#f2e6cf",4:"#f2dcdc",5:"#e6dcf0"};
   const ROOMS_TEXT:   Record<number,string> = {1:"#1d4ed8",2:"#15803d",3:"#92400e",4:"#991b1b",5:"#6b21a8"};
 
   if (step==="grid") return (
@@ -2885,7 +2885,7 @@ function ManageApartmentsModal({project,store,onClose}:{project:any;store:any;on
   const blocks = [...new Set(apts.map((a:any)=>a.block))].sort();
   const floors = [...new Set(apts.map((a:any)=>a.floor))].sort((a:any,b:any)=>b-a);
   const inp="w-full px-3 py-2 border border-gray-100 rounded-xl text-[12px]";
-  const ROOMS_COLORS:Record<number,string>={1:"#bfdbfe",2:"#bbf7d0",3:"#fde68a",4:"#fca5a5",5:"#e9d5ff"};
+  const ROOMS_COLORS:Record<number,string>={1:"#dbe7f5",2:"#dcece3",3:"#f2e6cf",4:"#f2dcdc",5:"#e6dcf0"};
 
   const startEdit=(a:any)=>{setEditId(a.id);setEditForm({rooms:a.rooms||2,area:a.area,pricePerSqm:a.pricePerSqm,floor:a.floor,block:a.block||1,section:a.section,status:a.status});};
   const saveEdit=()=>{if(editId&&editForm){updateApt(editId,editForm);setEditId(null);}};
